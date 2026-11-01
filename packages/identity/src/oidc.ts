@@ -4,11 +4,11 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 /** Who the provider says signed in. Only `subject` identifies the person; the rest is display. */
 export interface ExternalProfile {
   subject: string;
-  /** Present only when the provider vouches for it (Google). Roblox never shares one. */
+  /** Present only when the provider vouches for it. Roblox never shares one. */
   email: string | null;
   emailVerified: boolean;
   name: string | null;
-  /** Roblox username or Google email, shown in settings. */
+  /** Roblox username, shown in settings. */
   label: string | null;
 }
 
@@ -180,34 +180,6 @@ export class RobloxSignIn extends OidcProvider {
       emailVerified: false,
       name: text(claims['name'], 100) ?? text(claims['nickname'], 100) ?? username,
       label: username,
-    };
-  }
-}
-
-/** Google OpenID Connect with the openid, email and profile scopes. */
-export class GoogleSignIn extends OidcProvider {
-  readonly id = 'google' as const;
-
-  constructor(options: OidcClientOptions) {
-    super(options, {
-      authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-      tokenUrl: 'https://oauth2.googleapis.com/token',
-      jwksUrl: 'https://www.googleapis.com/oauth2/v3/certs',
-      issuers: ['https://accounts.google.com', 'accounts.google.com'],
-      scopes: ['openid', 'email', 'profile'],
-      extraParams: { prompt: 'select_account' },
-    });
-  }
-
-  protected profile(subject: string, claims: Record<string, unknown>): ExternalProfile {
-    const email = text(claims['email'], 320)?.toLowerCase() ?? null;
-    const verified = claims['email_verified'] === true || claims['email_verified'] === 'true';
-    return {
-      subject,
-      email: verified ? email : null,
-      emailVerified: verified && email !== null,
-      name: text(claims['name'], 100),
-      label: email,
     };
   }
 }

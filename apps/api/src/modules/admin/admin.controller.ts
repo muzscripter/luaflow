@@ -1,7 +1,16 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AccountErasureService } from '@luaflow/identity';
-import type { PlatformAdmin, PlatformAdminService } from '@luaflow/billing';
+import type { PlatformAdmin, PlatformAdminService, PlatformOpsService } from '@luaflow/billing';
+import type { ConnectionsService } from '@luaflow/connections';
+import { betaInviteEmail, type Mailer } from '@luaflow/mailer';
 import {
+  AdminAccessRequestDecisionSchema,
+  AdminAuditQuerySchema,
+  AdminConnectionParamsSchema,
+  AdminRevokeConnectionRequestSchema,
+  type AdminAccessRequestDecision,
+  type AdminAuditQuery,
+  type AdminRevokeConnectionRequest,
   AdminCancelSubscriptionRequestSchema,
   AdminChangePlanRequestSchema,
   AdminCreateAccessInviteRequestSchema,
@@ -57,7 +66,13 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
 import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { ACCOUNT_ERASURE, PLATFORM_ADMIN } from '../../common/tokens.js';
+import {
+  ACCOUNT_ERASURE,
+  CONNECTIONS,
+  MAILER,
+  PLATFORM_ADMIN,
+  PLATFORM_OPS,
+} from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const idParams = new ZodValidationPipe(AdminIdParamsSchema);
@@ -71,6 +86,9 @@ const moneyRateLimit = { max: 10, timeWindow: '1 minute', keyGenerator: perIdent
 export class AdminController {
   constructor(
     @Inject(PLATFORM_ADMIN) private readonly admin: PlatformAdminService,
+    @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
+    @Inject(CONNECTIONS) private readonly connections: ConnectionsService,
+    @Inject(MAILER) private readonly mailer: Mailer,
     @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
   ) {}
 
@@ -455,5 +473,88 @@ export class AdminController {
   ) {
     const admin = await this.as(auth);
     return this.admin.changeSubscriptionPlan(admin, params.id, body, meta);
+  }
+
+  // ───────────── Beta waitlist, integrations, audit log ─────────────
+
+  @Get('users/:id/connections')
+  async userConnections(@Auth() auth: RequestAuth, @Param(idParams) params: { id: string }) {
+    await this.as(auth);
+    return { items: await this.ops.userConnections(params.id) };
+  }
+
+  @Get('access/requests')
+  async accessRequests(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return { items: await this.ops.listAccessRequests() };
+  }
+
+  /** Approving emails a one-use invite bound to the requester's address. */
+  @Post('access/requests/:id/decision')
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async decideAccessRequest(
+    @Auth() auth: RequestAuth,
+    @Param(idParams) params: { id: string },
+    @Body(new ZodValidationPipe(AdminAccessRequestDecisionSchema)) body: AdminAccessRequestDecision,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ approved: boolean; emailed: boolean; link?: string }> {
+    const admin = await this.as(auth);
+    const invite = await this.ops.decideAccessRequest(admin, params.id, body, meta);
+    if (!invite) return { approved: false, emailed: false };
+    const emailed = await this.mailer
+      .send(
+        betaInviteEmail({
+          to: invite.email,
+          name: invite.name,
+          url: invite.link,
+          expiresAt: invite.expiresAt,
+        }),
+      )
+      .then(() => true)
+      .catch(() => false);
+    // Only the code's hash is stored, so when the email can't go out the admin who approved gets
+    // the link once, to send by hand; otherwise the approved person could never get in.
+    return emailed ? { approved: true, emailed } : { approved: true, emailed, link: invite.link };
+  }
+
+  @Get('integrations')
+  async integrations(@Auth() auth: RequestAuth) {
+    await this.as(auth);
+    return this.ops.integrationHealth();
+  }
+
+  /**
+   * Disconnects a studio's Roblox connection: revokes the grant at Roblox when it can, and
+   * destroys every stored token either way. The person must still check their Roblox
+   * authorized-apps page, because a Roblox-side grant can outlive what ShipLua holds.
+   */
+  @Post('studios/:id/connections/:connectionId/revoke')
+  @RouteConfig({ rateLimit: moneyRateLimit })
+  async revokeConnection(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(AdminConnectionParamsSchema))
+    params: { id: string; connectionId: string },
+    @Body(new ZodValidationPipe(AdminRevokeConnectionRequestSchema))
+    body: AdminRevokeConnectionRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ remoteRevoked: boolean; secretsDestroyed: number }> {
+    const admin = await this.as(auth);
+    await this.admin.requireStudioSlug(params.id, body.confirmSlug);
+    return this.connections.revokeByAdmin(
+      params.id,
+      params.connectionId,
+      admin.userId,
+      body.reason,
+      meta,
+    );
+  }
+
+  @Get('audit')
+  async audit(
+    @Auth() auth: RequestAuth,
+    @Query(new ZodValidationPipe(AdminAuditQuerySchema)) query: AdminAuditQuery,
+  ) {
+    await this.as(auth);
+    return { items: await this.ops.auditLog(query) };
   }
 }

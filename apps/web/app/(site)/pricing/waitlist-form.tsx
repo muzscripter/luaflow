@@ -1,15 +1,12 @@
 'use client';
 
-import {
-  WaitlistRequestSchema,
-  type BillingCatalogDto,
-  type WaitlistPlan,
-} from '@luaflow/contracts';
-import { Check } from 'lucide-react';
+import type { BillingCatalogDto, WaitlistPlan } from '@luaflow/contracts';
+import { Check, Loader2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 const PLANS: { id: WaitlistPlan; label: string }[] = [
   { id: 'CREATOR', label: 'Pro' },
@@ -38,25 +35,46 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       const next = planFromHash(window.location.hash);
       if (next) setPlan(next);
     };
+    // A plan button always preselects its plan, even when the hash is already the same.
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest('a[href^="#waitlist-"]');
+      const next = link ? planFromHash(link.getAttribute('href') ?? '') : null;
+      if (next) setPlan(next);
+    };
     apply();
     window.addEventListener('hashchange', apply);
-    return () => window.removeEventListener('hashchange', apply);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('hashchange', apply);
+      document.removeEventListener('click', onClick);
+    };
   }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    setError(null);
+    setPending(true);
+    // The schemas and API client load on submit, so the pricing page does not ship them up front.
+    let modules;
+    try {
+      modules = await Promise.all([import('@luaflow/contracts'), import('@/lib/api')]);
+    } catch {
+      setPending(false);
+      setError('The form could not load. Check your connection and try again.');
+      return;
+    }
+    const [{ WaitlistRequestSchema }, { ApiError, apiFetch }] = modules;
     const parsed = WaitlistRequestSchema.safeParse({
       email: formText(form, 'email'),
       plan,
       website: formText(form, 'website'),
     });
     if (!parsed.success) {
+      setPending(false);
       setError(parsed.error.issues[0]?.message ?? 'Enter a valid email.');
       return;
     }
-    setError(null);
-    setPending(true);
     try {
       await apiFetch('/public/waitlist', { method: 'POST', body: parsed.data });
       setSentTo(parsed.data.email);
@@ -64,9 +82,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       setError(
         caught instanceof ApiError && caught.status === 429
           ? 'Too many signups from this network. Try again in an hour.'
-          : caught instanceof ApiError
-            ? caught.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(caught),
       );
     } finally {
       setPending(false);
@@ -90,7 +106,11 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
       </h2>
       <p className="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-fg-2">
         Paid plans are not open yet. Leave your email and the plan you want. We’ll write when you
-        can start, and nothing is charged before then.
+        can start, and nothing is charged before then. We use your email only for this, as the{' '}
+        <Link href="/privacy" className="underline underline-offset-4 hover:text-fg">
+          privacy policy
+        </Link>{' '}
+        says.
       </p>
       {sentTo ? (
         <div role="status" className="mt-8 rounded-2xl bg-surface p-6 text-center hairline">
@@ -150,6 +170,7 @@ export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null })
             </p>
           ) : null}
           <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
             {pending ? 'Joining…' : 'Join the waitlist'}
           </Button>
         </form>

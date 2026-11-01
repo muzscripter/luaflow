@@ -4,7 +4,7 @@ import {
   type ErrorCode,
   type ErrorResponse,
 } from '@luaflow/contracts';
-import type { Logger } from '@luaflow/observability';
+import { reportError, type Logger } from '@luaflow/observability';
 import {
   Catch,
   HttpException,
@@ -38,6 +38,8 @@ export class ErrorFilter implements ExceptionFilter {
     const { status, body } = this.toResponse(exception, request.id);
     if (status >= 500) {
       this.logger.error({ err: exception, requestId: request.id }, 'request failed');
+      // The route pattern, not the URL: ids and query strings stay out of the report.
+      reportError(exception, { requestId: request.id, route: request.routeOptions.url });
     }
     void reply.status(status).header('cache-control', 'no-store').send(body);
   }

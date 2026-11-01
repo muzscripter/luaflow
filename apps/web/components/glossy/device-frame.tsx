@@ -37,7 +37,7 @@ export function DeviceFrame({
           {dots ? (
             <div aria-hidden className="flex gap-1.5 px-2 pt-1 pb-2.5">
               <span className="size-2.5 rounded-full bg-[#ff5f57]" />
-              <span className="size-2.5 rounded-full bg-[#febc2e]" />
+              <span className="size-2.5 rounded-full bg-status-warn" />
               <span className="size-2.5 rounded-full bg-[#28c840]" />
             </div>
           ) : null}

@@ -9,6 +9,7 @@ export { DevOutboxMailer } from './dev-mailer.js';
 export { SmtpMailer } from './smtp-mailer.js';
 export {
   aiPausedEmail,
+  betaInviteEmail,
   contactEmail,
   waitlistEmail,
   lowCreditsEmail,
@@ -16,6 +17,9 @@ export {
   subscriptionEndedEmail,
   trialEndingEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
+  emailChangeEmail,
+  accountChangedEmail,
   verificationEmail,
 } from './templates.js';

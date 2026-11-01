@@ -535,7 +535,7 @@ export function TaskDetail({
           {task.createdBy ? ` by ${task.createdBy.displayName}` : ''}
         </p>
         {task.openBlockers > 0 ? (
-          <p className="mt-2 flex items-center gap-1.5 text-xs text-warn">
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-status-warn">
             <GitPullRequestArrow aria-hidden className="size-3.5" />
             Waiting on {task.openBlockers} open {task.openBlockers === 1 ? 'task' : 'tasks'}
           </p>

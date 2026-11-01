@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { ONBOARDING_TOUR } from '@luaflow/contracts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { INSTALL_REQUIREMENTS, INSTALL_TROUBLESHOOTING, ONBOARDING_TOUR } from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM build script without types
@@ -8,10 +8,20 @@ import { buildTemplate, generatedModule, GENERATED } from './scripts/build.mjs';
 describe('Studio plugin package', () => {
   const template = (buildTemplate as () => string)();
 
+  it('packs every module in src, so no require() points at a missing script', () => {
+    const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
+    const packed = new Set(project.scripts.map((s) => s.path.replace(/^shipLua\.?/, '')));
+    const sources = readdirSync(new URL('./src', import.meta.url))
+      .filter((file) => file.endsWith('.luau') && !file.endsWith('.server.luau'))
+      .map((file) => file.replace(/\.luau$/, ''));
+    expect(sources.filter((name) => !packed.has(name))).toEqual([]);
+  });
+
   it('is a model with the plugin script and its modules', () => {
     const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual([
       'ModuleScript shipLua.Agent',
+      'ModuleScript shipLua.AgentTeam',
       'ModuleScript shipLua.Api',
       'ModuleScript shipLua.Assistant',
       'ModuleScript shipLua.Bridge',
@@ -19,6 +29,7 @@ describe('Studio plugin package', () => {
       'ModuleScript shipLua.Config',
       'ModuleScript shipLua.Funnels',
       'ModuleScript shipLua.Guide',
+      'ModuleScript shipLua.Help',
       'ModuleScript shipLua.PlaceTools',
       'ModuleScript shipLua.Sdk',
       'ModuleScript shipLua.Snapshot',
@@ -67,6 +78,18 @@ describe('Studio plugin package', () => {
       expect(template).toContain(JSON.stringify(slide.title));
       expect(template).toContain(JSON.stringify(slide.body));
     }
+  });
+
+  it('shows the same install help as the dashboard and docs', () => {
+    for (const item of [...INSTALL_REQUIREMENTS, ...INSTALL_TROUBLESHOOTING]) {
+      expect(template).toContain(JSON.stringify(item.title));
+      for (const step of item.steps) expect(template).toContain(JSON.stringify(step));
+    }
+  });
+
+  it('never tells anyone to install with irm | iex', () => {
+    // Help may name the blocked pattern ("irm … | iex"); no real command may use it.
+    expect(template).not.toMatch(/irm(\s+https?:\/\/\S+\s*|\s*"\s*\.\.[^\n]*)\|\s*iex/);
   });
 
   it('only talks to the bridge on this computer', () => {

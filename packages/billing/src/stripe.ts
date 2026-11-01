@@ -7,7 +7,15 @@ import { AppError } from '@luaflow/contracts';
  */
 export interface StripePort {
   readonly mode: 'test' | 'live';
-  createCustomer(input: { orgId: string; name: string; email: string }): Promise<{ id: string }>;
+  /** `attempt` makes a fresh idempotency key, to replace a customer Stripe no longer has. */
+  createCustomer(input: {
+    orgId: string;
+    name: string;
+    email: string;
+    attempt?: string;
+  }): Promise<{ id: string }>;
+  /** False when Stripe has no such customer (deleted, or made in the other mode). */
+  customerExists?(customer: string): Promise<boolean>;
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ id: string; url: string }>;
   createPortalSession(input: { customer: string; returnUrl: string }): Promise<{ url: string }>;
   /** Ends a subscription now, or at the end of the paid period. */
@@ -75,6 +83,8 @@ export interface CheckoutSessionInput {
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 const API = 'https://api.stripe.com/v1';
+/** Stripe tax code for software as a service, business use. */
+export const SAAS_BUSINESS_TAX_CODE = 'txcd_10103001';
 
 export class StripeHttp implements StripePort {
   readonly mode: 'test' | 'live';
@@ -82,16 +92,32 @@ export class StripeHttp implements StripePort {
   constructor(
     private readonly secretKey: string,
     private readonly fetchImpl: FetchLike = fetch,
+    private readonly logger: StripeLogger | null = null,
   ) {
     this.mode = /^(sk|rk)_live_/.test(secretKey) ? 'live' : 'test';
   }
 
-  async createCustomer(input: { orgId: string; name: string; email: string }) {
+  async createCustomer(input: { orgId: string; name: string; email: string; attempt?: string }) {
     return this.post<{ id: string }>(
       '/customers',
       { name: input.name, email: input.email, 'metadata[org_id]': input.orgId },
-      `customer-${input.orgId}`,
+      input.attempt ? `customer-${input.orgId}-${input.attempt}` : `customer-${input.orgId}`,
     );
+  }
+
+  async customerExists(customer: string): Promise<boolean> {
+    try {
+      const found = await this.request<{ deleted?: boolean }>(
+        'GET',
+        `/customers/${encodeURIComponent(customer)}`,
+      );
+      return found.deleted !== true;
+    } catch (error) {
+      if (error instanceof StripeRequestError && error.stripe.code === 'resource_missing') {
+        return false;
+      }
+      throw error;
+    }
   }
 
   async createCheckoutSession(input: CheckoutSessionInput) {
@@ -112,6 +138,8 @@ export class StripeHttp implements StripePort {
       form['line_items[0][price_data][currency]'] = 'usd';
       form['line_items[0][price_data][unit_amount]'] = String(input.price.amountCents);
       form['line_items[0][price_data][product_data][name]'] = input.price.name;
+      // Managed Payments needs a tax code on inline products: SaaS, business use.
+      form['line_items[0][price_data][product_data][tax_code]'] = SAAS_BUSINESS_TAX_CODE;
     }
     if (input.mode === 'subscription') {
       form['subscription_data[metadata][org_id]'] = input.orgId;
@@ -291,20 +319,60 @@ export class StripeHttp implements StripePort {
         })
       | null;
     if (!response.ok || !body) {
-      throw new AppError('provider_unavailable', stripeClientMessage(body?.error, response.status));
+      const error = body?.error;
+      const detail = {
+        status: response.status,
+        type: error?.type ?? null,
+        code: error?.code ?? null,
+        param: error?.param ?? null,
+        requestId: response.headers.get('request-id'),
+      };
+      // Type, code, param and request id only: Stripe's message can name customers or accounts.
+      this.logger?.warn(
+        { stripe: detail, path: path.split('/')[1] ?? '' },
+        'Stripe request failed',
+      );
+      throw new StripeRequestError(stripeClientMessage(error, response.status), detail);
     }
     return body;
   }
 }
 
+export interface StripeLogger {
+  warn(fields: Record<string, unknown>, message: string): void;
+}
+
+/** A Stripe API error, with only what is safe to log and branch on. */
+export class StripeRequestError extends AppError {
+  constructor(
+    message: string,
+    readonly stripe: {
+      status: number;
+      type: string | null;
+      code: string | null;
+      param: string | null;
+      requestId: string | null;
+    },
+  ) {
+    super('provider_unavailable', message);
+  }
+}
+
 /** Safe message for members. Never echoes Stripe's raw text (may include ids or account detail). */
-function stripeClientMessage(
-  error: { type?: string; code?: string; param?: string } | undefined,
+export function stripeClientMessage(
+  error: { type?: string; code?: string; param?: string; message?: string } | undefined,
   status: number,
 ): string {
   const code = error?.code ?? '';
   const param = error?.param ?? '';
   const type = error?.type ?? '';
+  // Read, never shown: Checkout refuses to start until the Stripe account has a public name.
+  if (/account or business name|business name/i.test(error?.message ?? '')) {
+    return 'Payments are not fully set up yet: the Stripe account needs a business name. Contact support.';
+  }
+  if (code === 'resource_missing' && param === 'customer') {
+    return 'Your billing details were out of date. Try again.';
+  }
   if (
     code === 'resource_missing' ||
     code === 'resource_already_exists' ||

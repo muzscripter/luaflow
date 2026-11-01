@@ -15,6 +15,7 @@ import { Field, Select } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatStudioCode } from '@/lib/studio';
 import { keys, useMe, useOrgs } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Select value for "add the open game as a new experience". */
 const ADD_NEW = 'add-new';
@@ -97,12 +98,7 @@ export function ConnectStudio() {
     }
   }
 
-  const lookupError =
-    pairing.error instanceof ApiError
-      ? pairing.error.body.message
-      : pairing.error
-        ? 'Something went wrong.'
-        : null;
+  const lookupError = pairing.error ? errorMessage(pairing.error) : null;
   const actionError =
     approve.error instanceof ApiError
       ? approve.error.body.message
@@ -145,7 +141,7 @@ export function ConnectStudio() {
                 can then check scripts and ask the assistant as you.
               </p>
               {orgs.data && allowed.length === 0 ? (
-                <p className="mt-8 text-sm text-warn">
+                <p className="mt-8 text-sm text-status-warn">
                   {orgs.data.length === 0
                     ? 'Create a workspace first, then come back to this page.'
                     : 'Your role cannot connect Studio. Ask an owner or admin to change it.'}
@@ -254,6 +250,13 @@ export function ConnectStudio() {
                     </p>
                   ) : null}
                   <FormError message={actionError} />
+                  {approve.error instanceof ApiError &&
+                  approve.error.body.code === 'plan_limit_reached' &&
+                  org ? (
+                    <Button asChild variant="secondary" size="sm">
+                      <Link href={`/app/${org.org.slug}/billing`}>Upgrade to add more games</Link>
+                    </Button>
+                  ) : null}
                   <div className="flex gap-2">
                     <Button
                       type="submit"

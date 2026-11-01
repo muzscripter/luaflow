@@ -1,6 +1,5 @@
 import { CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { cn } from '@/lib/cn';
 
 export interface FeatureNote {
@@ -38,9 +37,8 @@ export function FeatureIntro({
           {notice}
         </p>
       ) : null}
-      <CardSpotlight
-        radius={420}
-        className="overflow-hidden rounded-xl border-0 p-0 shadow-panel"
+      <div
+        className="overflow-hidden rounded-xl bg-surface shadow-panel hairline"
         role="region"
         aria-label={title}
       >
@@ -81,7 +79,7 @@ export function FeatureIntro({
             ))}
           </ul>
         ) : null}
-      </CardSpotlight>
+      </div>
     </div>
   );
 }

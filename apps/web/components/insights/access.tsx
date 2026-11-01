@@ -1,24 +1,24 @@
 'use client';
 
 import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contracts';
-import { useMutation } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, CircleDashed, Link2Off, Loader2 } from 'lucide-react';
+
+import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { apiFetch } from '@/lib/api';
+
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
-import { useLeavingForRedirect } from '@/lib/oauth-redirect';
-import { robloxOAuthStartBody } from '@/lib/roblox-oauth';
+
+import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
   connected: { tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { tone: 'text-warn', icon: CircleAlert },
+  missing_permission: { tone: 'text-status-warn', icon: CircleAlert },
   not_connected: { tone: 'text-fg-2', icon: Link2Off },
   needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
   not_checked: { tone: 'text-fg-2', icon: CircleDashed },
@@ -51,6 +51,13 @@ export function AccessDetail({
   return (
     <div className="space-y-2 text-sm">
       <p className="text-fg-2">{row.detail}</p>
+      {row.state === 'connected' ? (
+        <p className="text-xs text-fg-3">
+          {row.lastSyncAt
+            ? `Roblox metrics last read ${timeAgo(row.lastSyncAt)}.`
+            : 'Roblox metrics have not been read yet; the first refresh runs within 15 minutes.'}
+        </p>
+      ) : null}
       {row.state !== 'connected' ? (
         <>
           <p className="text-xs text-fg-3">{row.approver}</p>
@@ -84,27 +91,8 @@ export function AccessDetail({
 
 /** Starts OAuth again with the analytics scopes and Roblox’s permission screen. */
 function ReconnectAnalytics({ row }: { row: AnalyticsAccessRowDto }) {
-  const { org, csrfToken, href, can } = useOrg();
-  const { leaving, go } = useLeavingForRedirect();
-  const signIn = useMutation({
-    mutationFn: () =>
-      apiFetch<{ authorizationUrl: string }>(`/orgs/${org.id}/connections/roblox/oauth/start`, {
-        method: 'POST',
-        body: robloxOAuthStartBody({
-          projectId: row.project.id,
-          returnTo: href(`/experiences/${row.project.id}/integration`),
-        }),
-        csrfToken,
-      }),
-    onSuccess: ({ authorizationUrl }) => go(authorizationUrl),
-  });
-  if (!can('connection.create')) return null;
-  const busy = signIn.isPending || leaving;
   return (
-    <Button size="sm" variant="primary" disabled={busy} onClick={() => signIn.mutate()}>
-      {busy ? <Loader2 className="animate-spin" aria-hidden /> : null}
-      Reconnect Roblox
-    </Button>
+    <RobloxConnectButton projectId={row.project.id} label="Reconnect Roblox" hideWhenNotAllowed />
   );
 }
 
@@ -137,7 +125,13 @@ export function AnalyticsAccessList() {
                         {row.connection?.isMock ? <DemoDataBadge label="Demo connection" /> : null}
                       </span>
                       <span className="flex items-center gap-3">
-                        {row.checkedAt ? (
+                        {row.state === 'connected' ? (
+                          <span className="text-2xs text-fg-3">
+                            {row.lastSyncAt
+                              ? `Synced ${timeAgo(row.lastSyncAt)}`
+                              : 'Not synced yet'}
+                          </span>
+                        ) : row.checkedAt ? (
                           <span className="text-2xs text-fg-3">
                             Checked {timeAgo(row.checkedAt)}
                           </span>

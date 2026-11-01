@@ -1,0 +1,102 @@
+import type { AgentsService } from '@luaflow/agents';
+import type { RequestAuth } from '../../common/request-context.js';
+import type { RequestMeta } from '@luaflow/audit-log';
+import {
+  AgentParamsSchema,
+  CreateTeamAgentRequestSchema,
+  OrgParamsSchema,
+  UpdateTeamAgentRequestSchema,
+  type AgentTeamDto,
+  type CreateTeamAgentRequest,
+  type OpenAgentChatResponse,
+  type UpdateTeamAgentRequest,
+} from '@luaflow/contracts';
+import type { OrgsService } from '@luaflow/orgs';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post } from '@nestjs/common';
+import { Auth, Meta } from '../../common/decorators.js';
+import { AGENTS, ORGS, LIVE_EVENTS } from '../../common/tokens.js';
+import type { LiveEvents } from '../../common/live-events.js';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
+
+const orgParams = new ZodValidationPipe(OrgParamsSchema);
+const agentParams = new ZodValidationPipe(AgentParamsSchema);
+type AgentParams = { orgId: string; agentId: string };
+
+/** The Agents page: the team list, chats with one Agent, and "Stop all Agents". */
+@Controller()
+export class AgentTeamController {
+  constructor(
+    @Inject(ORGS) private readonly orgs: OrgsService,
+    @Inject(AGENTS) private readonly agents: AgentsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
+  ) {}
+
+  @Get('orgs/:orgId/agent-team')
+  async team(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<AgentTeamDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.team(ctx, meta);
+  }
+
+  @Post('orgs/:orgId/agent-team/agents')
+  async create(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(CreateTeamAgentRequestSchema)) body: CreateTeamAgentRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ id: string }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const created = await this.agents.createTeamAgent(ctx, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return created;
+  }
+
+  @Patch('orgs/:orgId/agent-team/agents/:agentId')
+  @HttpCode(204)
+  async update(
+    @Auth() auth: RequestAuth,
+    @Param(agentParams) params: AgentParams,
+    @Body(new ZodValidationPipe(UpdateTeamAgentRequestSchema)) body: UpdateTeamAgentRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.agents.updateTeamAgent(ctx, params.agentId, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+  }
+
+  @Post('orgs/:orgId/agent-team/agents/:agentId/chat')
+  async openChat(
+    @Auth() auth: RequestAuth,
+    @Param(agentParams) params: AgentParams,
+  ): Promise<OpenAgentChatResponse> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.openAgentChat(ctx, params.agentId);
+  }
+
+  @Post('orgs/:orgId/agent-team/stop')
+  @HttpCode(204)
+  async stopAll(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.agents.stopAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+  }
+
+  @Post('orgs/:orgId/agent-team/resume')
+  @HttpCode(204)
+  async resumeAll(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<void> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    await this.agents.resumeAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+  }
+}

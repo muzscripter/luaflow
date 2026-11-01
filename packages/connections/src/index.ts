@@ -19,6 +19,7 @@ export {
 export {
   RobloxHttpAdapter,
   parseGrantedUniverses,
+  parseOwnerUniverses,
   parseIntrospection,
   parseBenchmark,
   parseMetricSeries,
@@ -37,6 +38,7 @@ export {
 export { AccessCredential } from './access-credential.js';
 export {
   ConnectionsService,
+  GRANTED_ALL_SCOPE,
   type ConnectionsAuthorizer,
   type ConnectionsServiceOptions,
   type DiscoveryScheduler,

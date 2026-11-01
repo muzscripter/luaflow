@@ -1,6 +1,14 @@
-import type { AccountNotifier } from '@luaflow/identity';
+import type {
+  AccountChangeNotifier,
+  AccountNotifier,
+  LoginAlertNotifier,
+  NewSignIn,
+} from '@luaflow/identity';
 import {
+  accountChangedEmail,
+  emailChangeEmail,
   invitationEmail,
+  newSignInEmail,
   passwordResetEmail,
   verificationEmail,
   type Mailer,
@@ -62,6 +70,63 @@ export class MailAccountNotifier implements AccountNotifier {
         name: user.displayName,
         url: link(this.appUrl, '/reset-password', token),
         validForMs,
+      }),
+    );
+  }
+}
+
+export class MailLoginAlertNotifier implements LoginAlertNotifier {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly appUrl: string,
+  ) {}
+
+  newDevice(user: { email: string; displayName: string }, signIn: NewSignIn) {
+    return this.mailer.send(
+      newSignInEmail({
+        to: user.email,
+        name: user.displayName,
+        when: signIn.at,
+        ipAddress: signIn.ipAddress,
+        browser: signIn.userAgent,
+        url: `${this.appUrl}/app`,
+      }),
+    );
+  }
+}
+
+export class MailAccountChangeNotifier implements AccountChangeNotifier {
+  constructor(
+    private readonly mailer: Mailer,
+    private readonly appUrl: string,
+  ) {}
+
+  emailChangeLink(to: string, user: { displayName: string }, token: string, validForMs: number) {
+    return this.mailer.send(
+      emailChangeEmail({
+        to,
+        name: user.displayName,
+        url: link(this.appUrl, '/confirm-email-change', token),
+        validForMs,
+      }),
+    );
+  }
+
+  accountChanged(
+    to: string,
+    user: { displayName: string },
+    change:
+      | { kind: 'password' }
+      | { kind: 'email'; newEmail: string }
+      | { kind: 'email_requested'; newEmail: string },
+  ) {
+    return this.mailer.send(
+      accountChangedEmail({
+        to,
+        name: user.displayName,
+        change: change.kind,
+        ...(change.kind === 'password' ? {} : { newEmail: change.newEmail }),
+        url: `${this.appUrl}/forgot-password`,
       }),
     );
   }

@@ -29,6 +29,8 @@ function card(over: Partial<MarketCardDto>): MarketCardDto {
     sampledAt: null,
     chartRank: null,
     updateDriven: false,
+    basis: null,
+    tags: [],
     creatorId: null,
     subgenre: null,
     thumbnailUrl: null,
@@ -49,6 +51,7 @@ function card(over: Partial<MarketCardDto>): MarketCardDto {
     opportunity: null,
     momentum: null,
     foundEarly: false,
+    why: null,
     ...over,
   };
 }

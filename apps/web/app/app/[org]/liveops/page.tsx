@@ -3,7 +3,8 @@
 import type { LiveOpsEventDto, TaskSummaryDto } from '@luaflow/contracts';
 import { CalendarRange } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { CardGridSkeleton, QueryState } from '@/components/app/query-state';
@@ -12,8 +13,9 @@ import { EventCalendar, NewEventDialog } from '@/components/work/liveops-parts';
 import { ReleaseBar } from '@/components/work/release-parts';
 import { useWorkLookups } from '@/components/work/task-parts';
 import { cn } from '@/lib/cn';
+import { progressCopy } from '@/lib/event-progress';
 import { eventWhen, eventWindow, useEvents } from '@/lib/liveops';
-import { formatDay, useTasks } from '@/lib/work';
+import { useTasks } from '@/lib/work';
 
 function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummaryDto[] }) {
   const { href } = useOrg();
@@ -37,10 +39,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
         <div className="min-w-0">
           <ReleaseBar tasks={tasks} />
           <p className="mt-1.5 text-xs text-fg-3 tabular-nums">
-            {r.total === 0
-              ? 'No prep tasks yet'
-              : `${r.done} of ${r.total} done${r.blocked ? `, ${r.blocked} blocked` : ''}${r.overdue ? `, ${r.overdue} overdue` : ''}`}
-            {event.nextDeadline ? `, next due ${formatDay(event.nextDeadline)}` : ''}
+            {progressCopy(r, event.nextDeadline)}
           </p>
         </div>
         <p
@@ -49,7 +48,7 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
             event.phase === 'live'
               ? 'text-fg'
               : event.phase === 'ended'
-                ? 'text-warn'
+                ? 'text-status-warn'
                 : 'text-fg-2',
           )}
         >
@@ -61,9 +60,19 @@ function EventRow({ event, tasks }: { event: LiveOpsEventDto; tasks: TaskSummary
   );
 }
 
-export default function LiveOpsPage() {
+const VIEWS = [
+  { value: 'list', label: 'List' },
+  { value: 'calendar', label: 'Calendar' },
+] as const;
+
+function LiveOpsView() {
   const { org, href } = useOrg();
   const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const view = params.get('view') === 'calendar' ? 'calendar' : 'list';
+  const setView = (next: 'list' | 'calendar') =>
+    router.replace(next === 'list' ? pathname : `${pathname}?view=calendar`, { scroll: false });
   const events = useEvents(org.id);
   const tasks = useTasks(org.id);
   const byEvent = (id: string) => (tasks.data ?? []).filter((task) => task.eventId === id);
@@ -77,7 +86,7 @@ export default function LiveOpsPage() {
           body: 'Events and seasons on one calendar, with the prep tasks that have to be done before they start.',
           href: '/docs/liveops',
         }}
-        description="Events, sales and seasons on one calendar, each with its owner, prep tasks and readiness."
+        description="Events, sales and seasons, each with its owner, prep tasks and readiness."
         actions={<NewEventDialog onCreated={(id) => router.push(href(`/liveops/${id}`))} />}
       />
       <PageBody className="space-y-8">
@@ -111,7 +120,28 @@ export default function LiveOpsPage() {
             ];
             return (
               <>
-                <EventCalendar events={items} />
+                <div
+                  role="radiogroup"
+                  aria-label="View"
+                  className="hidden h-9 rounded-md bg-bg-subtle p-0.5 hairline md:inline-flex"
+                >
+                  {VIEWS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={view === option.value}
+                      onClick={() => setView(option.value)}
+                      className={cn(
+                        'rounded-[5px] px-3 text-sm text-fg-3 hover:text-fg',
+                        view === option.value && 'bg-surface-3 text-fg',
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                {view === 'calendar' ? <EventCalendar events={items} /> : null}
                 {groups.map(([title, list]) =>
                   list.length === 0 ? null : (
                     <section key={title} aria-label={title}>
@@ -134,5 +164,13 @@ export default function LiveOpsPage() {
         </QueryState>
       </PageBody>
     </>
+  );
+}
+
+export default function LiveOpsPage() {
+  return (
+    <Suspense>
+      <LiveOpsView />
+    </Suspense>
   );
 }

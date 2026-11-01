@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-import { withTenant } from '@luaflow/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
 
@@ -32,26 +30,13 @@ function cli(secret: string | null, method: 'GET' | 'PUT' | 'POST', path: string
   });
 }
 
-function mcp(secret: string, userAgent: string) {
-  return t.http.inject({
-    method: 'POST',
-    url: '/v1/mcp',
-    headers: {
-      authorization: `Bearer ${secret}`,
-      'content-type': 'application/json',
-      'user-agent': userAgent,
-    },
-    payload: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
-  });
-}
-
 const question = {
   messages: [{ role: 'user', content: [{ type: 'text', text: 'Is my SDK current?' }] }],
   tools: [{ name: 'check_update', description: 'Versions', input_schema: { type: 'object' } }],
 };
 
 describe('shiplua chat and the AI mode', () => {
-  it('keeps the CLI to beta testers and Pro, and charges chat turns to credits', async () => {
+  it('opens shiplua chat on every plan, and charges chat turns to credits', async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
@@ -62,17 +47,11 @@ describe('shiplua chat and the AI mode', () => {
     expect(free.json()).toMatchObject({
       mode: 'credits',
       plan: { id: 'FREE' },
-      access: { allowed: false },
+      access: { allowed: true },
       credits: { hardCap: 500 },
     });
-    const refused = await cli(secret, 'POST', 'chat', question);
-    expect(refused.statusCode, refused.body).toBe(402);
 
-    // Pro: the CLI opens and a turn runs on the server's model (the labelled mock in tests).
-    await withTenant(t.db, orgId, (tx) =>
-      tx.billingAccount.update({ where: { orgId }, data: { plan: 'CREATOR', status: 'ACTIVE' } }),
-    );
-    expect((await cli(secret, 'GET', 'ai')).json()).toMatchObject({ access: { allowed: true } });
+    // Free: a turn runs on the server's model (the labelled mock in tests) and uses credits.
     const reply = await cli(secret, 'POST', 'chat', question);
     expect(reply.statusCode, reply.body).toBe(200);
     expect(reply.json()).toMatchObject({
@@ -92,6 +71,9 @@ describe('shiplua chat and the AI mode', () => {
     const secret = await newToken(owner, orgId);
 
     const set = await cli(secret, 'PUT', 'ai', { mode: 'own' });
+    expect(set.json()).toMatchObject({ plan: { id: 'FREE' }, access: { allowed: true } });
+    // Own mode must not provide a way around hosted chat's plan gate.
+    expect((await cli(secret, 'POST', 'chat', question)).statusCode).toBe(400);
     expect(set.statusCode, set.body).toBe(200);
     const dashboard = await call(t, owner, 'GET', `/v1/orgs/${orgId}/ai-mode`);
     expect(dashboard.json()).toMatchObject({ mode: 'own' });
@@ -114,61 +96,40 @@ describe('shiplua chat and the AI mode', () => {
     const rows = catalog.json<{ aiBenefits: { key: string }[] }>().aiBenefits;
     expect(rows.map((r) => r.key)).toContain('cli_chat');
   });
+});
 
-  it('keeps the hosted MCP open to the shipLua CLI only for beta testers and Pro and up', async () => {
+describe('shiplua chat feature list', () => {
+  it("lists the token's own studio, with plan locks and web-only items, and needs a token", async () => {
     const owner = await signup(t);
     const orgId = await createOrg(t, owner);
     const secret = await newToken(owner, orgId);
+    // Someone else's studio and token: each sees only its own plan and role.
+    const other = await signup(t);
+    const otherOrg = await createOrg(t, other);
+    const otherSecret = await newToken(other, otherOrg);
 
-    // Free: the CLI is refused with a reason; other AI tools keep MCP on every plan.
-    const refused = await mcp(secret, 'shiplua-cli/0.2.0');
-    expect(refused.statusCode, refused.body).toBe(402);
-    expect(refused.json()).toMatchObject({
-      error: { code: 'plan_limit_reached', message: expect.stringContaining('Pro plan and up') },
-    });
-    expect((await mcp(secret, 'claude-code/2.1')).statusCode).toBe(200);
-
-    // A beta tester gets the CLI on Free.
-    const code = await t.db.betaCode.create({
-      data: {
-        id: randomUUID(),
-        codeHash: randomUUID(),
-        prefix: 'BETA-CLI',
-        label: 'cli gate',
-        credits: 0,
-        maxUses: 1,
-        createdById: owner.userId,
-      },
-    });
-    await withTenant(t.db, orgId, (tx) =>
-      tx.betaRedemption.create({
-        data: { id: randomUUID(), codeId: code.id, orgId, userId: owner.userId },
-      }),
-    );
-    expect((await mcp(secret, 'shiplua-cli/0.2.0')).statusCode).toBe(200);
-  });
-
-  it('opens the CLI on Pro without a beta code', async () => {
-    const owner = await signup(t);
-    const orgId = await createOrg(t, owner);
-    const secret = await newToken(owner, orgId);
-    await withTenant(t.db, orgId, (tx) =>
-      tx.billingAccount.upsert({
-        where: { orgId },
-        create: {
-          orgId,
-          plan: 'CREATOR',
-          status: 'ACTIVE',
-          periodStart: new Date(),
-          periodEnd: new Date(Date.now() + 30 * 86_400_000),
-        },
-        update: { plan: 'CREATOR', status: 'ACTIVE' },
-      }),
-    );
-    const response = await mcp(secret, 'shiplua-cli/0.2.0');
+    expect((await cli(null, 'GET', 'features')).statusCode).toBe(401);
+    expect((await cli('shiplua_not-a-token', 'GET', 'features')).statusCode).toBe(401);
+    const response = await cli(secret, 'GET', 'features');
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json<{ result: { tools: unknown[] } }>().result.tools.length).toBeGreaterThan(
-      0,
-    );
+    const body = response.json<{
+      plan: { id: string };
+      role: string;
+      features: { key: string; status: string; ai: string; locks: { kind: string }[] }[];
+      warnings: string[];
+    }>();
+    expect(body.plan.id).toBe('FREE');
+    expect(body.role).toBe('OWNER');
+    const byKey = Object.fromEntries(body.features.map((f) => [f.key, f]));
+    expect(byKey.scheduled_agents).toMatchObject({ status: 'locked', ai: 'never' });
+    expect(byKey.scheduled_agents?.locks.map((l) => l.kind)).toContain('plan');
+    expect(byKey.experiments_launch).toMatchObject({ status: 'approval', ai: 'never' });
+    expect(byKey.billing).toMatchObject({ ai: 'never' });
+    expect(byKey.analytics).toMatchObject({ status: 'available', ai: 'does' });
+    expect(body.warnings.some((w) => w.includes('Market'))).toBe(true);
+
+    const theirs = await cli(otherSecret, 'GET', 'features');
+    expect(theirs.statusCode).toBe(200);
+    expect(theirs.json<{ role: string }>().role).toBe('OWNER');
   });
 });

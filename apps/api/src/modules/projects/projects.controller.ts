@@ -3,6 +3,7 @@ import {
   AuditRunParamsSchema,
   AuditUploadQuerySchema,
   CreateProjectRequestSchema,
+  isPlaceholderGameName,
   FindingListQuerySchema,
   FindingParamsSchema,
   FindingTransitionRequestSchema,
@@ -16,6 +17,7 @@ import {
   type AuditRunDto,
   type AuditUploadQuery,
   type CreateProjectRequest,
+  type GameAllowanceDto,
   type FindingDto,
   type FindingListQuery,
   type FindingTransitionRequest,
@@ -24,7 +26,7 @@ import {
   type ProjectsLiveResponse,
   type UpdateProjectRequest,
 } from '@luaflow/contracts';
-import type { ConnectionsService } from '@luaflow/connections';
+import { GRANTED_ALL_SCOPE, type ConnectionsService } from '@luaflow/connections';
 import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
 import type { ReviewService } from '@luaflow/review';
@@ -74,6 +76,16 @@ export class ProjectsController {
     return { items: await this.projects.list(ctx) };
   }
 
+  /** Whether another game fits the plan, for the connect step's upgrade prompt. */
+  @Get('projects/allowance')
+  async allowance(
+    @Auth() auth: RequestAuth,
+    @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+  ): Promise<GameAllowanceDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.projects.gameAllowance(ctx);
+  }
+
   /**
    * Games the studio's Roblox connections can read that are not experiences yet. Needs both
    * adding experiences and reading connections.
@@ -89,17 +101,33 @@ export class ProjectsController {
       this.connections.list(ctx),
       this.projects.list(ctx),
     ]);
-    const known = new Set(projects.map((project) => project.robloxUniverseId).filter(Boolean));
+    const known = new Set(
+      projects
+        .filter((project) => project.status === 'ACTIVE')
+        .map((project) => project.robloxUniverseId)
+        .filter(Boolean),
+    );
+    // Archived games the connection can read come back as "Restore" instead of "Add".
+    const archived = new Map(
+      projects
+        .filter((project) => project.status === 'ARCHIVED' && project.robloxUniverseId)
+        .map((project) => [project.robloxUniverseId ?? '', project.id]),
+    );
     const via = new Map<string, string>();
     for (const connection of connections) {
       if (connection.status !== 'ACTIVE' && connection.status !== 'DEGRADED') continue;
       const name = connection.robloxOwner?.name
         ? `@${connection.robloxOwner.name}`
         : connection.label;
-      for (const scope of connection.scopes) {
-        if (scope.universeId && !known.has(scope.universeId) && !via.has(scope.universeId)) {
-          via.set(scope.universeId, name);
-        }
+      const universes = connection.scopes.flatMap((scope) =>
+        scope.universeId ? [scope.universeId] : [],
+      );
+      // An "all" grant lists no games: ask Roblox what the account (and its groups) own.
+      if (connection.scopes.some((scope) => scope.scope === GRANTED_ALL_SCOPE)) {
+        universes.push(...(await this.connections.universesForAllGrant(ctx.org.id, connection.id)));
+      }
+      for (const universeId of universes) {
+        if (!known.has(universeId) && !via.has(universeId)) via.set(universeId, name);
       }
     }
     const ids = [...via.keys()].slice(0, 50);
@@ -114,6 +142,7 @@ export class ProjectsController {
           iconUrl: game?.iconUrl ?? null,
           playing: game?.playing ?? null,
           via: via.get(universeId) ?? '',
+          archivedProjectId: archived.get(universeId) ?? null,
         };
       }),
     };
@@ -146,6 +175,7 @@ export class ProjectsController {
           likeRatio: game?.likeRatio ?? null,
           thumbnailUrl: game?.thumbnailUrl ?? null,
           iconUrl: game?.iconUrl ?? null,
+          name: game?.name ?? null,
           url: game
             ? `https://www.roblox.com/games/${game.rootPlaceId}`
             : `https://www.roblox.com/games/start?universeId=${universeId}`,
@@ -171,6 +201,12 @@ export class ProjectsController {
     @Meta() meta: RequestMeta,
   ): Promise<{ project: ProjectDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    // "Universe <id>" is what the site sends when Roblox did not say the name; ask again.
+    const universeId = body.robloxUniverseId ?? null;
+    if (universeId && this.liveStats && isPlaceholderGameName(body.name, universeId)) {
+      const game = (await this.liveStats.lookup([universeId])).get(universeId);
+      if (game?.name.trim()) body = { ...body, name: game.name.trim().slice(0, 100) };
+    }
     return { project: await this.projects.create(ctx, body, meta) };
   }
 
@@ -192,6 +228,20 @@ export class ProjectsController {
   ): Promise<{ project: ProjectDto }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return { project: await this.projects.update(ctx, params.projectId, body, meta) };
+  }
+
+  /** Brings an archived game back to the studio's lists. Same permission as archiving. */
+  @Post('projects/:projectId/restore')
+  @HttpCode(200)
+  async restore(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+    @Meta() meta: RequestMeta,
+  ): Promise<{ project: ProjectDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return {
+      project: await this.projects.update(ctx, params.projectId, { status: 'ACTIVE' }, meta),
+    };
   }
 
   /**

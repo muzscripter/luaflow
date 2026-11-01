@@ -1,9 +1,11 @@
 'use client';
 
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
+import { DialogFooter, DialogOverlay, DialogShell } from '@/components/ui/dialog';
 import type { ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
+import type { FeatureHelpInfo } from '@/components/app/feature-help';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
@@ -19,6 +21,7 @@ export function ExpHeader({
   actions,
   meta,
   crumbs = [],
+  help,
 }: {
   projectId: string;
   title: ReactNode;
@@ -26,11 +29,15 @@ export function ExpHeader({
   actions?: ReactNode;
   meta?: ReactNode;
   crumbs?: { label: string; href: string }[];
+  help?: FeatureHelpInfo;
 }) {
+  const parent = crumbs.at(-1);
   return (
     <PageHeader
       width="wide"
       {...(crumbs.length > 0 ? { crumbs } : {})}
+      {...(parent ? { back: { label: `Back to ${parent.label}`, href: parent.href } } : {})}
+      {...(help ? { help } : {})}
       title={title}
       description={description}
       actions={actions}
@@ -41,7 +48,7 @@ export function ExpHeader({
 
 const TONE_TEXT: Record<Tone, string> = {
   ok: 'text-ok',
-  warn: 'text-warn',
+  warn: 'text-status-warn',
   danger: 'text-danger',
   idle: 'text-fg-2',
   accent: 'text-fg',
@@ -111,36 +118,23 @@ export function ConfirmDialog({
   danger?: boolean;
 }) {
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Content className="fixed top-[12vh] left-1/2 z-50 max-h-[80dvh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-y-auto rounded-lg bg-surface shadow-pop hairline">
-          <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-            <Dialog.Title className="text-base font-semibold tracking-tight">{title}</Dialog.Title>
-            <Dialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close">
-                <X aria-hidden />
-              </Button>
-            </Dialog.Close>
-          </div>
-          <div className="space-y-4 px-5 py-5">
-            <Dialog.Description asChild>
-              <div className="space-y-3 text-sm leading-6 text-fg-2">{children}</div>
-            </Dialog.Description>
-            <FormError message={error ?? null} />
-          </div>
-          <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-            <Dialog.Close asChild>
-              <Button variant="ghost">Keep as is</Button>
-            </Dialog.Close>
-            <Button variant={danger ? 'danger' : 'primary'} disabled={pending} onClick={onConfirm}>
-              {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
-              {confirmLabel}
-            </Button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={<div className="space-y-3">{children}</div>}
+    >
+      {error ? (
+        <div className="mt-4">
+          <FormError message={error} />
+        </div>
+      ) : null}
+      <DialogFooter cancelLabel="Keep as is">
+        <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+      </DialogFooter>
+    </DialogShell>
   );
 }
 
@@ -176,8 +170,9 @@ export function Drawer({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+        <DialogOverlay />
         <Dialog.Content
+          data-sheet=""
           {...(description ? {} : { 'aria-describedby': undefined })}
           className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-surface shadow-pop hairline"
         >

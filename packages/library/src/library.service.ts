@@ -65,12 +65,13 @@ export class LibraryService {
       const [pinnedChats, recentChats] = roleCan(role, 'agent.read')
         ? await Promise.all([
             tx.conversation.findMany({
-              where: { orgId, userId, pinned: true, ...optionalGameWhere(ctx) },
+              where: { orgId, userId, pinned: true, agentId: null, ...optionalGameWhere(ctx) },
               orderBy: { lastMessageAt: 'desc' },
               take: PINNED_LIMIT,
             }),
             tx.conversation.findMany({
-              where: { orgId, userId, pinned: false, ...optionalGameWhere(ctx) },
+              // Chats with a named Agent live on the Agents page.
+              where: { orgId, userId, pinned: false, agentId: null, ...optionalGameWhere(ctx) },
               orderBy: { lastMessageAt: 'desc' },
               take: RECENT_LIMIT,
             }),

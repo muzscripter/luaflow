@@ -32,6 +32,7 @@ import {
   FreeAuditService,
   StaffAccess,
   PlatformAdminService,
+  PlatformOpsService,
   ReferralService,
   StripeHttp,
   planById,
@@ -48,13 +49,15 @@ import {
 import { withPlatformAdmin, withTenant, type DatabaseClient } from '@luaflow/db';
 import { AppError } from '@luaflow/contracts';
 import {
+  AccountChangeService,
   AccountEmailService,
   AccountErasureService,
-  GoogleSignIn,
   IdentityService,
   MfaService,
+  PolicyService,
   RobloxSignIn,
   SocialSignInService,
+  PasskeyService,
   type IdentityProviderPort,
 } from '@luaflow/identity';
 import { JOBS, JobRunsService, type JobTransport } from '@luaflow/jobs';
@@ -93,7 +96,7 @@ import {
   ProjectsService,
   type GameLookup,
 } from '@luaflow/projects';
-import { AgentTokenService, McpServer, buildTools } from '@luaflow/mcp';
+import { AgentTokenService, CliLoginService, McpServer, buildTools } from '@luaflow/mcp';
 import { StudioLinkService } from '@luaflow/studio';
 import { DocsService, LibraryService, ProfileService } from '@luaflow/library';
 import { InboxService, TrustService, postInboxNotice } from '@luaflow/trust';
@@ -120,12 +123,19 @@ import {
 import { EnvelopeEncryptor, uuidv7, type KmsPort } from '@luaflow/security';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { MailAccountNotifier, MailInvitationNotifier } from './adapters/mail-notifiers.js';
+import {
+  MailAccountChangeNotifier,
+  MailAccountNotifier,
+  MailInvitationNotifier,
+  MailLoginAlertNotifier,
+} from './adapters/mail-notifiers.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
 import {
+  ACCOUNT_CHANGE,
   ACCOUNT_EMAIL,
   ACCOUNT_ERASURE,
   ANALYTICS_ANOMALIES,
@@ -146,11 +156,14 @@ import {
   MARKET_WATCH,
   LIVE_STATS,
   AGENT_TOKENS,
+  CLI_LOGIN,
   CLI_CHAT,
   AGENTS,
   CREDITS,
   BILLING,
   PLATFORM_ADMIN,
+  PLATFORM_OPS,
+  MAILER,
   STRIPE,
   ACCESS,
   REFERRALS,
@@ -177,7 +190,9 @@ import {
   CONNECTIONS,
   DATABASE,
   IDENTITY,
+  POLICIES,
   SOCIAL,
+  PASSKEYS,
   LOGGER,
   MFA,
   GAME_TEAMS,
@@ -251,7 +266,7 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
   if (deps.signInProviders) {
     return deps.signInProviders;
   }
-  const { roblox, google } = deps.config.signIn;
+  const { roblox } = deps.config.signIn;
   return [
     ...(roblox
       ? [
@@ -259,16 +274,6 @@ function signInProviders(deps: AppDependencies): IdentityProviderPort[] {
             ...roblox,
             allowedRedirectUris: deps.config.webOrigins.map(
               (origin) => `${origin}/v1/auth/oauth/roblox/callback`,
-            ),
-          }),
-        ]
-      : []),
-    ...(google
-      ? [
-          new GoogleSignIn({
-            ...google,
-            allowedRedirectUris: deps.config.webOrigins.map(
-              (origin) => `${origin}/v1/auth/oauth/google/callback`,
             ),
           }),
         ]
@@ -349,12 +354,17 @@ class CoreModule {
           useFactory: (): StripePort | null => {
             const stripeConfig = deps.config.billing.stripe;
             if (deps.stripe !== undefined) return deps.stripe;
-            return stripeConfig ? new StripeHttp(stripeConfig.secretKey) : null;
+            return stripeConfig ? new StripeHttp(stripeConfig.secretKey, fetch, deps.logger) : null;
           },
         },
         {
           provide: ACCESS,
-          useFactory: () => new AccessService(deps.db, deps.clock ? { clock: deps.clock } : {}),
+          useFactory: () =>
+            new AccessService(deps.db, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              defaultInviteOnly: deps.config.registration === 'invite',
+              admins: deps.config.platformAdmins,
+            }),
         },
         {
           provide: REFERRALS,
@@ -379,6 +389,18 @@ class CoreModule {
               prices: deps.config.billing.stripe?.prices ?? {},
               appUrl: deps.config.appUrl,
               notices: postInboxNotice,
+              defaultInviteOnly: deps.config.registration === 'invite',
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        { provide: MAILER, useValue: deps.mailer },
+        {
+          provide: PLATFORM_OPS,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PlatformOpsService(deps.db, audit, {
+              admins: deps.config.platformAdmins,
+              appUrl: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -452,8 +474,8 @@ class CoreModule {
         },
         {
           provide: CLI_CHAT,
-          inject: [ORGS, CREDITS],
-          useFactory: (orgs: OrgsService, credits: CreditsService) => {
+          inject: [ORGS, CREDITS, MFA],
+          useFactory: (orgs: OrgsService, credits: CreditsService, mfa: MfaService) => {
             const model =
               deps.agentModel !== undefined
                 ? deps.agentModel
@@ -465,12 +487,24 @@ class CoreModule {
               aiTerms: deps.config.billing.aiTerms,
               hostedModel: model?.model ?? null,
               ...(deps.clock ? { clock: deps.clock } : {}),
+              features: {
+                twoStepEnabled: (userId) => mfa.isEnabled(userId),
+                twoStepRequired: deps.config.mfaRequirePrivileged,
+                games: (orgId) => accountLimits(limitsRef).games(orgId),
+              },
             });
             const chat = new CliChatService(deps.db, {
               authorizer: orgs,
               access,
               meter: credits,
               model,
+              roster: createModelRoster(
+                { ...deps.config.assistant, apiKey: deps.config.assistant.apiKey ?? null },
+                deps.config.nodeEnv,
+                model,
+              ),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
             });
             return { access, chat };
           },
@@ -487,14 +521,41 @@ class CoreModule {
             ),
         },
         {
+          provide: POLICIES,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new PolicyService(deps.db, audit, {
+              ...(deps.clock ? { clock: deps.clock } : {}),
+              ...(deps.config.policyIpHashPepper
+                ? { ipHashPepper: deps.config.policyIpHashPepper }
+                : {}),
+            }),
+        },
+        {
           provide: IDENTITY,
-          inject: [AUDIT_LOG, MFA, ACCESS],
-          useFactory: (audit: AuditLogService, mfa: MfaService, access: AccessService) =>
+          inject: [AUDIT_LOG, MFA, ACCESS, POLICIES],
+          useFactory: (
+            audit: AuditLogService,
+            mfa: MfaService,
+            access: AccessService,
+            policies: PolicyService,
+          ) =>
             new IdentityService(deps.db, audit, {
               sessionTtlDays: deps.config.session.ttlDays,
               sessionIdleTimeoutHours: deps.config.session.idleTimeoutHours,
               secondFactor: mfa,
               signupGate: access,
+              policies,
+              loginAlerts: new MailLoginAlertNotifier(deps.mailer, deps.config.appUrl),
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: PASSKEYS,
+          inject: [AUDIT_LOG, IDENTITY],
+          useFactory: (audit: AuditLogService, identity: IdentityService) =>
+            new PasskeyService(deps.db, audit, identity, {
+              origin: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -519,6 +580,21 @@ class CoreModule {
                 ...(deps.clock ? { clock: deps.clock } : {}),
                 onDeliveryError: (error, purpose) =>
                   deps.logger.error({ err: error, purpose }, 'account email delivery failed'),
+              },
+            ),
+        },
+        {
+          provide: ACCOUNT_CHANGE,
+          inject: [AUDIT_LOG],
+          useFactory: (audit: AuditLogService) =>
+            new AccountChangeService(
+              deps.db,
+              audit,
+              new MailAccountChangeNotifier(deps.mailer, deps.config.appUrl),
+              {
+                ...(deps.clock ? { clock: deps.clock } : {}),
+                onDeliveryError: (error, what) =>
+                  deps.logger.error({ err: error, what }, 'account change email failed'),
               },
             ),
         },
@@ -579,6 +655,7 @@ class CoreModule {
               roblox,
               encryptor: deps.kms ? new EnvelopeEncryptor(deps.kms) : null,
               scheduler,
+              logger: deps.logger,
               ...(deps.clock ? { clock: deps.clock } : {}),
             });
             return service;
@@ -791,7 +868,11 @@ class CoreModule {
         },
         {
           provide: MARKET,
-          useFactory: () => new MarketService(deps.db, marketSource(deps)),
+          useFactory: () =>
+            new MarketService(deps.db, marketSource(deps), {
+              megaTop: deps.config.site.marketMegaTop,
+              megaAvg: deps.config.site.marketMegaAvg,
+            }),
         },
         {
           provide: MARKET_DISCOVERY,
@@ -895,6 +976,15 @@ class CoreModule {
           useFactory: (audit: AuditLogService, orgs: OrgsService) =>
             new AgentTokenService(deps.db, audit, orgs, {
               mcpUrl: deps.config.mcpUrl,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
+          provide: CLI_LOGIN,
+          inject: [AUDIT_LOG, ORGS],
+          useFactory: (audit: AuditLogService, orgs: OrgsService) =>
+            new CliLoginService(deps.db, audit, orgs, {
+              webBaseUrl: deps.config.appUrl,
               ...(deps.clock ? { clock: deps.clock } : {}),
             }),
         },
@@ -1186,6 +1276,8 @@ class CoreModule {
             service = new AgentsService(deps.db, audit, orgs, {
               model,
               roster: createModelRoster(settings, deps.config.nodeEnv, model),
+              modelAccessForOrg: (orgId) =>
+                withTenant(deps.db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
               tools: buildTools(
                 {
                   work,
@@ -1278,9 +1370,12 @@ class CoreModule {
         AUDIT_LOG,
         SYSTEM_LOG,
         IDENTITY,
+        POLICIES,
         MFA,
         SOCIAL,
+        PASSKEYS,
         ACCOUNT_EMAIL,
+        ACCOUNT_CHANGE,
         ORGS,
         GAME_TEAMS,
         CONNECTIONS,
@@ -1310,11 +1405,14 @@ class CoreModule {
         MARKET_LOOKUP,
         LIVE_STATS,
         AGENT_TOKENS,
+        CLI_LOGIN,
         AGENTS,
         CREDITS,
         BILLING,
         CLI_CHAT,
         PLATFORM_ADMIN,
+        PLATFORM_OPS,
+        MAILER,
         ACCOUNT_ERASURE,
         ACCESS,
         REFERRALS,
@@ -1370,6 +1468,7 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_GUARD, useClass: PolicyGuard },
         { provide: APP_GUARD, useClass: GameAccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],

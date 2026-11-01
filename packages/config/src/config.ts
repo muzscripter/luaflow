@@ -63,10 +63,23 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24 * 7),
+  // Optional pepper mixed into SHA-256 of client IPs on policy-acceptance proof rows.
+  POLICY_IP_HASH_PEPPER: z.string().max(128).optional(),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
+  // Error reporting (Sentry). Off when unset. Only errors are sent, stripped of request data.
+  SENTRY_DSN: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined)
+    .pipe(z.url().optional()),
+  // Set by Render on every deploy; tags Sentry events with the commit.
+  RENDER_GIT_COMMIT: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Base URL of the web app, used in emailed links. Defaults to the first WEB_ORIGINS entry.
   APP_URL: z.url().optional(),
@@ -112,20 +125,12 @@ const EnvSchema = z.object({
   // Drives the /security marketing badge (Pending Roblox approval → Live). Does not change
   // encryption or connection behavior.
   ROBLOX_OAUTH_REVIEWED: booleanString.default(false),
-  // "Sign in with …". Roblox reuses the OAuth client above; each is on when its client is set.
-  // Redirect URLs to register: <API_PUBLIC_URL>/v1/auth/oauth/<roblox|google>/callback
+  // "Sign in with Roblox" reuses the OAuth client above and is on when that client is set.
+  // Redirect URL to register: <API_PUBLIC_URL>/v1/auth/oauth/roblox/callback
   ROBLOX_SIGN_IN: booleanString.default(true),
   // When true, workspace OWNER/ADMIN must have two-step on before org actions. Defaults on in
   // production; set explicitly in tests that cover the gate.
   MFA_REQUIRE_PRIVILEGED: booleanString.optional(),
-  GOOGLE_OAUTH_CLIENT_ID: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
-  GOOGLE_OAUTH_CLIENT_SECRET: z
-    .string()
-    .optional()
-    .transform((value) => value || undefined),
   // Studio assistant. "anthropic" calls Claude; "mock" returns labelled demo answers for
   // development; "off" hides it. Defaults to anthropic with a key, else mock outside production.
   ASSISTANT_PROVIDER: z.enum(['anthropic', 'mock', 'off']).optional(),
@@ -166,6 +171,17 @@ const EnvSchema = z.object({
   // Market: where public numbers for tracked Roblox games come from. Off until turned on, because
   // the worker then polls Roblox's public endpoints (docs/research/MARKET_DATA_SOURCES.md).
   MARKET_SOURCE: z.enum(['roblox', 'demo', 'off']).default('off'),
+  // Trend insights leave out mega games: the top N by weekly average, or any at this average.
+  MARKET_MEGA_TOP: z.coerce.number().int().min(1).max(10_000).default(100),
+  MARKET_MEGA_AVG: z.coerce.number().min(1).default(20_000),
+  // Daily AI trend cards: one model call a day on the server's ANTHROPIC_API_KEY. The daily
+  // token cap is hard (0 turns the cards off); the output cap bounds the one answer.
+  MARKET_BRIEF_DAILY_TOKENS: z.coerce.number().int().min(0).max(1_000_000).default(20_000),
+  MARKET_BRIEF_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(200).max(8_000).default(1_500),
+  MARKET_BRIEF_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,64}$/)
+    .default('claude-haiku-5-5'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -242,6 +258,11 @@ const EnvSchema = z.object({
 
   // Platform administrators (the shipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
+
+  // Who may create an account when the admin "invite-only" switch has never been set:
+  // "invite" (default) needs an invite code, "open" lets anyone sign up. The admin switch
+  // overrides it once set. Platform admins can always create their own account.
+  REGISTRATION: z.enum(['invite', 'open']).default('invite'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -254,10 +275,14 @@ export interface AppConfig {
   redisUrl: string | undefined;
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  /** Pepper for hashing client IPs on policy-acceptance rows (never log this). */
+  policyIpHashPepper: string | undefined;
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
+  /** Sentry error reporting; dsn undefined means off. */
+  sentry: { dsn: string | undefined; release: string | undefined };
   appUrl: string;
   /** Public MCP endpoint that Claude Code, Codex and Cursor connect to. */
   mcpUrl: string;
@@ -280,7 +305,6 @@ export interface AppConfig {
   /** OAuth clients for "Sign in with …"; null when not configured. */
   signIn: {
     roblox: { clientId: string; clientSecret: string; redirectUri: string; baseUrl: string } | null;
-    google: { clientId: string; clientSecret: string; redirectUri: string } | null;
   };
   assistant: {
     provider: 'anthropic' | 'mock' | 'off';
@@ -293,6 +317,9 @@ export interface AppConfig {
     contactInbox: string | undefined;
     showcaseSource: 'roblox' | 'demo' | 'off';
     marketSource: 'roblox' | 'demo' | 'off';
+    marketMegaTop: number;
+    marketMegaAvg: number;
+    marketBrief: { dailyTokens: number; maxOutputTokens: number; model: string };
   };
   billing: {
     /** Per-plan game and studio limits that replace the plan catalog's. */
@@ -334,6 +361,8 @@ export interface AppConfig {
   };
   /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
   platformAdmins: readonly string[];
+  /** Sign-up default until an admin sets the invite-only switch. */
+  registration: 'invite' | 'open';
 }
 
 export class ConfigError extends Error {
@@ -448,19 +477,8 @@ export function loadConfig(source: Record<string, string | undefined> = process.
           baseUrl: env.ROBLOX_API_BASE_URL,
         }
       : null;
-  if (Boolean(env.GOOGLE_OAUTH_CLIENT_ID) !== Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET)) {
-    problems.push('GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET: set both or neither');
-  }
-  const googleSignIn =
-    env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET
-      ? {
-          clientId: env.GOOGLE_OAUTH_CLIENT_ID,
-          clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
-          redirectUri: signInRedirect('google'),
-        }
-      : null;
-  if (isProduction && (robloxSignIn || googleSignIn) && !apiPublicUrl.startsWith('https://')) {
-    problems.push('API_PUBLIC_URL: sign-in with Roblox or Google needs https in production');
+  if (isProduction && robloxSignIn && !apiPublicUrl.startsWith('https://')) {
+    problems.push('API_PUBLIC_URL: sign-in with Roblox needs https in production');
   }
   if (isProduction && env.SHOWCASE_SOURCE === 'demo') {
     problems.push('SHOWCASE_SOURCE: the demo showcase is not allowed in production');
@@ -517,12 +535,14 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       ttlDays: env.SESSION_TTL_DAYS,
       idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
     },
+    policyIpHashPepper: env.POLICY_IP_HASH_PEPPER,
     rateLimits: {
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
     },
     workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
+    sentry: { dsn: env.SENTRY_DSN, release: env.RENDER_GIT_COMMIT },
     appUrl,
     mcpUrl: `${apiPublicUrl}/v1/mcp`,
     webhookBaseUrl: `${apiPublicUrl}/v1/webhooks`,
@@ -543,7 +563,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       oauthReviewed: env.ROBLOX_OAUTH_REVIEWED,
     },
     mfaRequirePrivileged: env.MFA_REQUIRE_PRIVILEGED ?? isProduction,
-    signIn: { roblox: robloxSignIn, google: googleSignIn },
+    signIn: { roblox: robloxSignIn },
     assistant: {
       provider: assistantProvider,
       apiKey: env.ANTHROPIC_API_KEY,
@@ -554,6 +574,13 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       contactInbox: env.CONTACT_INBOX,
       showcaseSource: env.SHOWCASE_SOURCE,
       marketSource: env.MARKET_SOURCE,
+      marketMegaTop: env.MARKET_MEGA_TOP,
+      marketMegaAvg: env.MARKET_MEGA_AVG,
+      marketBrief: {
+        dailyTokens: env.MARKET_BRIEF_DAILY_TOKENS,
+        maxOutputTokens: env.MARKET_BRIEF_MAX_OUTPUT_TOKENS,
+        model: env.MARKET_BRIEF_MODEL,
+      },
     },
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
@@ -580,5 +607,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         : null,
     },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
+    registration: env.REGISTRATION,
   };
 }

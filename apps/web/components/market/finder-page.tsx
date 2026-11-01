@@ -12,7 +12,7 @@ import { LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { ToggleGroup } from '@/components/dash';
+import { ToggleGroup } from '@/components/dash/toggle-group';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/field';
@@ -41,6 +41,7 @@ const FILTER_LABELS: Record<string, (v: string) => string> = {
   q: (v) => `“${v}”`,
   genre: (v) => v,
   subgenre: (v) => v,
+  tag: (v) => `Theme: ${v}`,
   creator: (v) => `Creator: ${v}`,
   momentum: (v) =>
     v
@@ -126,7 +127,12 @@ export function FinderPage() {
       description="Filter tracked Roblox games by players, growth, visits, likes, age and more. Filters combine and stay in the link, so you can share or bookmark a search."
       meta={
         data ? (
-          <MarketMeta isDemo={data.isDemo} tracked={data.tracked} observedAt={data.observedAt} />
+          <MarketMeta
+            isDemo={data.isDemo}
+            tracked={data.tracked}
+            observedAt={data.observedAt}
+            cadence={data.cadence}
+          />
         ) : null
       }
     >

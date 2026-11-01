@@ -8,7 +8,7 @@ import { PLANS, planById } from './catalog.js';
  */
 export interface AiPlanTerms {
   monthlyCredits: number;
-  /** The shipLua CLI's server features, `shiplua chat` included. Beta testers get them on any plan. */
+  /** `shiplua chat` and the CLI's AI features. Beta testers get them on any plan. */
   cliChat: boolean;
   /** Credits granted once per studio, on its first hosted-AI job, to finish setup. */
   setupCredits: number;
@@ -19,7 +19,7 @@ export interface AiPlanTerms {
 export type AiTermsOverrides = Partial<Record<BillingPlan, Partial<AiPlanTerms>>>;
 
 const DEFAULTS: Record<BillingPlan, Omit<AiPlanTerms, 'monthlyCredits'>> = {
-  FREE: { cliChat: false, setupCredits: 50, hardSpendCap: 500 },
+  FREE: { cliChat: true, setupCredits: 50, hardSpendCap: 500 },
   CREATOR: { cliChat: true, setupCredits: 0, hardSpendCap: 5_000 },
   STUDIO: { cliChat: true, setupCredits: 0, hardSpendCap: 15_000 },
   STUDIO_PRO: { cliChat: true, setupCredits: 0, hardSpendCap: 40_000 },
@@ -39,21 +39,22 @@ export interface CliAccess {
   reason: string | null;
 }
 
-/**
- * The shipLua CLI (`shiplua chat` and its calls to the hosted MCP) runs for beta testers, staff
- * and plans whose terms include it (Pro and up). Other AI tools keep the hosted MCP on every plan.
- */
+/** Own-key chat is available on every plan; hosted chat follows the plan terms and beta access. */
 export function cliAccess(
-  input: { plan: BillingPlan; betaTester: boolean; staff: boolean },
+  input: { plan: BillingPlan; betaTester: boolean; staff: boolean; ownKey?: boolean },
   overrides: AiTermsOverrides = {},
 ): CliAccess {
-  if (input.staff || input.betaTester || aiTermsFor(input.plan, overrides).cliChat) {
+  if (
+    input.ownKey ||
+    input.staff ||
+    input.betaTester ||
+    aiTermsFor(input.plan, overrides).cliChat
+  ) {
     return { allowed: true, reason: null };
   }
-  const lowest = PLANS.find((plan) => aiTermsFor(plan.id, overrides).cliChat);
   return {
     allowed: false,
-    reason: `The shipLua CLI and shiplua chat are for beta testers and the ${lowest?.name ?? 'Pro'} plan and up. The Studio plugin and the hosted MCP for your own AI tools still work on ${planById(input.plan).name}.`,
+    reason: `Hosted shiplua chat is off on ${planById(input.plan).name}. Your own AI key works on every plan (shiplua ai use own), and the hosted models available depend on your plan.`,
   };
 }
 
@@ -65,6 +66,14 @@ export interface AiBenefitRow {
   values: Record<BillingPlan, string>;
 }
 
+/** Matches the hosted-model tiers in @luaflow/agents model-access.ts. */
+const HOSTED_MODELS: Record<BillingPlan, string> = {
+  FREE: 'Haiku',
+  CREATOR: 'Haiku + Sonnet',
+  STUDIO: 'All models',
+  STUDIO_PRO: 'All models',
+};
+
 const credits = (n: number) => `${n.toLocaleString('en-US')} credits`;
 
 /** Rows are data: add, remove or reword a benefit here and the pricing page follows. */
@@ -72,19 +81,25 @@ const ROWS: {
   key: string;
   label: string;
   detail: string;
-  value: (terms: AiPlanTerms) => string;
+  value: (terms: AiPlanTerms, plan: BillingPlan) => string;
 }[] = [
   {
     key: 'cli_chat',
     label: 'shiplua chat in your terminal',
-    detail: 'An agent for your game: SDK, funnels and your data. Beta testers get it on any plan.',
-    value: (t) => (t.cliChat ? 'Included' : '—'),
+    detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
+    value: (t) => (t.cliChat ? 'Included' : 'With your own key'),
+  },
+  {
+    key: 'hosted_models',
+    label: 'Hosted models',
+    detail: 'Models you can use with shipLua credits. Your own key can use any model.',
+    value: (_t, plan) => HOSTED_MODELS[plan],
   },
   {
     key: 'own_ai',
     label: 'Your own AI key or AI CLI',
     detail: 'Use your Anthropic key or an AI CLI you already pay for. No shipLua credits used.',
-    value: (t) => (t.cliChat ? 'Included' : 'Plugin and MCP'),
+    value: () => 'Included',
   },
   {
     key: 'hosted_ai',
@@ -112,7 +127,7 @@ export function aiBenefitRows(overrides: AiTermsOverrides = {}): AiBenefitRow[] 
     label: row.label,
     detail: row.detail,
     values: Object.fromEntries(
-      PLANS.map((plan) => [plan.id, row.value(aiTermsFor(plan.id, overrides))]),
+      PLANS.map((plan) => [plan.id, row.value(aiTermsFor(plan.id, overrides), plan.id)]),
     ) as Record<BillingPlan, string>,
   }));
 }

@@ -16,7 +16,7 @@ export interface PublicGameStats {
   favorites: number;
   createdAt: Date | null;
   updatedAt: Date | null;
-  /** The public description, only read for social links; never stored or shown. */
+  /** The public description: social links, and stored clipped for theme tags; never shown. */
   description: string | null;
 }
 

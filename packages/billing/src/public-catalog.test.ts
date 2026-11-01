@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FREE_AUDIT_CREDITS, PLANS, TOP_UP_PACKS } from './catalog.js';
+import { notIncluded } from './plan-cards.js';
 import { HOLD_CREDITS } from './pricing.js';
 import { buildPublicCatalog } from './public-catalog.js';
 
@@ -30,5 +31,131 @@ describe('buildPublicCatalog', () => {
     expect(catalog.demoEnabled).toBe(true);
     expect(catalog.freeAuditAllowance).toBe(5);
     expect(catalog.plans.find((plan) => plan.id === 'FREE')?.limits.freeAuditCredits).toBe(5);
+    const reviews = catalog.comparison
+      ?.flatMap((section) => section.rows)
+      .find((row) => row.key === 'free_reviews');
+    expect(reviews?.values.FREE).toBe('5');
+  });
+
+  it('lists what each plan lacks against higher plans, from the plan config', () => {
+    const missing = Object.fromEntries(
+      buildPublicCatalog().plans.map((plan) => [plan.id, plan.notIncluded]),
+    );
+    expect(missing).toEqual({
+      FREE: [
+        'Advanced Market filters',
+        'Full Market intelligence',
+        'Scheduled agents',
+        'Priority support',
+      ],
+      CREATOR: ['Full Market intelligence', 'Scheduled agents', 'Priority support'],
+      STUDIO: ['Priority support'],
+      STUDIO_PRO: [],
+    });
+    // A row never claims a plan lacks something it actually has.
+    for (const plan of PLANS) {
+      if (plan.limits.marketFinderAdvanced) {
+        expect(notIncluded(plan.id)).not.toContain('Advanced Market filters');
+      }
+      if (plan.limits.marketIntelFull) {
+        expect(notIncluded(plan.id)).not.toContain('Full Market intelligence');
+      }
+    }
+  });
+
+  it('words key limits the same way on every plan, from the limits', () => {
+    const rows = Object.fromEntries(
+      buildPublicCatalog().plans.map((plan) => [plan.id, plan.keyLimits]),
+    );
+    expect(rows).toEqual({
+      FREE: ['1 game, 1 studio', '200 AI credits a month', 'Top 3 Market opportunities'],
+      CREATOR: [
+        '5 games across up to 3 studios',
+        '1,000 AI credits a month',
+        'Top 25 Market opportunities',
+      ],
+      STUDIO: [
+        'Unlimited games and studios',
+        '3,000 AI credits a month',
+        'Every Market opportunity',
+      ],
+      STUDIO_PRO: [
+        'Unlimited games and studios',
+        '8,000 AI credits a month',
+        'Every Market opportunity',
+      ],
+    });
+    // Highlights never repeat a key limit.
+    for (const plan of PLANS) {
+      expect(
+        plan.highlights.some((line) =>
+          /AI credits|market opportunit|games? across|unlimited games/i.test(line),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it('follows AI_PLAN_TERMS for the credits and CLI rows', () => {
+    const catalog = buildPublicCatalog({
+      aiTerms: { FREE: { cliChat: false, monthlyCredits: 250 } },
+    });
+    const free = catalog.plans.find((plan) => plan.id === 'FREE');
+    expect(free?.keyLimits).toContain('250 AI credits a month');
+    expect(free?.notIncluded).toContain('shiplua chat on shipLua credits');
+    const rows = catalog.comparison?.flatMap((section) => section.rows) ?? [];
+    expect(rows.find((row) => row.key === 'credits')?.values.FREE).toBe('250');
+    expect(rows.find((row) => row.key === 'cli_chat')?.values.FREE).toBe('With your own key');
+  });
+
+  it('builds a compare table with every plan on every row, from the plan config', () => {
+    const sections = buildPublicCatalog().comparison ?? [];
+    expect(sections.map((section) => section.title)).toEqual([
+      'Usage',
+      'Market',
+      'AI and agents',
+      'Support',
+    ]);
+    const rows = Object.fromEntries(
+      sections.flatMap((section) => section.rows).map((row) => [row.key, row.values]),
+    );
+    for (const values of Object.values(rows)) {
+      expect(Object.keys(values)).toEqual(PLANS.map((plan) => plan.id));
+    }
+    expect(rows.scope).toEqual({
+      FREE: '1 game, 1 studio',
+      CREATOR: '5 games across up to 3 studios',
+      STUDIO: 'Unlimited games and studios',
+      STUDIO_PRO: 'Unlimited games and studios',
+    });
+    expect(rows.market_filters).toEqual({
+      FREE: false,
+      CREATOR: true,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.market_intel).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.scheduled_agents).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: true,
+      STUDIO_PRO: true,
+    });
+    expect(rows.priority_support).toEqual({
+      FREE: false,
+      CREATOR: false,
+      STUDIO: false,
+      STUDIO_PRO: true,
+    });
+    expect(rows.cli_chat).toEqual({ FREE: true, CREATOR: true, STUDIO: true, STUDIO_PRO: true });
+    expect(rows.setup_credit?.CREATOR).toBe(false);
+    // Each paid plan's highlights are only what it adds, never "Everything in …".
+    for (const plan of PLANS) {
+      expect(plan.highlights.some((line) => /^Everything in/.test(line))).toBe(false);
+    }
   });
 });

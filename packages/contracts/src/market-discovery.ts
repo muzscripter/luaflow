@@ -53,6 +53,8 @@ export const MarketFinderQuerySchema = z
     q: z.string().trim().max(80).optional(),
     genre: z.string().trim().min(1).max(60).optional(),
     subgenre: z.string().trim().min(1).max(60).optional(),
+    /** A stored theme tag (themes.ts), e.g. "biking". */
+    tag: z.string().trim().min(1).max(60).optional(),
     creator: z.string().trim().min(1).max(100).optional(),
     momentum: z
       .string()
@@ -121,8 +123,21 @@ export const MarketCardSchema = MarketGameSchema.extend({
   momentum: MarketMomentumSchema.nullable(),
   /** Backed by our first reading: small then, much bigger now. */
   foundEarly: z.boolean(),
+  /** The strongest stored fact behind the card's place in a list; null without one. */
+  why: z.string().nullable(),
 });
 export type MarketCardDto = z.infer<typeof MarketCardSchema>;
+
+/** How often the worker reads Roblox, so pages can say when the next check comes. */
+export const MarketCadenceSchema = z.object({
+  /** Minutes between collector runs. */
+  tickMinutes: z.number().int().positive(),
+  /** Minutes between readings of a game on Roblox's charts or with 1,000+ players. */
+  hotMinutes: z.number().int().positive(),
+  /** Minutes between readings of a quiet game. */
+  coldMinutes: z.number().int().positive(),
+});
+export type MarketCadenceDto = z.infer<typeof MarketCadenceSchema>;
 
 export const MarketFinderResponseSchema = z.object({
   games: z.array(MarketCardSchema),
@@ -133,6 +148,7 @@ export const MarketFinderResponseSchema = z.object({
   observedAt: z.iso.datetime().nullable(),
   isDemo: z.boolean(),
   collecting: z.boolean(),
+  cadence: MarketCadenceSchema,
 });
 export type MarketFinderResponse = z.infer<typeof MarketFinderResponseSchema>;
 
@@ -189,6 +205,7 @@ export const MarketDiscoverResponseSchema = z.object({
   observedAt: z.iso.datetime().nullable(),
   isDemo: z.boolean(),
   collecting: z.boolean(),
+  cadence: MarketCadenceSchema,
 });
 export type MarketDiscoverResponse = z.infer<typeof MarketDiscoverResponseSchema>;
 
@@ -251,6 +268,8 @@ export const MarketOpportunityCardSchema = z.object({
   daily: z.array(MarketDailyPointSchema),
   /** Days from our first reading to the highest one; null when we lack the record. */
   daysToPeak: z.number().nonnegative().nullable(),
+  /** What the score compares: a week against the week before, or one day until a week exists. */
+  basis: z.enum(['7d', '24h']).nullable(),
 });
 export type MarketOpportunityCardDto = z.infer<typeof MarketOpportunityCardSchema>;
 
@@ -299,6 +318,8 @@ export const MarketOpportunitiesResponseSchema = z.object({
   counts: z.record(MarketOpportunityKindSchema, z.number().int().nonnegative()),
   isDemo: z.boolean(),
   collecting: z.boolean(),
+  observedAt: z.iso.datetime().nullable(),
+  cadence: MarketCadenceSchema,
   /** Set when the member's plan shows only the top opportunities. */
   locked: z
     .object({
@@ -370,7 +391,8 @@ export type MarketProfileDto = z.infer<typeof MarketProfileSchema>;
 export const MarketThemeSchema = z.object({
   /** Lower-case word from game names ("bike") or a Roblox subgenre ("Obby"). */
   theme: z.string(),
-  kind: z.enum(['word', 'subgenre']),
+  /** tag: a stored theme tag; word: a word from names (before tags exist); subgenre: Roblox's. */
+  kind: z.enum(['tag', 'word', 'subgenre']),
   games: z.number().int().positive(),
   /** Games with a comparable week of readings, and their combined change. */
   scored: z.number().int().nonnegative(),

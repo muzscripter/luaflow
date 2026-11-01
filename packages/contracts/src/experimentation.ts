@@ -110,7 +110,10 @@ export const SegmentSchema = z.object({
   description: z.string().nullable(),
   definition: SegmentDefinitionSchema,
   status: z.enum(['ACTIVE', 'ARCHIVED']),
+  /** Cached member count; null until first counted or after the definition changed. */
   lastSize: z.number().int().nullable(),
+  /** Players seen in the last 30 days when lastSize was counted. */
+  lastActivePlayers: z.number().int().nullable(),
   lastEstimatedAt: z.iso.datetime().nullable(),
   usedBy: z.object({ experiments: z.number().int(), configRules: z.number().int() }),
   createdById: IdSchema,
@@ -126,6 +129,13 @@ export const SegmentEstimateSchema = z.object({
   estimatedAt: z.iso.datetime(),
 });
 export type SegmentEstimateDto = z.infer<typeof SegmentEstimateSchema>;
+
+/** A saved segment's member count is reused for this long before it is counted again. */
+export const SEGMENT_SIZE_TTL_MS = 15 * 60_000;
+
+/** A saved segment's size: the cached count while fresh, otherwise counted again and stored. */
+export const SegmentSizeSchema = SegmentEstimateSchema.extend({ cached: z.boolean() });
+export type SegmentSizeDto = z.infer<typeof SegmentSizeSchema>;
 
 export const SegmentParamsSchema = z
   .object({ orgId: IdSchema, projectId: IdSchema, segmentId: IdSchema })

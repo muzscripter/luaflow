@@ -236,7 +236,9 @@ function Agent:render(body: Instance, siteBase: string)
 	if not state.running then
 		Ui.text(card, "1. Install the shipLua CLI, then run \"shiplua bridge\" (or add shiplua-mcp to your AI tool).", { size = 12, dim = true })
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
-		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 | iex", true)
+		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1", true)
+		Ui.copyable(card, "powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1", true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
 		Ui.copyable(card, "curl -fsSL " .. siteBase .. "/cli/install.sh | sh", true)
 		Ui.text(card, "2. Enter the bridge code it shows:", { size = 12, dim = true })
@@ -249,7 +251,10 @@ function Agent:render(body: Instance, siteBase: string)
 		end, { primary = true })
 		Ui.text(card, "Setup for each tool: " .. siteBase .. "/docs/ai-setup", { size = 11, dim = true })
 	else
-		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "Connecting…", { bold = true, color = if state.connected then Ui.C.ok else nil })
+		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "AI tool bridge offline, trying again…", { bold = true, color = if state.connected then Ui.C.ok else Ui.C.warn })
+		if not state.connected then
+			Ui.text(card, "Is \"shiplua bridge\" (or your AI tool) still running on this computer? Changes wait here until it is back.", { size = 12, dim = true })
+		end
 		if state.problem then
 			Ui.text(card, state.problem, { size = 12, dim = true })
 		end

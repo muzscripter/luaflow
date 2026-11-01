@@ -9,6 +9,7 @@ import type {
 } from '@luaflow/contracts';
 import {
   ArrowRight,
+  CalendarClock,
   Check,
   ChevronDown,
   Loader2,
@@ -16,17 +17,22 @@ import {
   Plus,
   Radar,
   Rocket,
+  ShieldAlert,
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { RUN_STATUS_LABEL } from '@/components/ops/labels';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { PortfolioTable } from '@/components/app/portfolio-table';
 import { useShellLayout } from '@/components/app/shell-layout';
-import { DashCard, Kpi, KpiRow } from '@/components/dash';
+import { computeDelta, DashCard, Kpi, KpiRow } from '@/components/dash';
+import { BarChart } from '@/components/dash/charts/bar-chart';
+import { formatShortDate } from '@/components/dash/charts/theme';
+import { InsightsCard, type InsightItem } from '@/components/dash/insights-card';
+import { HomeRealtime } from '@/components/app/home-realtime';
 import { HomeSkeleton, QueryState } from '@/components/app/query-state';
 import { Button } from '@/components/ui/button';
 import { SamplePreview } from '@/components/app/sample-preview';
@@ -56,7 +62,8 @@ import {
   useCommandCenter,
   useTasks,
 } from '@/lib/work';
-import { UpdateNotice } from '@/components/app/update-notice';
+import { SystemStatusStrip } from '@/components/app/system-status';
+import { GetStartedCard } from '@/components/onboarding/get-started-card';
 
 /** Cards that sit in the main column vs the right rail. Order within each column follows prefs. */
 const MAIN_CARDS = new Set<HomeCardId>(['games', 'proposals', 'attention', 'signals', 'releases']);
@@ -106,6 +113,50 @@ function headline(data: CommandCenterDto): string {
     parts.push(`${release.name} ${when} at ${release.readiness.percent}%.`);
   }
   return parts.join(' ');
+}
+
+/** Up to three facts from the counts on this page, each with one link. Nothing invented. */
+function insightItems(data: CommandCenterDto, href: (path?: string) => string): InsightItem[] {
+  const items: InsightItem[] = [];
+  const overdue = data.counts.overdue;
+  if (overdue > 0) {
+    items.push({
+      id: 'overdue',
+      icon: CalendarClock,
+      text: `${formatNumber(overdue)} ${overdue === 1 ? 'task is' : 'tasks are'} overdue`,
+      href: href('/tasks'),
+      linkLabel: 'View',
+    });
+  }
+  const release = data.releases.find((r) => r.targetDate);
+  if (release) {
+    items.push({
+      id: `release:${release.id}`,
+      icon: Rocket,
+      text: `${release.name} is ${release.readiness.percent}% ready`,
+      href: href(`/updates/${release.id}`),
+      linkLabel: 'View',
+    });
+  }
+  const critical = data.trends.criticalOpen.at(-1) ?? 0;
+  if (critical > 0) {
+    items.push({
+      id: 'critical',
+      icon: ShieldAlert,
+      text: `${formatNumber(critical)} critical ${critical === 1 ? 'finding is' : 'findings are'} open`,
+      href: href('/audits'),
+      linkLabel: 'Explore',
+    });
+  }
+  return items;
+}
+
+/** The last `values.length` days ending today, as YYYY-MM-DD. */
+function daysEnding(today: string, count: number): string[] {
+  const end = Date.parse(`${today}T00:00:00Z`);
+  return Array.from({ length: count }, (_, i) =>
+    new Date(end - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+  );
 }
 
 function Briefing({ data, projects }: { data: CommandCenterDto; projects: ProjectDto[] }) {
@@ -210,12 +261,15 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       />
       <PageBody width="wide" className="space-y-6">
         <SetupChecklist hasReleases={data.releases.length > 0} />
-        <UpdateNotice />
+        <SystemStatusStrip />
+        {active.length === 0 ? <GetStartedCard /> : null}
         {active.length === 0 ? <SamplePreview /> : null}
+        {empty ? null : (
+          <InsightsCard items={insightItems(data, href)} reportHref={href('/analytics')} />
+        )}
         {empty ? (
           active.length === 0 ? null : (
             <EmptyState
-              brand
               title="Nothing on the board yet"
               action={
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -225,7 +279,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
                       Browse Market
                     </Link>
                   </Button>
-                  <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+                  <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
                     <Sparkles aria-hidden className="size-3.5" />
                     Ask shipLua
                   </Button>
@@ -237,14 +291,21 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
           )
         ) : show('kpis') ? (
           <KpiRow label="Work this week" minTileWidth="9rem">
-            <Kpi label="Open tasks" value={formatNumber(data.counts.open)} href={href('/tasks')} />
+            <Kpi
+              label="Open tasks"
+              family="engagement"
+              value={formatNumber(data.counts.open)}
+              href={href('/tasks')}
+            />
             <Kpi
               label="In progress"
+              family="engagement"
               value={formatNumber(data.counts.inProgress)}
               href={href('/tasks?view=board')}
             />
             <Kpi
               label="Overdue"
+              family="stability"
               value={
                 <span className={cn(data.counts.overdue > 0 && 'text-danger')}>
                   {formatNumber(data.counts.overdue)}
@@ -252,15 +313,17 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               }
               href={href('/tasks')}
             />
-            <Kpi label="Due this week" value={formatNumber(data.counts.dueThisWeek)} />
             <Kpi
               label="Done in 7 days"
+              family="retention"
               value={formatNumber(data.counts.doneLast7Days)}
+              {...weekDelta(data.trends.done, 'higher')}
               {...(data.trends.done.some((v) => v > 0) ? { spark: data.trends.done } : {})}
               hint="Daily, last 28 days"
             />
             <Kpi
               label="Critical findings"
+              family="stability"
               value={
                 <span className={cn((data.trends.criticalOpen.at(-1) ?? 0) > 0 && 'text-danger')}>
                   {formatNumber(data.trends.criticalOpen.at(-1) ?? 0)}
@@ -269,10 +332,17 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
               {...(data.trends.criticalOpen.some((v) => v > 0)
                 ? { spark: data.trends.criticalOpen }
                 : {})}
+              {...pointDelta(data.trends.criticalOpen, 'lower')}
               hint="Open, last 28 days"
             />
           </KpiRow>
         ) : null}
+        {empty ? null : (
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            <DoneChart today={data.today} done={data.trends.done} />
+            <HomeRealtime projects={active} />
+          </div>
+        )}
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
             {empty
@@ -297,6 +367,64 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
       </PageBody>
     </>
   );
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Tasks finished per day over the last 28 days: grey bars, today and the hovered day in blue. */
+function DoneChart({ today, done }: { today: string; done: readonly number[] }) {
+  const { href } = useOrg();
+  const days = daysEnding(today, done.length);
+  const rows = days.map((date, i) => ({ date, done: done[i] ?? 0 }));
+  return (
+    <DashCard
+      title="Tasks done per day"
+      actions={
+        <Link
+          href={href('/tasks')}
+          className="text-xs text-fg-2 underline underline-offset-4 hover:text-fg"
+        >
+          Explore
+        </Link>
+      }
+    >
+      {done.every((v) => v === 0) ? (
+        <p className="text-[13px] text-fg-2">
+          No tasks finished in the last 28 days ·{' '}
+          <Link href={href('/tasks')} className="underline underline-offset-4">
+            Open tasks
+          </Link>
+        </p>
+      ) : (
+        <>
+          <BarChart
+            data={rows}
+            categoryKey="date"
+            series={[{ key: 'done', label: 'Tasks done' }]}
+            categoryFormat={formatShortDate}
+            height={180}
+            highlightLast
+            label="Tasks done per day, last 28 days"
+          />
+          <p className="mt-2 text-2xs text-fg-3">Your tasks · last 28 days</p>
+        </>
+      )}
+    </DashCard>
+  );
+}
+
+/** Last 7 days against the 7 before, for a daily series; nothing when there is no base. */
+function weekDelta(values: readonly number[], better: 'higher' | 'lower') {
+  if (values.length < 14) return {};
+  const value = computeDelta(sum(values.slice(-7)), sum(values.slice(-14, -7)));
+  return value === null ? {} : { delta: { value, better, period: 'prior 7 days' } };
+}
+
+/** Latest value against 7 days earlier, for a count that is a level, not a flow. */
+function pointDelta(values: readonly number[], better: 'higher' | 'lower') {
+  if (values.length < 8) return {};
+  const value = computeDelta(values.at(-1), values.at(-8));
+  return value === null ? {} : { delta: { value, better, period: '7 days ago' } };
 }
 
 /** The things people start most, in the page header. */
@@ -329,7 +457,7 @@ function QuickActions({ customize }: { customize?: ReactNode }) {
           }
         />
       ) : null}
-      <Button size="sm" variant="primary" onClick={() => shell.setAiOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => shell.setAiOpen(true)}>
         <Sparkles aria-hidden />
         Ask shipLua
       </Button>
@@ -470,6 +598,9 @@ function SectionLink({ href, children }: { href: string; children: ReactNode }) 
   );
 }
 
+/** Every Home list stops at five rows; the section link opens the rest. */
+const ROWS = 5;
+
 const PROPOSALS_SHOWN = 3;
 
 /** Task proposals from agents and coding tools waiting for a person. Hidden when there are none. */
@@ -482,7 +613,7 @@ function Proposals() {
     <Section
       title="Waiting for you"
       action={
-        <SectionLink href={href('/operations?tab=approvals')}>
+        <SectionLink href={href('/inbox')}>
           {pending.length > PROPOSALS_SHOWN ? `All ${pending.length} proposals` : 'All proposals'}
         </SectionLink>
       }
@@ -523,8 +654,25 @@ const KIND_LABEL: Record<AttentionItemDto['kind'], string> = {
 
 function Attention({ items }: { items: AttentionItemDto[] }) {
   const { href } = useOrg();
+  // Attention items are not in the Inbox, so the overflow opens here rather than linking away.
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? items : items.slice(0, ROWS);
   return (
-    <Section title="Needs attention">
+    <Section
+      title="Needs attention"
+      action={
+        items.length > ROWS ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+            className="inline-flex items-center gap-1 text-xs text-fg-3 hover:text-fg focus-visible:text-fg"
+          >
+            {expanded ? 'Show fewer' : `Show all ${items.length}`}
+          </button>
+        ) : null
+      }
+    >
       {items.length === 0 ? (
         <p className="flex items-center gap-2 px-3 py-3 text-[13px] text-fg-2">
           <Check aria-hidden className="size-4 text-ok" />
@@ -532,7 +680,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-line">
-          {items.map((item) => (
+          {shown.map((item) => (
             <li key={`${item.kind}:${JSON.stringify(item.target)}`}>
               <Link
                 href={targetHref(item, href)}
@@ -542,7 +690,7 @@ function Attention({ items }: { items: AttentionItemDto[] }) {
                   aria-hidden
                   className={cn(
                     'mt-1.5 size-2 shrink-0 rounded-full',
-                    item.level === 'critical' ? 'bg-danger' : 'bg-warn',
+                    item.level === 'critical' ? 'bg-danger' : 'bg-status-warn',
                   )}
                 />
                 <span className="min-w-0 flex-1">
@@ -584,7 +732,7 @@ function Releases({ data, tasks }: { data: CommandCenterDto; tasks: TaskSummaryD
         </div>
       ) : (
         <ul className="grid gap-3 p-3 sm:grid-cols-2">
-          {data.releases.map((release) => {
+          {data.releases.slice(0, ROWS).map((release) => {
             const r = release.readiness;
             return (
               <li key={release.id}>
@@ -663,7 +811,7 @@ function groupActivity(items: ActivityItemDto[]): ActivityGroup[] {
   return groups;
 }
 
-const ACTIVITY_ROWS = 6;
+const ACTIVITY_ROWS = 5;
 
 function ActivityFeed({ items }: { items: ActivityItemDto[] }) {
   const { org, href } = useOrg();
@@ -737,7 +885,7 @@ function MyWork({ tasks }: { tasks: TaskSummaryDto[] }) {
         <p className="px-3 py-3 text-[13px] text-fg-3">Nothing assigned to you.</p>
       ) : (
         <ul className="divide-y divide-line">
-          {tasks.map((task) => (
+          {tasks.slice(0, ROWS).map((task) => (
             <li key={task.id}>
               <Link
                 href={href(`/tasks?task=${task.number}`)}
@@ -765,7 +913,7 @@ function Workload({ rows }: { rows: CommandCenterDto['workload'] }) {
   return (
     <Section title="Team workload">
       <div className="space-y-3 p-3">
-        {rows.map((row) => (
+        {rows.slice(0, ROWS).map((row) => (
           <Link
             key={row.userId}
             href={href(`/tasks?assignee=${row.userId}`)}

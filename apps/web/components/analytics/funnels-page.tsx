@@ -23,7 +23,8 @@ import {
 } from '@/components/analytics/date-range-select';
 import { SaveDialog } from '@/components/analytics/dialog';
 import { FeatureIntro } from '@/components/analytics/feature-intro';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
+import { FunnelList } from '@/components/analytics/funnel-list';
+import { FunnelShell } from '@/components/analytics/funnel-shell';
 import { Provenance } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
 import { SplitSelect } from '@/components/analytics/split-select';
@@ -48,6 +49,7 @@ import {
   useSaveAnalysis,
   useSavedAnalyses,
   useSdkStatus,
+  useUpdateAnalysis,
   type DateRangeState,
 } from '@/lib/analytics';
 
@@ -70,37 +72,73 @@ const newStep = (category: EventCategory = 'design', name = ''): Step => ({
   label: '',
 });
 
-/** Where players drop out between events, step by step. */
+/**
+ * /funnels: the saved funnels of this game with their state, or the intro when there are none.
+ * The old `?saved=<id>` links open that funnel's page.
+ */
 export function FunnelsPage({ projectId }: { orgSlug: string; projectId: string }) {
-  const { org } = useOrg();
+  const { org, href } = useOrg();
+  const router = useRouter();
+  const savedParam = useSearchParams().get('saved');
   const saved = useSavedAnalyses(org.id, projectId);
-  const [building, setBuilding] = useState(false);
   const savedFunnels = (saved.data ?? []).filter((s) => s.kind === 'FUNNEL');
-  const showIntro = !building && saved.isSuccess && savedFunnels.length === 0;
+  const base = href(`/experiences/${projectId}/funnels`);
+  useEffect(() => {
+    if (savedParam) router.replace(`${base}/${encodeURIComponent(savedParam)}`);
+  }, [savedParam, base, router]);
   return (
-    <AnalyticsPageShell
+    <FunnelShell
       projectId={projectId}
       title="Funnels"
-      info={
-        <>
-          A funnel counts players who send each event in turn within a time window, from shipLua SDK
-          events. Conversion is the share of players from step 1 who reach each step.{' '}
-          <LearnMore href="/docs/funnels" />
-        </>
+      description="Where players drop out between events, step by step."
+      actions={
+        savedFunnels.length > 0 ? (
+          <Button asChild variant="primary">
+            <Link href={`${base}/new`}>
+              <Plus aria-hidden />
+              New funnel
+            </Link>
+          </Button>
+        ) : null
       }
     >
-      {saved.isPending ? (
+      {savedParam ? (
         <ChartSkeleton height={220} />
-      ) : showIntro ? (
-        <FunnelIntro projectId={projectId} onStart={() => setBuilding(true)} />
       ) : (
-        <FunnelBuilder projectId={projectId} />
+        <QueryState
+          query={saved}
+          loading={<ChartSkeleton height={220} />}
+          notFound={NOT_AVAILABLE}
+          permission="read analytics"
+        >
+          {() =>
+            savedFunnels.length === 0 ? (
+              <FunnelIntro projectId={projectId} newHref={`${base}/new`} />
+            ) : (
+              <FunnelList projectId={projectId} funnels={savedFunnels} />
+            )
+          }
+        </QueryState>
       )}
-    </AnalyticsPageShell>
+    </FunnelShell>
   );
 }
 
-function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () => void }) {
+/** /funnels/new: build and run a funnel; `?saved=<id>` starts from a saved one. */
+export function NewFunnelPage({ projectId }: { projectId: string }) {
+  return (
+    <FunnelShell
+      projectId={projectId}
+      nested
+      title="New funnel"
+      description="Pick two to ten events, run the funnel, then save it to track it here."
+    >
+      <FunnelBuilder projectId={projectId} />
+    </FunnelShell>
+  );
+}
+
+function FunnelIntro({ projectId, newHref }: { projectId: string; newHref: string }) {
   const { href } = useOrg();
   const preview = [
     ['Tutorial:Start', 100],
@@ -119,9 +157,11 @@ function FunnelIntro({ projectId, onStart }: { projectId: string; onStart: () =>
         </>
       }
       primaryAction={
-        <Button variant="primary" onClick={onStart}>
-          <Filter aria-hidden />
-          Build a funnel
+        <Button asChild variant="primary">
+          <Link href={newHref}>
+            <Filter aria-hidden />
+            Build a funnel
+          </Link>
         </Button>
       }
       secondaryAction={
@@ -170,6 +210,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   const savedParam = params.get('saved') ?? '';
   const saved = useSavedAnalyses(org.id, projectId);
   const save = useSaveAnalysis(org.id, projectId, csrfToken);
+  const updateSaved = useUpdateAnalysis(org.id, projectId, csrfToken);
   const sdk = useSdkStatus(org.id, projectId);
   const [steps, setSteps] = useState<Step[]>(templateSteps);
   const [windowHours, setWindowHours] = useState(24);
@@ -284,6 +325,8 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   }, [saved.isSuccess, saved.data, savedParam]);
 
   const openSaved = savedFunnels.find((s) => s.id === savedParam);
+  // Opened from a saved funnel ("Edit steps" or the menu): saving updates it in place.
+  const editing = origin === 'saved' ? openSaved : undefined;
   const stepStatus =
     origin === 'draft'
       ? 'Draft from the assistant. Save the funnel to keep it in this menu.'
@@ -464,32 +507,35 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
         <div className="flex gap-2">
           {can('analytics.save') ? (
             <SaveDialog
-              title="Save funnel"
-              description="Choose everyone in the studio, or only you."
+              key={editing?.id ?? 'new'}
+              title={editing ? 'Save changes' : 'Save funnel'}
+              description={
+                editing
+                  ? `Updates “${editing.name}”. Choose everyone in the studio, or only you.`
+                  : 'Choose everyone in the studio, or only you.'
+              }
+              defaultName={editing?.name ?? ''}
+              defaultVisibility={editing?.visibility ?? 'STUDIO'}
               trigger={
                 <Button variant="secondary">
                   <Bookmark aria-hidden />
-                  Save funnel
+                  {editing ? 'Save changes' : 'Save funnel'}
                 </Button>
               }
               onSave={async ({ name, visibility }) => {
                 const def = definition();
                 if (!def) throw new Error('Fix the steps first');
-                const created = await save.mutateAsync({
-                  kind: 'FUNNEL',
-                  name,
-                  visibility,
-                  definition: def,
-                });
+                const body = { kind: 'FUNNEL' as const, name, visibility, definition: def };
+                const created = editing
+                  ? await updateSaved.mutateAsync({ id: editing.id, body })
+                  : await save.mutateAsync(body);
                 toast.success(
-                  'Funnel saved',
+                  editing ? 'Funnel updated' : 'Funnel saved',
                   created.name
-                    ? `“${created.name}” is in Saved funnels. The menu stays on it after a reload.`
-                    : 'It is in Saved funnels. The menu stays on it after a reload.',
+                    ? `“${created.name}” is in your funnels. Its state shows once events arrive.`
+                    : 'It is in your funnels. Its state shows once events arrive.',
                 );
-                setOrigin('saved');
-                appliedSaved.current = created.id;
-                rememberSaved(created.id);
+                router.push(href(`/experiences/${projectId}/funnels/${created.id}`));
                 return created;
               }}
             />
@@ -548,7 +594,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
   );
 }
 
-function FunnelResult({
+export function FunnelResult({
   data,
   windowHours,
   projectId,
@@ -568,7 +614,7 @@ function FunnelResult({
   if (empty) {
     if (sdkPending) return <ChartSkeleton height={220} />;
     if (sdk && (sdk.stage === 'no_key' || sdk.stage === 'waiting_for_first_event')) {
-      return <AnalyticsEmpty reason="no_sdk" projectId={projectId} />;
+      return <AnalyticsEmpty reason="no_sdk" projectId={projectId} variant="page" />;
     }
     if (sdk?.stage === 'receiving_test_events') {
       return (

@@ -35,6 +35,8 @@ export interface AdminOptions {
   appUrl?: string;
   /** Inbox notes for gifts, plan changes and messages to a person. */
   notices?: NoticePoster | null;
+  /** Sign-up default until the invite-only switch is set (REGISTRATION); same as AccessService. */
+  defaultInviteOnly?: boolean;
   clock?: () => Date;
 }
 
@@ -50,6 +52,7 @@ export class PlatformAdminService {
   private readonly prices: Partial<Record<Exclude<BillingPlan, 'FREE'>, string>>;
   private readonly notices: NoticePoster | null;
   private readonly appUrl: string;
+  private readonly defaultInviteOnly: boolean;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -63,6 +66,7 @@ export class PlatformAdminService {
     this.prices = options.prices ?? {};
     this.notices = options.notices ?? null;
     this.appUrl = options.appUrl ?? '';
+    this.defaultInviteOnly = options.defaultInviteOnly ?? true;
   }
 
   /**
@@ -1139,7 +1143,8 @@ export class PlatformAdminService {
       users.find((user) => user.id === id)?.email ?? 'Deleted account';
     const now = this.clock();
     return {
-      inviteOnly: flag?.enabled ?? true,
+      // Shows what sign-up enforces: the switch once set, else the configured default.
+      inviteOnly: flag?.enabled ?? this.defaultInviteOnly,
       invites: invites.map((invite) => ({
         id: invite.id,
         prefix: invite.prefix,
@@ -1283,7 +1288,8 @@ export class PlatformAdminService {
         tx,
       );
     });
-    return { id, code, link: `${this.appUrl}/signup?invite=${encodeURIComponent(code)}` };
+    // Hash fragment only — the code reaches the API in the signup POST body, never as ?invite=.
+    return { id, code, link: `${this.appUrl}/signup#invite=${encodeURIComponent(code)}` };
   }
 
   async revokeAccessInvite(admin: PlatformAdmin, id: string, request: RequestMeta = {}) {
@@ -1554,6 +1560,11 @@ export class PlatformAdminService {
       throw new AppError('not_found', 'Payments are not set up on this server.');
     }
     return this.stripe;
+  }
+
+  /** Finds a live studio and makes the caller type its slug, so a click can't hit the wrong one. */
+  async requireStudioSlug(orgId: string, confirmSlug: string) {
+    return this.requireStudio(orgId, confirmSlug);
   }
 
   private async requireStudio(orgId: string, confirmSlug: string) {

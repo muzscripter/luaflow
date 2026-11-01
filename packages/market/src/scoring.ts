@@ -81,6 +81,74 @@ export function risingBand(s: Scored): 'rising' | 'small-rising' | null {
   return null;
 }
 
+/** Day-over-day stand-in for risingBand while there is not a comparable week yet. */
+export function risingBandDaily(s: {
+  avg1: number | null;
+  prior1: number | null;
+}): 'rising' | 'small-rising' | null {
+  if (s.avg1 === null || s.prior1 === null || s.avg1 <= s.prior1) return null;
+  const size = Math.max(s.avg1, s.prior1);
+  if (size >= RISING_FLOOR) return 'rising';
+  if (size >= SMALL_FLOOR) return 'small-rising';
+  return null;
+}
+
+/** Which comparison a growth number rests on: this week vs last, or today vs yesterday. */
+export type GrowthBasis = '7d' | '24h';
+
+/** Mega games (defaults; MARKET_MEGA_TOP and MARKET_MEGA_AVG override): left out of trends. */
+export const MEGA_TOP = 100;
+export const MEGA_AVG = 20_000;
+
+/**
+ * The weekly average at or above which a game counts as mega: the smaller of the top-N cutoff
+ * (`nthAvg7`, the Nth largest weekly average, null with fewer games) and the absolute floor.
+ */
+export function megaThreshold(nthAvg7: number | null, floor = MEGA_AVG): number {
+  return Math.min(nthAvg7 ?? Infinity, floor);
+}
+
+export type TrendStage = 'emerging' | 'growing' | 'peaking' | 'dying';
+
+/**
+ * The stage of a theme from its daily player totals (oldest first), computed, never guessed:
+ * dying when the week fell, peaking when the last three days were flat or it is slipping off its
+ * high, emerging when the rise began in the last week, otherwise growing.
+ */
+export function trendStage(series: readonly number[]): TrendStage | null {
+  if (series.length < 3) return null;
+  const last = series.at(-1) ?? 0;
+  const weekAgo = series[Math.max(0, series.length - 8)] ?? 0;
+  const yesterday = series.at(-2) ?? 0;
+  const high = Math.max(...series);
+  const week = percentChange(last, weekAgo) ?? 0;
+  const day = percentChange(last, yesterday) ?? 0;
+  // Three days without real growth after a rise: the top of the curve.
+  const recent = percentChange(last, series.at(-4) ?? last) ?? 0;
+  if (week <= -0.15) return 'dying';
+  if (week < 0.05 || recent < 0.03 || (high > 0 && last < high * 0.9 && day <= 0)) {
+    return 'peaking';
+  }
+  const since = growthStart(series);
+  return series.length - since <= 7 ? 'emerging' : 'growing';
+}
+
+/**
+ * Index of the day the current rise began: the low point before the highest day, allowing
+ * dips of up to 5% along the way. 0 when the series only grew.
+ */
+export function growthStart(series: readonly number[]): number {
+  let peak = 0;
+  series.forEach((v, i) => {
+    if (v >= (series[peak] ?? 0)) peak = i;
+  });
+  let start = peak;
+  while (start > 0 && (series[start - 1] ?? 0) <= (series[start] ?? 0) * 1.05) start--;
+  // Walk forward off a flat floor to the last day before the climb.
+  while (start < peak && (series[start + 1] ?? 0) <= (series[start] ?? 0)) start++;
+  return start;
+}
+
 export type Momentum =
   'breakout' | 'accelerating' | 'emerging' | 'declining' | 'established' | 'steady';
 
@@ -112,7 +180,12 @@ export interface Opportunity {
   score: number;
   confidence: number;
   parts: ScorePart[];
+  /** Which comparison the growth parts use: a week against the week before, or one day. */
+  basis: '7d' | '24h';
 }
+
+/** Confidence of a score read from one day against the day before, with no comparable week. */
+export const DAY_BASIS_CONFIDENCE = 0.5;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const DAY = 86_400_000;
@@ -132,15 +205,26 @@ export const OPPORTUNITY_WEIGHTS = {
  * not a comparable week of readings: no score is ever guessed.
  */
 export function opportunityScore(s: Signals, now: Date): Opportunity | null {
-  if (s.avg7 === null || s.prior7 === null) return null;
-  const confidence = clamp01((s.coverage7 ?? 0) / MIN_COVERAGE);
-  if (confidence < 0.5 || Math.max(s.avg7, s.prior7) < SMALL_FLOOR) return null;
-  // log(3) ≈ tripling in a week scores full marks.
-  const growth = clamp01(growthScore(s.avg7, s.prior7) / Math.log(3));
-  const day = s.avg1 !== null && s.prior1 !== null ? growthScore(s.avg1, s.prior1) : null;
-  const acceleration = day === null ? 0 : clamp01(day / Math.log(1.5));
+  const weekConfidence =
+    s.avg7 !== null && s.prior7 !== null ? clamp01((s.coverage7 ?? 0) / MIN_COVERAGE) : 0;
+  const week =
+    s.avg7 !== null && s.prior7 !== null && weekConfidence >= 0.5
+      ? { current: s.avg7, prior: s.prior7 }
+      : null;
+  // Until a comparable week exists, a day against the day before stands in at half confidence.
+  const day = s.avg1 !== null && s.prior1 !== null ? { current: s.avg1, prior: s.prior1 } : null;
+  const used = week ?? day;
+  if (!used || Math.max(used.current, used.prior) < SMALL_FLOOR) return null;
+  const basis = week ? '7d' : '24h';
+  const confidence = week ? weekConfidence : DAY_BASIS_CONFIDENCE;
+  // log(3) ≈ tripling in a week scores full marks; for one day, doubling does.
+  const growth = clamp01(
+    growthScore(used.current, used.prior) / (week ? Math.log(3) : Math.log(2)),
+  );
+  const dayGrowth = week && day ? growthScore(day.current, day.prior) : null;
+  const acceleration = dayGrowth === null ? 0 : clamp01(dayGrowth / Math.log(1.5));
   // 100k average players scores no headroom; 50 scores nearly full.
-  const headroom = clamp01(1 - Math.log10(Math.max(1, s.avg7)) / 5);
+  const headroom = clamp01(1 - Math.log10(Math.max(1, used.current)) / 5);
   const ageDays = s.createdAt ? (now.getTime() - s.createdAt.getTime()) / DAY : null;
   const freshness = ageDays === null ? 0 : clamp01(1 - (ageDays - 60) / 300);
   const votes = (s.upVotes ?? 0) + (s.downVotes ?? 0);
@@ -159,17 +243,32 @@ export function opportunityScore(s: Signals, now: Date): Opportunity | null {
   }));
   const raw = parts.reduce((sum, p) => sum + p.value * p.weight, 0);
   // Shrinking games score low whatever their size.
-  const direction = s.avg7 >= s.prior7 ? 1 : 0.4;
-  return { score: Math.round(raw * direction * confidence * 1000) / 10, confidence, parts };
+  const direction = used.current >= used.prior ? 1 : 0.4;
+  return {
+    score: Math.round(raw * direction * confidence * 1000) / 10,
+    confidence,
+    parts,
+    basis,
+  };
 }
 
-/** Momentum class from week-over-week and day-over-day changes. Null without a comparable week. */
+/**
+ * Momentum class from week-over-week and day-over-day changes. Without a comparable week, one
+ * day against the day before can only say emerging, declining or established. Null otherwise.
+ */
 export function momentumOf(s: Signals): Momentum | null {
-  if (s.avg7 === null || s.prior7 === null || (s.coverage7 ?? 0) < MIN_COVERAGE / 2) return null;
+  const day = percentChange(s.avg1, s.prior1);
+  if (s.avg7 === null || s.prior7 === null || (s.coverage7 ?? 0) < MIN_COVERAGE / 2) {
+    if (day === null || s.avg1 === null || s.prior1 === null) return null;
+    if (Math.max(s.avg1, s.prior1) < SMALL_FLOOR) return null;
+    if (day <= -0.3) return 'declining';
+    if (s.avg1 >= 20_000) return 'established';
+    if (day >= 0.2) return 'emerging';
+    return null;
+  }
   const size = Math.max(s.avg7, s.prior7);
   if (size < SMALL_FLOOR) return null;
   const week = percentChange(s.avg7, s.prior7) ?? 0;
-  const day = percentChange(s.avg1, s.prior1);
   if (s.avg7 >= 300 && week >= 1.5) return 'breakout';
   if (week <= -0.2) return 'declining';
   if (week >= 0.1 && day !== null && day >= 0.1) return 'accelerating';

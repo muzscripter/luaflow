@@ -18,7 +18,7 @@ export const PREVIEW_PAGES = {
   terms: {
     kicker: 'Legal',
     title: 'Terms of service',
-    description: 'The terms for using shipLua during early access.',
+    description: 'The rules for using shipLua during its invite-only beta.',
     path: '/terms',
   },
   privacy: {
@@ -26,6 +26,18 @@ export const PREVIEW_PAGES = {
     title: 'Privacy policy',
     description: 'What shipLua stores, who can see it, who processes it and how to delete it.',
     path: '/privacy',
+  },
+  cookies: {
+    kicker: 'Legal',
+    title: 'Cookie policy',
+    description: 'Every cookie shipLua sets and why there is no cookie banner.',
+    path: '/cookies',
+  },
+  refunds: {
+    kicker: 'Legal',
+    title: 'Refund and cancellation policy',
+    description: 'How shipLua plans, trials and credits are charged, cancelled and refunded.',
+    path: '/refunds',
   },
   research: {
     kicker: 'Research',

@@ -1,7 +1,15 @@
 import { AppError } from '@luaflow/contracts';
 
 export type MailKind =
-  'email_verification' | 'password_reset' | 'invitation' | 'contact' | 'waitlist' | 'billing';
+  | 'email_verification'
+  | 'password_reset'
+  | 'email_change'
+  | 'account_change'
+  | 'new_sign_in'
+  | 'invitation'
+  | 'contact'
+  | 'waitlist'
+  | 'billing';
 
 export interface MailMessage {
   kind: MailKind;

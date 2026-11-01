@@ -1,5 +1,6 @@
 'use client';
 
+import { gameDisplayName } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -12,7 +13,9 @@ import {
   ChevronRight,
   CircleHelp,
   Compass,
+  ListChecks,
   CreditCard,
+  Download,
   FileText,
   Gift,
   Activity,
@@ -36,11 +39,11 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand';
 import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
-import { InboxBadge } from '@/components/trust/inbox-badge';
-import { useInboxUnread } from '@/lib/inbox';
+import { InboxBadge, useInboxCount } from '@/components/trust/inbox-badge';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openTour } from './onboarding-tour';
+import { showSetupSteps } from './setup-checklist';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
@@ -57,6 +60,7 @@ import { useShellLayout } from './shell-layout';
 import { useFolded } from '@/lib/use-folded';
 import { StudioIcon } from './studio-icon';
 import { ThemeMenuItems } from './theme-switch';
+import { setSessionHint } from '@/lib/session-hint';
 
 export const menuItem =
   'flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-[13px] text-fg-2 outline-none data-[highlighted]:bg-surface-3 data-[highlighted]:text-fg';
@@ -492,11 +496,11 @@ function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; r
 }
 
 function InboxDot() {
-  const unread = useInboxUnread().data ?? 0;
-  if (unread === 0) return null;
+  const count = useInboxCount();
+  if (count === 0) return null;
   return (
     <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
-      <span className="sr-only">, {unread} unread</span>
+      <span className="sr-only">, {count} need you</span>
     </span>
   );
 }
@@ -505,7 +509,7 @@ function WhatsNewBadge() {
   const unread = useWhatsNew().data?.unread ?? 0;
   if (unread === 0) return null;
   return (
-    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-fg tabular-nums">
       <span className="sr-only">Unread release notes: </span>
       {unread > 99 ? '99+' : unread}
     </span>
@@ -543,7 +547,7 @@ function ExperiencesNav({
             <li>
               <SideLink
                 href={target}
-                label={project.name}
+                label={gameDisplayName(project)}
                 icon={
                   <GameIcon
                     project={project}
@@ -634,9 +638,9 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings?tab=studio')}>
+            <Link href={href('/download')}>
               <MonitorSmartphone className="size-3.5" aria-hidden />
-              Roblox Studio plugin
+              Download Studio plugin
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="my-1 h-px bg-line" />
@@ -691,7 +695,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
 
 /** Linear's "?" menu: help, what's new, status and reporting a problem, in one place. */
 function HelpMenu({ rail }: { rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   return (
     <DropdownMenu.Root>
       <Hint label="Help" side={rail ? 'right' : 'top'}>
@@ -714,6 +718,12 @@ function HelpMenu({ rail }: { rail: boolean }) {
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild className={menuItem}>
+            <Link href={href('/download')}>
+              <Download className="size-3.5" aria-hidden />
+              Download Studio plugin
+            </Link>
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={menuItem}>
             <Link href={href('/learn')}>
               <BookOpen className="size-3.5" aria-hidden />
               Learn
@@ -728,6 +738,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
             <Compass className="size-3.5" aria-hidden />
             Take the tour
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => showSetupSteps(org.id)}>
+            <ListChecks className="size-3.5" aria-hidden />
+            Show setup steps
           </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />
@@ -759,6 +773,7 @@ export function useLogout() {
   return async () => {
     try {
       await apiFetch('/auth/logout', { method: 'POST', csrfToken });
+      setSessionHint(false);
     } finally {
       queryClient.clear();
       clearPendingBetaCode();

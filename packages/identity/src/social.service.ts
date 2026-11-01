@@ -66,20 +66,18 @@ export class SocialSignInError extends Error {
   }
 }
 
-const DB_PROVIDER: Record<IdentityProviderId, IdentityProvider> = {
+const DB_PROVIDER: Record<IdentityProviderId, 'ROBLOX'> = {
   roblox: 'ROBLOX',
-  google: 'GOOGLE',
 };
-const PROVIDER_ID: Record<IdentityProvider, IdentityProviderId> = {
+// GOOGLE rows from before Google sign-in was removed stay in the table but are never offered.
+const PROVIDER_ID: Partial<Record<IdentityProvider, IdentityProviderId>> = {
   ROBLOX: 'roblox',
-  GOOGLE: 'google',
 };
 
 const challengeOf = (verifier: string) => createHash('sha256').update(verifier).digest('base64url');
 
 /**
- * Sign in with Roblox or Google. Accounts are matched by the provider's subject, never by name.
- * A Google email links to an existing account only when both sides have verified it; Roblox
+ * Sign in with Roblox. Accounts are matched by the provider's subject, never by name. Roblox
  * shares no email, so a first Roblox sign-in asks for one before the account exists.
  */
 export class SocialSignInService {
@@ -199,23 +197,7 @@ export class SocialSignInService {
         await this.link(user.id, provider, profile, input.request, next);
         return this.signIn(user.id, input.request, next);
       }
-      try {
-        const issued = await this.identity.createLinkedAccount(
-          {
-            email: profile.email,
-            displayName: profile.name ?? profile.email.split('@')[0] ?? 'New member',
-            emailVerified: true,
-            identity: { provider, subject: profile.subject, label: profile.label },
-          },
-          input.request,
-        );
-        return { kind: 'signed_in', issued, next };
-      } catch (error) {
-        // Invite-only signup continues on the form so the user can supply a code.
-        if (!(error instanceof AppError) || error.code !== 'forbidden') {
-          throw this.conflictToSignInError(error, next);
-        }
-      }
+      // New accounts always finish on the form so they accept ToS + Data Use (and any invite).
     }
 
     // New identities must complete the signup form, including the invite gate.
@@ -236,7 +218,8 @@ export class SocialSignInService {
   /** What the finish-sign-up page shows. Null when the ticket is missing or expired. */
   async pendingSignup(ticket: string | undefined): Promise<PendingSignup | null> {
     const row = await this.liveTicket(ticket);
-    return row ? { provider: PROVIDER_ID[row.provider], suggestedName: row.label } : null;
+    const provider = row ? PROVIDER_ID[row.provider] : undefined;
+    return row && provider ? { provider, suggestedName: row.label } : null;
   }
 
   async finishSignup(
@@ -253,8 +236,11 @@ export class SocialSignInService {
         email: body.email,
         displayName: body.displayName,
         emailVerified: false,
-        identity: { provider: row.provider, subject: row.subject, label: row.label },
+        identity: { provider: 'ROBLOX', subject: row.subject, label: row.label },
         accessCode: body.accessCode ?? null,
+        termsVersion: body.termsVersion,
+        dataUseVersion: body.dataUseVersion,
+        ageConfirmed: body.ageConfirmed,
       },
       request,
     );
@@ -268,12 +254,15 @@ export class SocialSignInService {
   async methods(userId: string): Promise<SignInMethods> {
     const [password, identities] = await Promise.all([
       this.db.passwordCredential.findUnique({ where: { userId }, select: { userId: true } }),
-      this.db.externalIdentity.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
+      this.db.externalIdentity.findMany({
+        where: { userId, provider: { in: Object.values(DB_PROVIDER) } },
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       hasPassword: password !== null,
       identities: identities.map((identity) => ({
-        provider: PROVIDER_ID[identity.provider],
+        provider: PROVIDER_ID[identity.provider] ?? 'roblox',
         label: identity.label,
         subject: identity.subject,
         createdAt: identity.createdAt.toISOString(),
@@ -287,7 +276,10 @@ export class SocialSignInService {
   async unlink(userId: string, providerId: IdentityProviderId, request: RequestMeta) {
     const provider = DB_PROVIDER[providerId];
     await this.db.$transaction(async (tx) => {
-      const identities = await tx.externalIdentity.findMany({ where: { userId } });
+      // Leftover GOOGLE rows no longer sign anyone in, so they never count as another way in.
+      const identities = await tx.externalIdentity.findMany({
+        where: { userId, provider: { in: Object.values(DB_PROVIDER) } },
+      });
       const target = identities.find((identity) => identity.provider === provider);
       if (!target) {
         throw new AppError('not_found', 'That sign-in method is not connected.');
@@ -366,7 +358,7 @@ export class SocialSignInService {
             action: 'auth.identity.linked',
             targetType: 'user',
             targetId: userId,
-            metadata: { provider: PROVIDER_ID[provider] },
+            metadata: { provider: PROVIDER_ID[provider] ?? null },
             request,
           },
           tx,

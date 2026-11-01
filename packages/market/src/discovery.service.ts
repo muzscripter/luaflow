@@ -31,7 +31,14 @@ import { Prisma, type DatabaseClient } from '@luaflow/db';
 import { explain } from './explain.js';
 import { gameDto, type MarketUniverseRow } from './market.service.js';
 import { storedLinks, themeWords, visitMinutes } from './profile.js';
-import { MIN_COVERAGE, foundEarly, opportunityScore, percentChange } from './scoring.js';
+import {
+  MIN_COVERAGE,
+  SHRINK,
+  TIER_INTERVAL_MS,
+  foundEarly,
+  opportunityScore,
+  percentChange,
+} from './scoring.js';
 import type { MarketSource } from './source.js';
 
 const DAY_MS = 86_400_000;
@@ -45,6 +52,19 @@ const SECTION_FALLBACK = {
   rising: { sortId: 'up-and-coming', label: 'roblox-up-and-coming' },
 } as const;
 const THEME_MIN_GAMES = 3;
+/** The worker's collector tick (apps/worker). Told to pages so they can say when the next read is. */
+const CADENCE = {
+  tickMinutes: 5,
+  hotMinutes: TIER_INTERVAL_MS.HOT / 60_000,
+  coldMinutes: TIER_INTERVAL_MS.COLD / 60_000,
+};
+/** Trending rows need real growth over the window, so a big steady game is not "trending". */
+const TRENDING_MIN_GROWTH_PCT = 5;
+const GROWTH_FILTER: Record<MarketWindow, 'minGrowth24h' | 'minGrowth7d' | 'minGrowth30d'> = {
+  '24h': 'minGrowth24h',
+  '7d': 'minGrowth7d',
+  '30d': 'minGrowth30d',
+};
 
 const WINDOW_COLUMNS: Record<
   MarketWindow,
@@ -67,6 +87,53 @@ const WINDOW_COLUMNS: Record<
   },
 };
 
+/** Growth over the day before, used for the week's lists until a game has a comparable week. */
+const DAY_FALLBACK_WEIGHT = 0.5;
+
+/**
+ * The week counts as comparable from this coverage on, the same line `opportunityScore` and
+ * `momentumOf` use, so a game's rank and its classification read the same comparison.
+ */
+const WEEK_BASIS_COVERAGE = MIN_COVERAGE / 2;
+const weekReady = Prisma.sql`(prior_7 IS NOT NULL AND avg_7 IS NOT NULL AND coverage_7 >= ${WEEK_BASIS_COVERAGE})`;
+
+/**
+ * SQL for growth over a window. For the 7-day window a game without a comparable week (too few
+ * readings in either week) falls back to its last 24 hours against the 24 before, at half
+ * weight, so games growing right now rank from their second day instead of waiting two weeks.
+ * Growth, gain, average and prior all switch together. Null where neither exists.
+ */
+function growthSql(window: MarketWindow): {
+  growth: Prisma.Sql;
+  gain: Prisma.Sql;
+  avg: Prisma.Sql;
+} {
+  const { avg, prior } = WINDOW_COLUMNS[window];
+  const growth = Prisma.sql`ln((${avg} + ${SHRINK}) / (${prior} + ${SHRINK}))`;
+  const gain = Prisma.sql`(${avg} - ${prior})`;
+  if (window !== '7d') return { growth, gain, avg };
+  const day = WINDOW_COLUMNS['24h'];
+  return {
+    growth: Prisma.sql`(CASE WHEN ${weekReady} THEN ${growth} ELSE ${DAY_FALLBACK_WEIGHT} * ln((${day.avg} + ${SHRINK}) / (${day.prior} + ${SHRINK})) END)`,
+    gain: Prisma.sql`(CASE WHEN ${weekReady} THEN ${gain} ELSE (${day.avg} - ${day.prior}) END)`,
+    avg: Prisma.sql`(CASE WHEN ${weekReady} THEN ${avg} ELSE ${day.avg} END)`,
+  };
+}
+
+function priorSql(window: MarketWindow): Prisma.Sql {
+  const { prior } = WINDOW_COLUMNS[window];
+  return window === '7d'
+    ? Prisma.sql`(CASE WHEN ${weekReady} THEN ${prior} ELSE ${WINDOW_COLUMNS['24h'].prior} END)`
+    : prior;
+}
+
+/** A card's change over the selected window, with the same day fallback as the 7-day SQL. */
+function windowChange(card: MarketCardDto, window: MarketWindow): number | null {
+  if (window === '24h') return card.change1;
+  if (window === '30d') return card.change30;
+  return card.change7 ?? card.change1;
+}
+
 const toNumber = (v: bigint | null) => (v === null ? null : Number(v));
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 const isMomentum = (v: string | null): v is MarketMomentum =>
@@ -76,7 +143,7 @@ const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /** A tracked game as a discovery card. */
 export function cardDto(u: MarketUniverseRow, now: Date): MarketCardDto {
-  return {
+  const card: MarketCardDto = {
     ...gameDto(u, now),
     creatorId: u.creatorId,
     subgenre: u.subgenre,
@@ -103,7 +170,10 @@ export function cardDto(u: MarketUniverseRow, now: Date): MarketCardDto {
       avg7: u.avg7,
       now,
     }),
+    why: null,
   };
+  card.why = explain(card, now)[0]?.text ?? null;
+  return card;
 }
 
 function signalsOf(u: MarketUniverseRow) {
@@ -151,13 +221,14 @@ export class MarketDiscoveryService {
     if (q.q) c.push(Prisma.sql`(name ILIKE ${like(q.q)} OR creator_name ILIKE ${like(q.q)})`);
     if (q.genre) c.push(Prisma.sql`genre = ${q.genre}`);
     if (q.subgenre) c.push(Prisma.sql`subgenre = ${q.subgenre}`);
+    if (q.tag) c.push(Prisma.sql`${q.tag} = ANY(tags)`);
     if (q.creator) c.push(Prisma.sql`creator_name ILIKE ${like(q.creator)}`);
     if (q.momentum?.length) c.push(Prisma.sql`momentum IN (${Prisma.join(q.momentum)})`);
     if (q.minPlaying !== undefined) c.push(Prisma.sql`playing >= ${q.minPlaying}`);
     if (q.maxPlaying !== undefined) c.push(Prisma.sql`playing <= ${q.maxPlaying}`);
     const growth = (w: MarketWindow, min?: number, max?: number) => {
-      const { avg, prior } = WINDOW_COLUMNS[w];
-      const pct = Prisma.sql`((${avg} - ${prior}) * 100.0 / NULLIF(${prior}, 0))`;
+      const { gain } = growthSql(w);
+      const pct = Prisma.sql`(${gain} * 100.0 / NULLIF(${priorSql(w)}, 0))`;
       if (min !== undefined) c.push(Prisma.sql`${pct} >= ${min}`);
       if (max !== undefined) c.push(Prisma.sql`${pct} <= ${max}`);
     };
@@ -193,34 +264,42 @@ export class MarketDiscoveryService {
         AND avg_7 >= 3 * GREATEST(first_playing, 10)
         AND first_seen_at <= ${new Date(now.getTime() - 3 * DAY_MS)}`);
     }
-    const { avg, prior, visitsGain } = WINDOW_COLUMNS[q.window];
-    // A name search lists every match; growth sorts then put games without history last.
-    if (!q.q && ['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
-      c.push(Prisma.sql`${avg} IS NOT NULL AND ${prior} IS NOT NULL`);
+    const { visitsGain } = WINDOW_COLUMNS[q.window];
+    const { growth: g, gain } = growthSql(q.window);
+    // A name or theme-tag search lists every match; growth sorts then put games without history
+    // last, so a theme's newly tracked games still show.
+    if (!q.q && !q.tag && ['trending', 'growth', 'gain', 'drop'].includes(q.sort)) {
+      c.push(Prisma.sql`${g} IS NOT NULL`);
     }
     if (!q.q && q.sort === 'visits-gain') {
       c.push(Prisma.sql`${visitsGain} IS NOT NULL AND ${visitsGain} > 0`);
     }
-    if (q.sort === 'drop') c.push(Prisma.sql`${avg} < ${prior} AND ${prior} >= 100`);
-    if (q.sort === 'gain') c.push(Prisma.sql`${avg} > ${prior}`);
+    // "Recently discovered": games Roblox shows as created or updated in the last 30 days.
+    if (q.sort === 'discovered') {
+      c.push(
+        Prisma.sql`COALESCE(roblox_updated_at, roblox_created_at) >= ${new Date(now.getTime() - 30 * DAY_MS)}`,
+      );
+    }
+    if (q.sort === 'drop') c.push(Prisma.sql`${gain} < 0 AND ${priorSql(q.window)} >= 100`);
+    if (q.sort === 'gain') c.push(Prisma.sql`${gain} > 0`);
     return Prisma.join(c, ' AND ');
   }
 
   private orderBy(q: MarketFinderQuery): Prisma.Sql {
-    const { avg, prior, visitsGain } = WINDOW_COLUMNS[q.window];
-    const growth = Prisma.sql`ln((${avg} + 50) / (${prior} + 50))`;
+    const { visitsGain } = WINDOW_COLUMNS[q.window];
+    const { growth, gain, avg } = growthSql(q.window);
     const expr: Record<MarketFinderQuery['sort'], Prisma.Sql> = {
       trending: Prisma.sql`${growth} * log(${avg} + 10)`,
       growth,
-      gain: Prisma.sql`${avg} - ${prior}`,
-      drop: Prisma.sql`${prior} - ${avg}`,
+      gain,
+      drop: Prisma.sql`-(${gain})`,
       popularity: Prisma.sql`playing`,
       visits: Prisma.sql`visits`,
       'visits-gain': visitsGain,
       engagement: Prisma.sql`CASE WHEN up_votes + down_votes >= 100
         THEN up_votes * 1.0 / (up_votes + down_votes) END`,
       newest: Prisma.sql`roblox_created_at`,
-      discovered: Prisma.sql`first_seen_at`,
+      discovered: Prisma.sql`COALESCE(roblox_updated_at, roblox_created_at)`,
       opportunity: Prisma.sql`opportunity`,
     };
     const dir = q.order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
@@ -270,6 +349,7 @@ export class MarketDiscoveryService {
       observedAt: iso(last?.sampledAt ?? null),
       isDemo: this.isDemo,
       collecting: this.source !== null,
+      cadence: CADENCE,
     };
   }
 
@@ -299,6 +379,7 @@ export class MarketDiscoveryService {
       MARKET_SECTIONS.map(async (key) => {
         const q = this.preset({
           ...MARKET_SECTION_PRESETS[key],
+          ...(key === 'trending' ? { [GROWTH_FILTER[query.window]]: TRENDING_MIN_GROWTH_PCT } : {}),
           window: query.window,
           genre: query.genre,
           pageSize: SECTION_SIZE,
@@ -309,9 +390,17 @@ export class MarketDiscoveryService {
         if (!fallback || games.length >= THIN_SECTION) {
           return { key, games, total, fallback: null };
         }
-        const extra = await this.chartGames(fallback.sortId, query.genre, SECTION_SIZE);
+        const extra = await this.chartGames(fallback.sortId, query.genre, SECTION_SIZE * 2);
         const have = new Set(games.map((g) => g.universeId));
-        const added = extra.filter((u) => !have.has(u.universeId)).map((u) => cardDto(u, now));
+        // Chart games top the row up only while they are not known to be flat or shrinking:
+        // a big steady game on Roblox's chart is not "trending" here.
+        // Unknown change (no readings yet) is let through, as before.
+        const notShrinking = (c: MarketCardDto) => (windowChange(c, query.window) ?? 1) > 0;
+        const added = extra
+          .filter((u) => !have.has(u.universeId))
+          .map((u) => cardDto(u, now))
+          .filter(notShrinking)
+          .slice(0, SECTION_SIZE);
         const merged = [...games, ...added].slice(0, SECTION_SIZE);
         return {
           key,
@@ -373,6 +462,7 @@ export class MarketDiscoveryService {
         avg7: true,
         prior7: true,
         coverage7: true,
+        tags: true,
       },
       orderBy: { avg7: 'desc' },
       take: 5000,
@@ -381,14 +471,17 @@ export class MarketDiscoveryService {
     for (const sortId of ['top-trending', 'up-and-coming']) {
       for (const r of await this.chartGames(sortId, undefined, 100)) onCharts.add(r.universeId);
     }
-    const groups = new Map<string, { kind: 'word' | 'subgenre'; rows: typeof rows }>();
-    const add = (key: string, kind: 'word' | 'subgenre', r: (typeof rows)[number]) => {
+    type Kind = 'tag' | 'word' | 'subgenre';
+    const groups = new Map<string, { kind: Kind; rows: typeof rows }>();
+    const add = (key: string, kind: Kind, r: (typeof rows)[number]) => {
       const g = groups.get(`${kind}:${key}`) ?? { kind, rows: [] };
       g.rows.push(r);
       groups.set(`${kind}:${key}`, g);
     };
     for (const r of rows) {
-      for (const w of themeWords(r.name)) add(w, 'word', r);
+      // Stored theme tags (themes.ts) once the nightly job has run; name words until then.
+      if (r.tags.length > 0) for (const t of r.tags) add(t, 'tag', r);
+      else for (const w of themeWords(r.name)) add(w, 'word', r);
       if (r.subgenre) add(r.subgenre, 'subgenre', r);
     }
     const themes: (MarketThemeDto & { rank: number })[] = [];
@@ -528,14 +621,14 @@ export class MarketDiscoveryService {
             u.peakAt && u.firstPlaying !== null
               ? Math.round(((u.peakAt.getTime() - u.firstSeenAt.getTime()) / DAY_MS) * 10) / 10
               : null,
+          basis: score?.basis ?? null,
         };
       }),
       total,
       page: q.page,
       pageSize: OPPORTUNITY_PAGE,
       counts,
-      isDemo: this.isDemo,
-      collecting: this.source !== null,
+      ...(await this.meta()),
     };
   }
 

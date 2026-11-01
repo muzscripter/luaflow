@@ -42,6 +42,12 @@ describe('buildConversationPrompt', () => {
     expect(shared).toMatch(/suggest_playbook_answers/);
   });
 
+  it('tells the model to use checklist questions and titles, not raw ids', () => {
+    const { shared } = buildConversationPrompt(base);
+    expect(shared).toMatch(/never raw playbook:<id>/);
+    expect(shared).toMatch(/checklist question text/);
+  });
+
   it('keeps the cached rules free of anything about this studio or answer', () => {
     const a = buildConversationPrompt(base);
     const b = buildConversationPrompt({

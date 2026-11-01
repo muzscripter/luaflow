@@ -5,11 +5,18 @@ export {
   type IdentityServiceOptions,
   type AuthenticatedSession,
   type IssuedSession,
+  type LoginAlertNotifier,
+  type NewSignIn,
   type PendingMfa,
   type SignupGate,
 } from './identity.service.js';
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';
+export {
+  PolicyService,
+  type PolicyServiceOptions,
+  type PolicyAcceptanceVersions,
+} from './policy.service.js';
 export {
   AccountEmailService,
   type AccountEmailOptions,
@@ -30,10 +37,15 @@ export {
   type SocialSignInOptions,
 } from './social.service.js';
 export {
-  GoogleSignIn,
   OidcError,
   RobloxSignIn,
   type ExternalProfile,
   type IdentityProviderPort,
   type OidcClientOptions,
 } from './oidc.js';
+export { PasskeyService, type PasskeyOptions } from './passkey.service.js';
+export {
+  AccountChangeService,
+  type AccountChangeNotifier,
+  type AccountChangeOptions,
+} from './account-change.service.js';

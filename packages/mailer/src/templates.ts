@@ -85,6 +85,86 @@ export function passwordResetEmail(input: {
   );
 }
 
+export function emailChangeEmail(input: {
+  to: string;
+  name: string;
+  url: string;
+  validForMs: number;
+}) {
+  const minutes = Math.round(input.validForMs / 60_000);
+  return message(
+    'email_change',
+    input.to,
+    'Confirm your new email for shipLua',
+    `Confirm your new email, ${input.name}`,
+    [
+      `Someone asked to move a shipLua account to ${input.to}. If it was you, confirm below. The link works once and expires in ${minutes} minutes.`,
+      'If you did not ask for this, ignore this email; nothing changes.',
+    ],
+    { label: 'Confirm new email', url: input.url },
+  );
+}
+
+/** Sent to the old address after a password or email change, so a takeover is noticed. */
+export function accountChangedEmail(input: {
+  to: string;
+  name: string;
+  change: 'password' | 'email' | 'email_requested';
+  newEmail?: string;
+  url: string;
+}) {
+  const address = input.newEmail ?? 'a new address';
+  const copy = {
+    password: {
+      subject: 'Your shipLua password was changed',
+      what: 'The password for your shipLua account was changed. Other devices were signed out.',
+    },
+    email: {
+      subject: 'Your shipLua email was changed',
+      what: `The email for your shipLua account was changed to ${address}. Emails will go there from now on.`,
+    },
+    email_requested: {
+      subject: 'Someone asked to change your shipLua email',
+      what: `Someone signed in to your shipLua account asked to change its email to ${address}. It changes only if the link sent there is opened within an hour.`,
+    },
+  }[input.change];
+  return message(
+    'account_change',
+    input.to,
+    copy.subject,
+    `Account change, ${input.name}`,
+    [
+      copy.what,
+      input.change === 'email_requested'
+        ? 'If this was not you, reset your password now. That cancels the change. Then email support@shiplua.com so we can secure the account.'
+        : 'If this was not you, reset your password now and email support@shiplua.com so we can secure the account.',
+    ],
+    { label: 'Reset password', url: input.url },
+  );
+}
+
+export function newSignInEmail(input: {
+  to: string;
+  name: string;
+  when: Date;
+  ipAddress: string | null;
+  browser: string | null;
+  url: string;
+}) {
+  return message(
+    'new_sign_in',
+    input.to,
+    'New sign-in to your shipLua account',
+    `New sign-in, ${input.name}`,
+    [
+      `Your account was signed in from a device or network we have not seen before, at ${input.when.toUTCString()}.`,
+      `Network: ${input.ipAddress ?? 'unknown'}. Browser: ${input.browser ?? 'unknown'}.`,
+      'If this was you, there is nothing to do. If not, sign out that session and change your password now.',
+    ],
+    { label: 'Review your sessions', url: input.url },
+  );
+}
+
 export function invitationEmail(input: {
   to: string;
   orgName: string;
@@ -247,5 +327,20 @@ export function lowCreditsEmail(input: {
       'Tasks, releases and connected AI tools keep working without credits; only hosted AI jobs need them.',
     ],
     { label: 'See usage', url: input.url },
+  );
+}
+
+/** The shipLua team approved a waitlist request: an invite only this address can use. */
+export function betaInviteEmail(input: { to: string; name: string; url: string; expiresAt: Date }) {
+  return message(
+    'invitation',
+    input.to,
+    'You’re invited to the shipLua beta',
+    `You’re in, ${input.name}`,
+    [
+      'Thanks for asking to join shipLua. Your invite is ready.',
+      `Create your account with this email address. The invite works once and expires on ${input.expiresAt.toUTCString()}.`,
+    ],
+    { label: 'Create your account', url: input.url },
   );
 }

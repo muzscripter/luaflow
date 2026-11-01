@@ -67,7 +67,7 @@ const CONTROLS: {
       },
       {
         title: 'Activity log',
-        body: 'Sign-ins, membership changes, audits and triage decisions are written to a log the application cannot edit or delete.',
+        body: 'Sign-ins, membership changes, code reviews and triage decisions are written to a log the application cannot edit or delete.',
         state: 'live',
       },
     ],
@@ -113,7 +113,7 @@ function badgeLabel(state: Badge): string {
 }
 
 function badgeClass(state: Badge): string {
-  return state === 'live' ? 'font-mono text-2xs text-ok' : 'font-mono text-2xs text-fg-3';
+  return state === 'live' ? 'font-mono text-2xs text-ok' : 'font-mono text-2xs text-fg-2';
 }
 
 function resolveItem(
@@ -160,7 +160,7 @@ export default async function SecurityPage() {
       <div className="mt-14 space-y-12">
         {CONTROLS.map((group) => (
           <section key={group.area} aria-labelledby={`sec-${group.area}`}>
-            <h2 id={`sec-${group.area}`} className="text-2xs font-medium text-fg-3">
+            <h2 id={`sec-${group.area}`} className="text-2xs font-medium text-fg-2">
               {group.area}
             </h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">
@@ -198,10 +198,11 @@ export default async function SecurityPage() {
         </Callout>
         <h2>Changes to live games</h2>
         <p>
-          Today shipLua is read-only: it audits exports you upload. Future features that can change
+          Today shipLua is read-only: it reviews exports you upload. Future features that can change
           a game will require explicit approval from a person in your workspace for every change,
-          and automated agents will never be able to approve their own work or raise their own
-          permissions. Prices will never be changed automatically.
+          and all AI agents (shipLua Agents, the MCP, CLI and Studio coding agents, and third-party
+          AI tools) will never be able to approve their own work or raise their own permissions.
+          Prices will never be changed automatically.
         </p>
         <h2>Reporting a vulnerability</h2>
         <p>

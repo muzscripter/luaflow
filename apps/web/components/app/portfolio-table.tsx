@@ -1,10 +1,11 @@
 'use client';
 
-import type { ProjectDto, ProjectLiveStats } from '@luaflow/contracts';
+import { gameDisplayName, type ProjectDto, type ProjectLiveStats } from '@luaflow/contracts';
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { DataTable, dataTableColumns } from '@/components/dash';
+import { DataTable } from '@/components/dash/data-table';
+import { dataTableColumns } from '@/components/dash/data-table-features';
 import { GameIcon } from '@/components/experience/game-icon';
 import { DemoDataBadge } from '@/components/states';
 import { StatusDot } from '@/components/ui/misc';
@@ -50,7 +51,9 @@ export function PortfolioTable({ projects }: { projects: ProjectDto[] }) {
                 className="flex min-w-0 items-center gap-2.5 text-fg hover:underline"
               >
                 <GameIcon project={row.original.project} className="size-6" />
-                <span className="truncate font-medium">{row.original.project.name}</span>
+                <span className="truncate font-medium">
+                  {gameDisplayName(row.original.project, row.original.stats?.name)}
+                </span>
               </Link>
             </GameContextMenu>
           ),

@@ -121,7 +121,10 @@ export class OrgsService {
     return { org, membership: rest, games };
   }
 
-  /** Evaluates the policy and throws `forbidden` on denial (audit-logged for privileged actions). */
+  /**
+   * Evaluates the policy and throws `forbidden` on denial (audit-logged for privileged actions).
+   * Owners and admins without two-step sign-in get `mfa_required` first when the gate is on.
+   */
   async assertAllowed(
     ctx: MembershipContext,
     action: Action,
@@ -134,7 +137,7 @@ export class OrgsService {
       this.isMfaEnabled &&
       !(await this.isMfaEnabled(ctx.membership.userId))
     ) {
-      throw new AppError('forbidden', MFA_REQUIRED);
+      throw new AppError('mfa_required', MFA_REQUIRED);
     }
     const decision = authorize({
       actor: { type: 'user', userId: ctx.membership.userId },

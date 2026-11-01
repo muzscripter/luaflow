@@ -151,6 +151,85 @@ jobs:
       - run: pnpm db:deploy
       - run: pnpm test:int
 
+  # Every dashboard page at 1440 and 390 wide against a real API with the mock Roblox adapter:
+  # no error screens, no sideways scroll, no overlapping controls (apps/web/e2e/route-smoke.spec.ts).
+  route-smoke:
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
+    # Pinned: Playwright 1.58 cannot install Chromium's system deps on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: luaflow
+          POSTGRES_PASSWORD: luaflow
+          POSTGRES_DB: luaflow_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U luaflow -d luaflow_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://luaflow_app:luaflow_app@localhost:5432/luaflow_test
+      MIGRATION_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_test
+      SHADOW_DATABASE_URL: postgresql://luaflow:luaflow@localhost:5432/luaflow_shadow
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Provision database role
+        run: |
+          PGPASSWORD=luaflow psql -h localhost -U luaflow -d luaflow_test -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE luaflow_app LOGIN PASSWORD 'luaflow_app' NOSUPERUSER NOBYPASSRLS"
+      - run: pnpm db:generate
+      - run: pnpm db:deploy
+      - name: Open sign-up for the smoke user
+        run: |
+          PGPASSWORD=luaflow psql -h localhost -U luaflow -d luaflow_test -v ON_ERROR_STOP=1 \
+            -c "INSERT INTO feature_flags (key, enabled, updated_at) VALUES ('invite_only', false, now()) ON CONFLICT (key) DO UPDATE SET enabled = false"
+      - run: pnpm build:packages
+      - run: pnpm --filter @luaflow/api build
+      - run: pnpm --filter @luaflow/web build
+      - name: Install Chromium
+        run: pnpm --filter @luaflow/web exec playwright install --with-deps chromium
+      - name: Start API and web
+        run: |
+          set -euo pipefail
+          export LOCAL_DEV_KMS_KEY="$(openssl rand -base64 32)"
+          (cd apps/api && NODE_ENV=development API_HOST=127.0.0.1 API_PORT=4317 \
+            WEB_ORIGINS=http://127.0.0.1:3317 APP_URL=http://127.0.0.1:3317 \
+            SESSION_COOKIE_SECURE=false LOGIN_RATE_LIMIT_PER_MINUTE=1000 \
+            GLOBAL_RATE_LIMIT_PER_MINUTE=100000 DEV_MAIL_DIR="$RUNNER_TEMP/mail" \
+            PLAN_LIMITS_OVERRIDE='{"FREE":{"games":null,"studios":null}}' \
+            nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &)
+          (cd apps/web && API_INTERNAL_URL=http://127.0.0.1:4317 \
+            nohup pnpm exec next start --port 3317 --hostname 127.0.0.1 > "$RUNNER_TEMP/web.log" 2>&1 &)
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:3317/login; then break; fi
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://127.0.0.1:3317/login
+      - name: Route smoke
+        working-directory: apps/web
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3317
+        run: pnpm test:routes
+      - name: Server logs
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/web.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: route-smoke-screenshots
+          path: |
+            apps/web/test-results/route-smoke/
+            apps/web/playwright-report-routes/
+          retention-days: 7
+
   secret-scan:
     runs-on: ubuntu-latest
     # gitleaks-action@v3 lists PR commits and may comment findings; needs write on PRs.

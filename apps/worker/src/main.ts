@@ -27,7 +27,7 @@ import {
 } from '@luaflow/health';
 import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
-import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
+import { assertRestrictedDatabaseRole, createPrismaClient, withTenant } from '@luaflow/db';
 import {
   BullMqTransport,
   JOBS,
@@ -43,15 +43,22 @@ import {
   MarketService,
   RobloxMarketSource,
   type MarketSource,
+  TrendBriefService,
+  anthropicBriefWriter,
 } from '@luaflow/market';
 import { buildTools } from '@luaflow/mcp';
-import { createLogger } from '@luaflow/observability';
+import {
+  createLogger,
+  flushErrorReporting,
+  initErrorReporting,
+  reportError,
+} from '@luaflow/observability';
 import { AuditsService, ProjectsService } from '@luaflow/projects';
 import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/security';
 import { WorkService } from '@luaflow/work';
 import { Worker } from 'bullmq';
 import { handlers } from './handlers.js';
-import { sweep } from './sweep.js';
+import { resendLostJobs, sweep } from './sweep.js';
 import { createSystemQueue } from './system-queue.js';
 
 const SYSTEM_QUEUE = 'system';
@@ -63,6 +70,8 @@ const workerCannotActForUsers = {
     Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
 };
 const SWEEP_EVERY_MS = 15 * 60_000;
+/** How often lost queue messages are re-sent; people wait on these, so it is short. */
+const RESEND_EVERY_MS = 2 * 60_000;
 /** How often scheduled agents are checked; a period is never started twice. */
 const AGENT_TICK_MS = 5 * 60_000;
 /** How often stored Roblox metrics are checked for staleness; each metric has its own refresh age. */
@@ -75,6 +84,16 @@ const MARKET_TICK_MS = 5 * 60_000;
 async function main() {
   const config = loadConfig();
   const logger = createLogger({ name: 'luaflow-worker', level: config.logLevel });
+  if (
+    await initErrorReporting({
+      dsn: config.sentry.dsn,
+      service: 'worker',
+      environment: config.nodeEnv,
+      release: config.sentry.release,
+    })
+  ) {
+    logger.info('error reporting: Sentry');
+  }
   if (!config.redisUrl) {
     throw new Error('REDIS_URL is required to run the worker.');
   }
@@ -163,6 +182,22 @@ async function main() {
   // Alerts on saved games are checked at most hourly, after a collector run has rescored games.
   const marketAlerts = market ? new MarketAlerts(db) : null;
   let marketAlertsAt = 0;
+  // Nightly: theme tags for every tracked game, then the day's AI trend cards (one capped call
+  // on the server's key; none without one).
+  const marketBrief = market
+    ? new TrendBriefService(
+        db,
+        new MarketService(db, market, {
+          megaTop: config.site.marketMegaTop,
+          megaAvg: config.site.marketMegaAvg,
+        }),
+        config.assistant.provider === 'anthropic' && config.assistant.apiKey
+          ? anthropicBriefWriter(config.assistant.apiKey, config.site.marketBrief.model)
+          : null,
+        config.site.marketBrief,
+      )
+    : null;
+  let marketBriefDay = '';
   logger.info({ market: config.site.marketSource }, 'market source');
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
@@ -185,6 +220,8 @@ async function main() {
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
+    modelAccessForOrg: (orgId) =>
+      withTenant(db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
     tools: buildTools(
       {
         work,
@@ -234,6 +271,11 @@ async function main() {
   // Housekeeping runs on one schedule shared by every worker replica.
   const system = createSystemQueue(connection);
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
+  await system.upsertJobScheduler(
+    'jobs-resend',
+    { every: RESEND_EVERY_MS },
+    { name: 'jobs-resend' },
+  );
   await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
   await system.upsertJobScheduler(
     'insights-tick',
@@ -266,6 +308,12 @@ async function main() {
         if (marketAlerts && Date.now() - marketAlertsAt >= 60 * 60_000) {
           marketAlertsAt = Date.now();
           logger.info(await marketAlerts.run(), 'market alerts checked');
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        if (marketBrief && marketBriefDay !== today) {
+          marketBriefDay = today;
+          logger.info({ retagged: await marketBrief.retag() }, 'market themes tagged');
+          logger.info(await marketBrief.runDaily(), 'market trend brief');
         }
         return;
       }
@@ -300,15 +348,26 @@ async function main() {
         if (queued > 0) logger.info({ queued }, 'insights refreshes queued');
         return;
       }
+      if (job.name === 'jobs-resend') {
+        const resent = await resendLostJobs(db, jobRuns);
+        if (resent > 0) logger.info({ resent }, 'lost jobs re-sent');
+        return;
+      }
       if (job.name === 'agents-tick') {
         const started = await agents.runDueSchedules();
         if (started > 0) logger.info({ started }, 'scheduled agent runs started');
         return;
       }
-      const result = await sweep(db, jobRuns, {
-        eraseExpired: async (orgId, now) =>
-          (await review.eraseExpired(orgId, now)) + (await fixes.eraseExpired(orgId, now)),
-      });
+      const result = await sweep(
+        db,
+        jobRuns,
+        {
+          eraseExpired: async (orgId, now) =>
+            (await review.eraseExpired(orgId, now)) + (await fixes.eraseExpired(orgId, now)),
+        },
+        new Date(),
+        agents,
+      );
       const creditHoldsReturned = await credits.sweepExpiredHolds();
       const referralsPaid = await referrals.payDue();
       const analytics = await analyticsUpkeep.run();
@@ -323,6 +382,10 @@ async function main() {
   for (const worker of [...workers, systemWorker]) {
     worker.on('failed', (job, error) => {
       logger.warn({ queue: worker.name, jobId: job?.id, err: error }, 'queue job failed');
+      // Report once the last retry has failed; a retry that later succeeds is not an incident.
+      if (!job || job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        reportError(error, { queue: worker.name, jobId: job?.id, jobName: job?.name });
+      }
     });
   }
   logger.info({ queues: [...QUEUE_NAMES, SYSTEM_QUEUE] }, 'worker started');
@@ -334,13 +397,16 @@ async function main() {
     await system.close();
     await transport.close();
     await db.$disconnect();
+    await flushErrorReporting();
     process.exit(0);
   };
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
   process.once('SIGINT', () => void shutdown('SIGINT'));
 }
 
-main().catch((error: unknown) => {
+main().catch(async (error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  reportError(error, { phase: 'startup' });
+  await flushErrorReporting();
   process.exit(1);
 });

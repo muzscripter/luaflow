@@ -172,6 +172,11 @@ describe('own mode and tools', () => {
   });
 });
 
+const bridge = () => ({
+  tools: vi.fn(() => Promise.resolve([])),
+  release: vi.fn(() => Promise.resolve()),
+});
+
 describe('chatCommand', () => {
   const status = (allowed: boolean, mode: 'credits' | 'own' = 'credits') => ({
     mode,
@@ -188,7 +193,20 @@ describe('chatCommand', () => {
 
   it('refuses plans without CLI access', async () => {
     const remote = { aiStatus: () => Promise.resolve(status(false)) } as unknown as Remote;
-    expect(await chatCommand(readConfig({}), remote, [], 'hi', false)).toBe(1);
+    expect(await chatCommand(readConfig({}), remote, bridge(), 'hi', false)).toBe(1);
+  });
+
+  it('lets go of the bridge before handing the terminal to your AI CLI', async () => {
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const remote = { aiStatus: () => Promise.resolve(status(true, 'own')) } as unknown as Remote;
+    const b = bridge();
+    const config = readConfig({ SHIPLUA_AI_CLI: 'shiplua-test-missing-cli' });
+    expect(await chatCommand(config, remote, b, 'hi', false)).toBe(1);
+    expect(b.release).toHaveBeenCalledTimes(1);
+    expect(b.tools).not.toHaveBeenCalled();
+    out.mockRestore();
+    err.mockRestore();
   });
 
   it('offers your own key when credits run out', async () => {
@@ -202,7 +220,7 @@ describe('chatCommand', () => {
           new RemoteError(402, 'plan_limit_reached', 'This studio is out of AI credits.'),
         ),
     } as unknown as Remote;
-    expect(await chatCommand(readConfig({}), remote, [], 'hi', false)).toBe(1);
+    expect(await chatCommand(readConfig({}), remote, bridge(), 'hi', false)).toBe(1);
     const printed = out.mock.calls.map((c) => String(c[0])).join('');
     expect(printed).toContain('shiplua ai use own');
     out.mockRestore();
