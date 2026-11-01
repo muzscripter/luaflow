@@ -8,7 +8,7 @@ INSERT INTO "policy_documents" ("id", "kind", "version", "content_hash", "title"
   '0196a8c0-4000-7000-8000-00000000a007',
   'TERMS',
   '2026-11-01.3',
-  '2cafb9c9895e4dee12c6537c39e0e03737ea4dd76df4e88a01e9b56ec5ca038c',
+  'dbc4037dcec70e3078e9bdce5eda11af13a0d18e62b788150cb879a78cd20526',
   'Terms of service',
   $$# Terms of service
 
@@ -64,7 +64,7 @@ The Individual plan is free. Paid plans may not be open to everyone yet; when yo
 - Each studio can try one paid plan free for 7 days, once. A card is needed to start it. Cancel before day 7 and nothing is charged.
 - Included credits reset each month. Purchased credit packs last 365 days. Promotional credits (beta codes, referrals, gifts) expire after 90 days. Credits have no cash value and cannot be transferred or sold.
 - Payments are not refundable except where the law requires it or we decide to refund. A refund removes the credits left from that purchase.
-- If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days. At checkout you ask us to start your plan or credits straight away and acknowledge that, if you then withdraw within those 14 days, the refund covers only the part you have not used. We record that request with the checkout.
+- If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days. At a plan or credits checkout you ask us to start straight away and acknowledge that, if you then withdraw within those 14 days, the refund covers only the part you have not used. We record that request with the checkout. A gift purchase keeps the full 14-day refund while the gift is unredeemed.
 - If a renewal fails, you keep the plan for 7 days, then the studio moves to the free plan. Nothing is deleted because of a payment problem.
 - We will tell you at least 30 days before a price change affects you. Prices do not include taxes that may apply.
 

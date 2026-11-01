@@ -291,7 +291,7 @@ export const REFUND_POLICY: LegalDocument = {
         ul(
           'Refunds are not automatic. Email [billing@shiplua.com](mailto:billing@shiplua.com) or [support@shiplua.com](mailto:support@shiplua.com) and we review each request, taking into account how much of the plan and its credits you have already used.',
           'A refund removes the credits left from that purchase.',
-          'Consumers in the EU and UK can withdraw from a purchase within 14 days. Every checkout asks you to tick that your plan or credits start straight away, so a refund in those 14 days covers the part you have not used: credits left from the purchase, or the days left in the plan period. Nothing in this policy limits other rights the law gives you.',
+          'Consumers in the EU and UK can withdraw from a purchase within 14 days. Every plan and credits checkout asks you to tick that your purchase starts straight away, so a refund in those 14 days covers the part you have not used: credits left from the purchase, or the days left in the plan period. A gift purchase keeps the full 14-day refund while the gift is unredeemed. Nothing in this policy limits other rights the law gives you.',
           'Included credits reset each month and do not roll over. Purchased packs last 365 days, and promotional credits 90 days. Credits have no cash value.',
         ),
       ],
@@ -404,7 +404,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
           'Each studio can try one paid plan free for 7 days, once. A card is needed to start it. Cancel before day 7 and nothing is charged.',
           'Included credits reset each month. Purchased credit packs last 365 days. Promotional credits (beta codes, referrals, gifts) expire after 90 days. Credits have no cash value and cannot be transferred or sold.',
           'Payments are not refundable except where the law requires it or we decide to refund. A refund removes the credits left from that purchase.',
-          'If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days. At checkout you ask us to start your plan or credits straight away and acknowledge that, if you then withdraw within those 14 days, the refund covers only the part you have not used. We record that request with the checkout.',
+          'If you are a consumer in the EU or UK, you can withdraw from a purchase within 14 days. At a plan or credits checkout you ask us to start straight away and acknowledge that, if you then withdraw within those 14 days, the refund covers only the part you have not used. We record that request with the checkout. A gift purchase keeps the full 14-day refund while the gift is unredeemed.',
           'If a renewal fails, you keep the plan for 7 days, then the studio moves to the free plan. Nothing is deleted because of a payment problem.',
           'We will tell you at least 30 days before a price change affects you. Prices do not include taxes that may apply.',
         ),
