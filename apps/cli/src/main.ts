@@ -3,6 +3,7 @@ import { Bridge, loadBridgeCode } from './bridge.js';
 import { aiCommand, chatCommand } from './chat-command.js';
 import { readConfig, type CliConfig } from './config.js';
 import { forgetLogin } from './credentials.js';
+import { featuresTool } from './features.js';
 import { deviceLogin, logout, whoami } from './login.js';
 import { StdioMcpServer } from './mcp-stdio.js';
 import { latestCli, readState, rememberPluginVersion, updateNotice } from './notices.js';
@@ -10,6 +11,7 @@ import { say, useStderrForPeople, warn } from './output.js';
 import { Remote, RemoteError } from './remote.js';
 import { setupFunnel } from './setup-funnel.js';
 import { setupTools } from './setup-tools.js';
+import { connectStudioMcp, type StdioMcpClient } from './studio-mcp.js';
 import { studioTools } from './studio-tools.js';
 import { colourWanted } from './tui.js';
 import { isNewer, pluginLine, updateCli, updateSdk } from './update.js';
@@ -43,6 +45,8 @@ const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
 Settings (environment): SHIPLUA_TOKEN (for CI or scripts; overrides shiplua login),
 SHIPLUA_PROJECT_ID, SHIPLUA_URL (default https://shiplua.com), SHIPLUA_BRIDGE_PORT (default 47615),
 SHIPLUA_NO_BROWSER=1 (print the sign-in link without opening a browser).
+Studio edits: Roblox Studio MCP when it is installed (SHIPLUA_STUDIO_MCP=<command> to point at it,
+or off to use only the shipLua plugin). In shiplua chat, type / for commands.
 Own AI mode: ANTHROPIC_API_KEY (sent only to Anthropic) or SHIPLUA_AI_CLI (e.g. claude); SHIPLUA_MODEL.
 
 Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.`;
@@ -194,6 +198,7 @@ async function main(argv: string[]): Promise<number> {
       const question = args.slice(1).join(' ').trim() || undefined;
       if (!(await ensureSignedIn(config))) return 1;
       let started: Awaited<ReturnType<typeof startBridge>> | null = null;
+      let studioMcp: StdioMcpClient | null = null;
       let exit = 1;
       let retried = false;
       const run = () =>
@@ -208,7 +213,16 @@ async function main(argv: string[]): Promise<number> {
                 say(`Studio: shipLua panel › Agents › Connect AI tools, code ${started.code}`);
               }
               const { bridge, cliUpdate } = started;
+              // Roblox's own Studio MCP does Studio edits when it is there; the plugin is the fallback.
+              const mcp = await connectStudioMcp();
+              studioMcp = mcp?.client ?? null;
+              if (mcp)
+                say(
+                  `Roblox Studio MCP connected: ${mcp.tools.length} Studio tools, edits show as diffs here.`,
+                );
               return [
+                ...(mcp?.tools ?? []),
+                featuresTool(remote),
                 ...studioTools(bridge, cliUpdate),
                 ...setupTools(config, bridge, remote, process.cwd()),
               ];
@@ -217,6 +231,8 @@ async function main(argv: string[]): Promise<number> {
             release: async () => {
               await started?.close();
               started = null;
+              studioMcp?.close();
+              studioMcp = null;
             },
           },
           question,
@@ -250,6 +266,7 @@ async function main(argv: string[]): Promise<number> {
         warn(error instanceof Error ? error.message : String(error));
       } finally {
         // An open bridge would keep the process alive: chat is over, whichever way it ended.
+        (studioMcp as StdioMcpClient | null)?.close();
         process.exit(exit);
       }
       break;

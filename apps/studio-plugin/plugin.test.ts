@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { INSTALL_REQUIREMENTS, INSTALL_TROUBLESHOOTING, ONBOARDING_TOUR } from '@luaflow/contracts';
 import { parseRobloxXml, runAudit } from '@luaflow/guardian';
 import { describe, expect, it } from 'vitest';
@@ -8,10 +8,20 @@ import { buildTemplate, generatedModule, GENERATED } from './scripts/build.mjs';
 describe('Studio plugin package', () => {
   const template = (buildTemplate as () => string)();
 
+  it('packs every module in src, so no require() points at a missing script', () => {
+    const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
+    const packed = new Set(project.scripts.map((s) => s.path.replace(/^shipLua\.?/, '')));
+    const sources = readdirSync(new URL('./src', import.meta.url))
+      .filter((file) => file.endsWith('.luau') && !file.endsWith('.server.luau'))
+      .map((file) => file.replace(/\.luau$/, ''));
+    expect(sources.filter((name) => !packed.has(name))).toEqual([]);
+  });
+
   it('is a model with the plugin script and its modules', () => {
     const project = parseRobloxXml(Buffer.from(template), 'rbxmx');
     expect(project.scripts.map((s) => `${s.className} ${s.path}`).sort()).toEqual([
       'ModuleScript shipLua.Agent',
+      'ModuleScript shipLua.AgentTeam',
       'ModuleScript shipLua.Api',
       'ModuleScript shipLua.Assistant',
       'ModuleScript shipLua.Bridge',

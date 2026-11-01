@@ -20,9 +20,6 @@ export type LegalDocument = {
   sections: LegalSection[];
 };
 
-export const LEGAL_DRAFT_NOTICE =
-  'DRAFT for lawyer review. This is a plain-language draft that describes what shipLua does today. It has not been reviewed by a lawyer and may change before launch.';
-
 const UPDATED = 'Last updated 31 October 2026';
 
 const p = (text: string): LegalBlock => ({ p: text });
@@ -558,12 +555,11 @@ export const DATA_USE_POLICY: LegalDocument = {
 };
 
 /**
- * The exact text stored in `policy_documents.body` (its SHA-256 is the content hash). Starts with
- * the draft notice while the text is a draft, which is how the API reports `draft: true`.
+ * The exact text stored in `policy_documents.body` (its SHA-256 is the content hash). Older stored
+ * versions start with "DRAFT", which is how the API reports `draft: true` for them.
  */
-export function legalDocumentMarkdown(doc: LegalDocument, draft = true): string {
+export function legalDocumentMarkdown(doc: LegalDocument): string {
   const lines: string[] = [];
-  if (draft) lines.push(LEGAL_DRAFT_NOTICE, '');
   lines.push(`# ${doc.title}`, '', doc.updated, '', doc.summary);
   for (const section of doc.sections) {
     lines.push('', `## ${section.heading}`);

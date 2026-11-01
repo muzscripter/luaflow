@@ -23,6 +23,7 @@ const MODULES = [
   'Guide',
   'Assistant',
   'Tour',
+  'AgentTeam',
   'Help',
 ];
 

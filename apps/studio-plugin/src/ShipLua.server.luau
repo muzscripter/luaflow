@@ -22,6 +22,7 @@ local Funnels = require(root.Funnels)
 local PlaceTools = require(root.PlaceTools)
 local Sdk = require(root.Sdk)
 local Tests = require(root.Tests)
+local AgentTeam = require(root.AgentTeam)
 
 local SETTING_TOKEN = "ShipLuaToken"
 local SETTING_SERVER = "ShipLuaServer"
@@ -840,6 +841,26 @@ local funnels = Funnels.new({
 	report = reportActivity,
 })
 
+local SETTING_AGENTS_SEEN = "shiplua.agentsSeen"
+local agentTeam = AgentTeam.new({
+	api = currentApi,
+	render = function()
+		render()
+	end,
+	pageUrl = function()
+		local dashboard = link and link.dashboardUrl
+		local base = dashboard and string.match(dashboard, "^(.-/app/[^/]+)")
+		return if base then base .. "/agents" else nil
+	end,
+	seen = function()
+		local saved = plugin:GetSetting(SETTING_AGENTS_SEEN)
+		return if type(saved) == "table" then saved else {}
+	end,
+	setSeen = function(seen)
+		plugin:SetSetting(SETTING_AGENTS_SEEN, seen)
+	end,
+})
+
 local tests = Tests.new({
 	api = currentApi,
 	render = function()
@@ -1557,7 +1578,7 @@ end)
 
 local function renderTopBar(current: Link)
 	Ui.clear(topBar)
-	local waiting = agent:waiting()
+	local waiting = agent:waiting() + agentTeam:unreadCount()
 	local agents = Ui.button(topBar, if waiting > 0 then "Agents " .. waiting else "Agents", function()
 		open(if tab == "agent" then "home" else "agent")
 	end, { width = 64, primary = tab == "agent" })
@@ -1721,6 +1742,7 @@ local function renderHome()
 				render()
 			end)
 		end
+		agentTeam:render(body)
 		agent:render(body, Config.siteBase)
 	elseif tab == "assistant" then
 		assistant:render(body, true)
@@ -1774,12 +1796,24 @@ local themeConnection = Ui.onThemeChanged(function()
 	paintChrome()
 	render()
 end)
+local unloading = false
 plugin.Unloading:Connect(function()
+	unloading = true
 	if themeConnection then
 		themeConnection:Disconnect()
 	end
 end)
 task.spawn(checkSignedIn)
+-- New messages from Agents show on the Agents button; look about once a minute while the
+-- panel is open.
+task.spawn(function()
+	while not unloading do
+		task.wait(60)
+		if link and widget.Enabled and not unloading then
+			agentTeam:load()
+		end
+	end
+end)
 task.spawn(function()
 	while true do
 		checkForUpdate()
