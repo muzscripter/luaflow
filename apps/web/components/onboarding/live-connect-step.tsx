@@ -69,6 +69,23 @@ export function LiveConnectStep({ onConnected }: { onConnected?: (projectId: str
     );
   }
 
+  // The plan's one game is already added: say so, rather than "Your plan is full".
+  const existing = projects.data?.find((p) => p.status === 'ACTIVE');
+  if (allowance.data && !allowance.data.canAdd && existing) {
+    return (
+      <div role="status" className="rounded-lg bg-ok/[0.06] p-4 text-sm hairline">
+        <p className="flex items-center gap-2 font-medium text-fg">
+          <Check className="size-4 text-ok" aria-hidden />
+          {existing.name} is added
+        </p>
+        <p className="mt-1 text-fg-2">Open it to connect its Roblox numbers.</p>
+        <Button asChild size="sm" variant="primary" className="mt-3">
+          <Link href={href(`/experiences/${existing.id}`)}>Open {existing.name}</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (allowance.data && !allowance.data.canAdd) {
     return (
       <div className="rounded-lg bg-bg-subtle p-4 text-sm hairline">

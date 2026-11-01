@@ -145,7 +145,7 @@ export function SetupChecklist({
     {
       key: 'game',
       title: 'Add your game',
-      body: 'One wizard: pick the game on Roblox, open it in Studio, or enter a universe ID. Signing in is not this step.',
+      body: 'One wizard: pick the game on Roblox, open it in Studio, or paste its game ID. Signing in is not this step.',
       done: games,
       action: (primary) =>
         games ? (
@@ -280,7 +280,12 @@ export function SetupChecklist({
                   step.done ? 'bg-fg text-bg' : 'text-fg-3 hairline',
                 )}
               >
-                {step.done ? <Check className="size-3.5" aria-label="Done" /> : index + 1}
+                {step.done ? (
+                  <Check className="size-3.5" aria-label="Done" />
+                ) : (
+                  // Count only the open steps: done ones fold into the line above.
+                  steps.slice(0, index + 1).filter((s) => !s.done).length
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-fg">{step.title}</p>

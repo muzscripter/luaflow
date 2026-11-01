@@ -117,7 +117,7 @@ export function MorningBrief({
                 </Link>
                 {brief.lines.length === 0 ? (
                   <p className="mt-0.5 text-xs text-fg-3">
-                    Nothing new overnight. Numbers show up here once Roblox reports a week.
+                    No numbers yet. They show up here once Roblox reports a week.
                   </p>
                 ) : (
                   <ul className="mt-1 space-y-1">
