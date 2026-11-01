@@ -125,11 +125,16 @@ const ROWS: {
 }[] = [
   {
     key: 'cli_chat',
-    label: 'shiplua chat in your terminal',
-    detail: 'An agent for your game: SDK, funnels and your data. Use your own key or credits.',
+    label: 'shipLua CLI and shiplua chat',
+    detail:
+      'An agent in your terminal for your game: SDK, funnels and your data. Pro and up, or beta access; your own key or credits.',
     // Without the CLI on the plan, only beta testers can sign it in (own key included).
     value: (t) =>
-      !t.cliChat ? 'Beta testers' : t.hostedTiers.length > 0 ? 'Included' : 'With your own key',
+      !t.cliChat
+        ? 'Beta testers only'
+        : t.hostedTiers.length > 0
+          ? 'Included'
+          : 'With your own key',
   },
   {
     key: 'cli_messages',
@@ -149,8 +154,9 @@ const ROWS: {
   },
   {
     key: 'own_ai',
-    label: 'Your own AI key or AI CLI',
-    detail: 'Use your Anthropic key or an AI CLI you already pay for. No shipLua credits used.',
+    label: 'Your own AI key or AI tool',
+    detail:
+      'Your Anthropic key in the Studio plugin, or Claude Code, Codex or Cursor over MCP. No shipLua credits used.',
     value: () => 'Included',
   },
   {
