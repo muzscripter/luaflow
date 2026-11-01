@@ -3,6 +3,8 @@ import {
   type AnalyticsQuery,
   type DistributionQuery,
   type DistributionResultDto,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
   type FunnelQuery,
   type FunnelResultDto,
   type MetricDefinitionDto,
@@ -20,6 +22,7 @@ import type { MembershipContext } from '@luaflow/orgs';
 import { METRIC_DEFINITIONS, metricDefinition } from '../metrics.js';
 import { computeDistribution } from './distribution.js';
 import { computeFunnel } from './funnel.js';
+import { computeFirstMinutes } from './first-minutes.js';
 import { computeProducts } from './products.js';
 import { computeRealtime } from './realtime.js';
 import { computeRetention } from './retention.js';
@@ -111,6 +114,17 @@ export class AnalyticsQueryService {
       const segment = await segmentMembers(this.segments, tx, orgId, projectId, q.segmentId);
       return computeFunnel(tx, orgId, projectId, q, segment);
     });
+  }
+
+  /** New players' first 10 minutes: the most common path and where players stop. */
+  async firstMinutes(
+    ctx: MembershipContext,
+    projectId: string,
+    q: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    assertRange(q.from, q.to);
+    return this.tenant(ctx, projectId, (tx, orgId) => computeFirstMinutes(tx, orgId, projectId, q));
   }
 
   async retention(

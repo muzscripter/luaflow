@@ -4,6 +4,7 @@ import {
   AnalyticsQuerySchema,
   AppError,
   DistributionQuerySchema,
+  FirstMinutesQuerySchema,
   FunnelQuerySchema,
   RetentionQuerySchema,
   type AnalyticsQuery,
@@ -465,6 +466,25 @@ describe('analytics queries', () => {
     );
     // The 10th is a Saturday (week of the 5th); the 11th a Sunday, same week.
     expect(weeks.groups.map((g) => g.label)).toEqual(['All players', 'Week of 2026-10-05']);
+  });
+
+  it('reads new players’ first 10 minutes as a path with drop-offs', async () => {
+    const { ctx, projectId } = main;
+    const result = await service.firstMinutes(
+      ctx,
+      projectId,
+      FirstMinutesQuerySchema.parse({ from: '2026-10-10', to: '2026-10-11' }),
+    );
+    expect(result.players).toBe(3);
+    expect(result.sampled).toBe(false);
+    // Each window starts at the player's first event: p1 reached Step1 by 10:05; p2's Step1 came
+    // 11 minutes in (outside); p3's purchase came after 30 minutes.
+    expect(result.steps).toEqual([
+      { label: 'Joined', players: 3, leftHere: 0 },
+      { label: 'Tutorial: Start', players: 3, leftHere: 2 },
+      { label: 'Tutorial: Step1', players: 1, leftHere: 1 },
+    ]);
+    expect(result.tooFewEvents).toBe(true);
   });
 
   it('computes retention cohorts and attaches Roblox retention', async () => {
