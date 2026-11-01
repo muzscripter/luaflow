@@ -579,3 +579,45 @@ export const FirstMinutesResultSchema = z.object({
   tooFewEvents: z.boolean(),
 });
 export type FirstMinutesResultDto = z.infer<typeof FirstMinutesResultSchema>;
+
+// ───────────── Price simulator ─────────────
+
+export const PriceSimQuerySchema = z.object({ from: Day, to: Day }).strict();
+export type PriceSimQuery = z.infer<typeof PriceSimQuerySchema>;
+
+/** Lifetime Robux a buyer has spent in this game: under 500, 500 to 4,999, 5,000 and up. */
+export const SpenderTierSchema = z.enum(['light', 'regular', 'big']);
+export type SpenderTier = z.infer<typeof SpenderTierSchema>;
+export const PricePlatformSchema = z.enum(['desktop', 'mobile', 'console', 'other']);
+export const PriceRegionSchema = z.enum(['na', 'europe', 'latam', 'apac', 'other']);
+
+/** Buyers of one product who share a tier, platform, region and highest single purchase. */
+export const PriceBuyerGroupSchema = z.object({
+  tier: SpenderTierSchema,
+  platform: PricePlatformSchema,
+  region: PriceRegionSchema,
+  /** The most Robux this buyer paid for any single purchase in the game, rounded. */
+  maxPaid: z.number().int(),
+  buyers: z.number().int(),
+});
+export type PriceBuyerGroupDto = z.infer<typeof PriceBuyerGroupSchema>;
+
+export const PriceSimProductSchema = z.object({
+  name: z.string(),
+  productType: z.enum(['gamepass', 'devproduct', 'subscription', 'other']),
+  productId: z.string().nullable(),
+  /** The price most buyers paid in the range, in Robux. */
+  price: z.number().int(),
+  purchases: z.number().int(),
+  buyers: z.number().int(),
+  groups: z.array(PriceBuyerGroupSchema),
+});
+export type PriceSimProductDto = z.infer<typeof PriceSimProductSchema>;
+
+export const PriceSimResultSchema = z.object({
+  /** Distinct players who bought anything in the range (SDK purchase events). */
+  payers: z.number().int(),
+  /** The top products by Robux, each with its buyers grouped. */
+  products: z.array(PriceSimProductSchema),
+});
+export type PriceSimResultDto = z.infer<typeof PriceSimResultSchema>;

@@ -5,6 +5,8 @@ import {
   type DistributionResultDto,
   type FirstMinutesQuery,
   type FirstMinutesResultDto,
+  type PriceSimQuery,
+  type PriceSimResultDto,
   type FunnelQuery,
   type FunnelResultDto,
   type MetricDefinitionDto,
@@ -23,6 +25,7 @@ import { METRIC_DEFINITIONS, metricDefinition } from '../metrics.js';
 import { computeDistribution } from './distribution.js';
 import { computeFunnel } from './funnel.js';
 import { computeFirstMinutes } from './first-minutes.js';
+import { computePriceSim } from './price-sim.js';
 import { computeProducts } from './products.js';
 import { computeRealtime } from './realtime.js';
 import { computeRetention } from './retention.js';
@@ -125,6 +128,17 @@ export class AnalyticsQueryService {
     await this.authorizer.assertAllowed(ctx, 'analytics.read');
     assertRange(q.from, q.to);
     return this.tenant(ctx, projectId, (tx, orgId) => computeFirstMinutes(tx, orgId, projectId, q));
+  }
+
+  /** Real buyers of the top products, grouped for the price simulator. */
+  async priceSim(
+    ctx: MembershipContext,
+    projectId: string,
+    q: PriceSimQuery,
+  ): Promise<PriceSimResultDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    assertRange(q.from, q.to);
+    return this.tenant(ctx, projectId, (tx, orgId) => computePriceSim(tx, orgId, projectId, q));
   }
 
   async retention(
