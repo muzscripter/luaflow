@@ -6,6 +6,7 @@ import {
   type SegmentDefinition,
   type SegmentDto,
   type SegmentEstimateDto,
+  type SegmentSizeDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type Prisma, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
@@ -16,6 +17,7 @@ import {
   type ExperimentationAuthorizer,
   type ServiceOptions,
 } from './access.js';
+import { cachedSize, isFresh, recountSegment } from './segment-size.js';
 import { assertSegmentCompiles, countSegment } from './segment-sql.js';
 
 type SegmentRow = Prisma.SegmentGetPayload<object>;
@@ -147,7 +149,10 @@ export class SegmentsService {
           name: input.name,
           description: input.description,
           definition: input.definition,
+          // The cached count belonged to the old definition.
           lastSize: null,
+          lastActiveMatching: null,
+          lastActivePlayers: null,
           lastEstimatedAt: null,
         },
       });
@@ -226,6 +231,26 @@ export class SegmentsService {
     });
   }
 
+  /**
+   * Member count of a saved segment: the cached count while it is fresh, otherwise counted now
+   * and cached (see segment-size.ts). `refresh` counts again regardless.
+   */
+  async size(
+    ctx: MembershipContext,
+    projectId: string,
+    segmentId: string,
+    options: { refresh?: boolean } = {},
+  ): Promise<SegmentSizeDto> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    const now = this.now();
+    return withTenant(this.db, orgId, async (tx) => {
+      const segment = await this.find(tx, orgId, projectId, segmentId);
+      const cached = !options.refresh && isFresh(segment, now) ? cachedSize(segment) : null;
+      return cached ?? recountSegment(tx, segment, now);
+    });
+  }
+
   /** Freezes the definition and current size, and records it as the segment's latest size. */
   async snapshot(
     ctx: MembershipContext,
@@ -251,9 +276,16 @@ export class SegmentsService {
           takenAt: now,
         },
       });
+      // Also the cached count; a snapshot is not an edit, so updatedAt stays.
       await tx.segment.update({
         where: { id: segment.id },
-        data: { lastSize: counts.size, lastEstimatedAt: now },
+        data: {
+          lastSize: counts.size,
+          lastActiveMatching: counts.activeMatching,
+          lastActivePlayers: counts.activePlayers,
+          lastEstimatedAt: now,
+          updatedAt: segment.updatedAt,
+        },
       });
       await this.audit.record(
         {
@@ -362,6 +394,7 @@ function toDto(
     definition: parseDefinition(row.definition),
     status: row.status,
     lastSize: row.lastSize,
+    lastActivePlayers: row.lastActivePlayers,
     lastEstimatedAt: row.lastEstimatedAt?.toISOString() ?? null,
     usedBy: usage ?? { experiments: 0, configRules: 0 },
     createdById: row.createdById,

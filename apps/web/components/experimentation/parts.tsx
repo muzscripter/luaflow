@@ -5,6 +5,7 @@ import { Dialog } from 'radix-ui';
 import { DialogFooter, DialogOverlay, DialogShell } from '@/components/ui/dialog';
 import type { ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
+import type { FeatureHelpInfo } from '@/components/app/feature-help';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
@@ -20,6 +21,7 @@ export function ExpHeader({
   actions,
   meta,
   crumbs = [],
+  help,
 }: {
   projectId: string;
   title: ReactNode;
@@ -27,11 +29,15 @@ export function ExpHeader({
   actions?: ReactNode;
   meta?: ReactNode;
   crumbs?: { label: string; href: string }[];
+  help?: FeatureHelpInfo;
 }) {
+  const parent = crumbs.at(-1);
   return (
     <PageHeader
       width="wide"
       {...(crumbs.length > 0 ? { crumbs } : {})}
+      {...(parent ? { back: { label: `Back to ${parent.label}`, href: parent.href } } : {})}
+      {...(help ? { help } : {})}
       title={title}
       description={description}
       actions={actions}

@@ -3275,7 +3275,11 @@ model Segment {
   description     String?       @db.VarChar(500)
   definition      Json
   status          SegmentStatus @default(ACTIVE)
+  /// Cached member count (see SEGMENT_SIZE_TTL_MS); cleared when the definition changes.
   lastSize        Int?          @map("last_size")
+  /// Of lastSize, members seen in the last 30 days, and all players seen then (for the share).
+  lastActiveMatching Int?       @map("last_active_matching")
+  lastActivePlayers  Int?       @map("last_active_players")
   lastEstimatedAt DateTime?     @map("last_estimated_at") @db.Timestamptz(3)
   createdById     String        @map("created_by_id") @db.Uuid
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -3288,6 +3292,8 @@ model Segment {
 
   @@unique([orgId, id])
   @@index([orgId, projectId, status])
+  /// The worker sweep recounts each studio's stalest active segments first.
+  @@index([orgId, status, lastEstimatedAt])
   @@map("segments")
 }
 

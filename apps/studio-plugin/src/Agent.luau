@@ -251,7 +251,10 @@ function Agent:render(body: Instance, siteBase: string)
 		end, { primary = true })
 		Ui.text(card, "Setup for each tool: " .. siteBase .. "/docs/ai-setup", { size = 11, dim = true })
 	else
-		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "Connecting…", { bold = true, color = if state.connected then Ui.C.ok else nil })
+		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "AI tool bridge offline, trying again…", { bold = true, color = if state.connected then Ui.C.ok else Ui.C.warn })
+		if not state.connected then
+			Ui.text(card, "Is \"shiplua bridge\" (or your AI tool) still running on this computer? Changes wait here until it is back.", { size = 12, dim = true })
+		end
 		if state.problem then
 			Ui.text(card, state.problem, { size = 12, dim = true })
 		end

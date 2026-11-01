@@ -141,6 +141,31 @@ describe('analytics query API', () => {
         .groups[0]?.steps.map((s) => s.users),
     ).toEqual([2, 1]);
 
+    const funnelSaved = await call(t, owner, 'POST', `${base}/saved`, {
+      kind: 'FUNNEL',
+      name: 'Buy',
+      definition: {
+        steps: [
+          { category: 'session_start', name: 'Session' },
+          { category: 'purchase', name: 'GamePass:*' },
+        ],
+      },
+    });
+    expect(funnelSaved.statusCode, funnelSaved.body).toBe(201);
+    const status = await call(t, owner, 'GET', `${base}/funnels/status`);
+    expect(status.statusCode, status.body).toBe(200);
+    // The seeded events are older than a week, so the funnel is only created.
+    expect(status.json<{ items: { analysisId: string; state: string }[] }>().items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          analysisId: funnelSaved.json<{ analysis: { id: string } }>().analysis.id,
+          state: 'created',
+        }),
+      ]),
+    );
+    const funnelId = funnelSaved.json<{ analysis: { id: string } }>().analysis.id;
+    expect((await call(t, owner, 'DELETE', `${base}/saved/${funnelId}`)).statusCode).toBe(204);
+
     const saved = await call(t, owner, 'POST', `${base}/saved`, {
       kind: 'QUERY',
       name: 'DAU',
@@ -250,6 +275,8 @@ describe('analytics query API', () => {
     const crossed = `/v1/orgs/${otherOrg}/projects/${projectId}/analytics`;
     expect((await call(t, outsider, 'POST', `${crossed}/query`, query)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${crossed}/dashboards`)).statusCode).toBe(404);
+    expect((await call(t, outsider, 'GET', `${base}/funnels/status`)).statusCode).toBe(404);
+    expect((await call(t, outsider, 'GET', `${crossed}/funnels/status`)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${base}/update-timing`)).statusCode).toBe(404);
     expect((await call(t, outsider, 'GET', `${crossed}/update-timing`)).statusCode).toBe(404);
     expect(
