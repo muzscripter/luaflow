@@ -145,6 +145,14 @@ function parseTable(rows: string[]): string[][] | null {
  * Renders an assistant answer as GitHub-flavoured markdown: headings, lists, pipe tables,
  * fenced code, and ```chart N``` blocks that redraw the Nth show_chart result inline.
  */
+/** Splits an answer at its "## Details" line: the short answer, and what the app folds away. */
+export function splitDetails(text: string): { head: string; details: string | null } {
+  const match = /^#{2,3}\s+Details\s*$/im.exec(text);
+  if (!match) return { head: text, details: null };
+  const details = text.slice(match.index + match[0].length).trim();
+  return { head: text.slice(0, match.index).trimEnd(), details: details || null };
+}
+
 export function AnswerMarkdown({
   text,
   sources,
@@ -153,6 +161,40 @@ export function AnswerMarkdown({
   text: string;
   sources: (CitedSourceDto | null)[] | null;
   charts: ChartSlot[];
+}) {
+  const { head, details } = splitDetails(text);
+  if (!details) return <MarkdownBlocks text={text} sources={sources} charts={charts} />;
+  // Charts placed in the details stay there; the rest show with the short answer.
+  const inDetails = new Set(
+    [...details.matchAll(/```chart\s*\n\s*(\d+)/g)].flatMap((m) => {
+      const slot = charts[Number(m[1]) - 1];
+      return slot ? [slot.key] : [];
+    }),
+  );
+  return (
+    <div>
+      <MarkdownBlocks text={head} sources={sources} charts={charts} hideLeftover={inDetails} />
+      <details className="group mt-2">
+        <summary className="cursor-pointer text-xs text-fg-3 hover:text-fg-2">Show details</summary>
+        <div className="mt-1">
+          <MarkdownBlocks text={details} sources={sources} charts={charts} hideLeftover="all" />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function MarkdownBlocks({
+  text,
+  sources,
+  charts,
+  hideLeftover,
+}: {
+  text: string;
+  sources: (CitedSourceDto | null)[] | null;
+  charts: ChartSlot[];
+  /** Charts not to repeat at the end: "all", or these keys. */
+  hideLeftover?: 'all' | Set<number>;
 }) {
   const { href } = useOrg();
   const usedCharts = new Set<number>();
@@ -320,7 +362,10 @@ export function AnswerMarkdown({
     pushParagraph(buf);
   }
 
-  const leftover = charts.filter((slot) => !usedCharts.has(slot.key));
+  const leftover =
+    hideLeftover === 'all'
+      ? []
+      : charts.filter((slot) => !usedCharts.has(slot.key) && !hideLeftover?.has(slot.key));
   return (
     <div className="space-y-1.5">
       {blocks}

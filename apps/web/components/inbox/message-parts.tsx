@@ -16,6 +16,7 @@ import {
   Megaphone,
   MessageSquare,
   Sparkles,
+  Sunrise,
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
   GIFT: Gift,
   ADMIN: MessageSquare,
   GAME: Gamepad2,
+  BRIEF: Sunrise,
 };
 
 const TAG_LABEL: Record<string, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
@@ -212,7 +214,9 @@ export function Message({
                     ? 'See the numbers'
                     : item.kind === 'GAME'
                       ? 'Open game'
-                      : 'Open'}
+                      : item.kind === 'BRIEF'
+                        ? 'Open the board'
+                        : 'Open'}
               </Link>
             </Button>
           ) : null}

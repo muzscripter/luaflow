@@ -8,6 +8,7 @@ import { StatusDot } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { useAgentTeamMutations } from '@/lib/agent-team';
 import { AgentAvatar } from './agent-avatar';
+import { GameAgents } from './game-agents';
 import { agentStatus, previewLine } from './agent-status';
 import { OnSwitch } from './on-switch';
 
@@ -109,6 +110,8 @@ export function TeamView({
           </div>
         )}
       </section>
+
+      <GameAgents team={team} />
 
       <section aria-labelledby="agents-heading" className="space-y-2">
         <h2 id="agents-heading" className="text-xs text-fg-3">

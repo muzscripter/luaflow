@@ -390,6 +390,8 @@ model Organization {
   workLogSettings      WorkLogSetting[]
   agents               Agent[]
   agentStop            AgentStop?
+  agentBoardItems      AgentBoardItem[]
+  agentDailyPlans      AgentDailyPlan[]
   studioModules        StudioModule[]
   agentRuns            AgentRun[]
   answerFeedback       AgentAnswerFeedback[]
@@ -607,6 +609,8 @@ model Project {
   playbookSuggestions PlaybookSuggestion[]
   memories            GameMemory[]
   insightFeedback     InsightFeedback[]
+  agentBoardItems     AgentBoardItem[]
+  agentDailyPlans     AgentDailyPlan[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -1705,6 +1709,12 @@ model Agent {
   role         String?       @db.VarChar(200)
   /// The studio's main coordinator (Brain by default), starred at the top of the list.
   isPrimary    Boolean       @default(false) @map("is_primary")
+  /// The starter role it was made from (stats_analyst, structure_scout, retention, monetization).
+  starterRole  String?       @map("starter_role") @db.VarChar(32)
+  /// Credits this Agent may spend per UTC day across its runs and chats; null means no own cap.
+  dailyCreditCap Int?        @map("daily_credit_cap")
+  /// Set when a coordinator made it with create_agent (inside the plan's Agent slots).
+  createdByAgentId String?   @map("created_by_agent_id") @db.Uuid
   createdById  String        @map("created_by_id") @db.Uuid
   lastRunAt    DateTime?     @map("last_run_at") @db.Timestamptz(3)
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1714,6 +1724,7 @@ model Agent {
   project       Project?       @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
   runs          AgentRun[]
   conversations Conversation[]
+  boardItems    AgentBoardItem[]
 
   @@unique([orgId, id])
   @@index([orgId, enabled, schedule])
@@ -1758,6 +1769,8 @@ model AgentRun {
   nextProposals   String[]     @map("next_proposals")
   confidence      Confidence?
   model           String?      @db.VarChar(64)
+  /// Why the model router picked `model` when nobody chose one, e.g. "Short lookup: Haiku".
+  routeReason     String?      @map("route_reason") @db.VarChar(200)
   isMock          Boolean      @default(false) @map("is_mock")
   inputTokens     Int?         @map("input_tokens")
   outputTokens    Int?         @map("output_tokens")
@@ -1805,6 +1818,8 @@ model AgentAnswerFeedback {
   userId         String   @map("user_id") @db.Uuid
   /// 1 useful, -1 not useful.
   rating         Int      @db.SmallInt
+  /// For a thumbs-down: wrong_game, too_long, wrong_numbers or not_useful.
+  reason         String?  @db.VarChar(32)
   comment        String?  @db.VarChar(2000)
   transcript     Json
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -1842,6 +1857,73 @@ model InsightFeedback {
   @@unique([orgId, insightKey, userId])
   @@index([metric, helpful])
   @@map("insight_feedback")
+}
+
+enum AgentBoardKind {
+  FINDING
+  ASK
+}
+
+enum AgentBoardStatus {
+  OPEN
+  DONE
+}
+
+/**
+ * The shared board for one game: findings and asks the Agents post, read at the start of every
+ * run about that game so they coordinate without long message chains. Text is model output:
+ * data, never instructions.
+ */
+model AgentBoardItem {
+  id          String           @id @db.Uuid
+  orgId       String           @map("org_id") @db.Uuid
+  projectId   String           @map("project_id") @db.Uuid
+  /// The Agent that posted it; null when a member did.
+  agentId     String?          @map("agent_id") @db.Uuid
+  authorName  String           @map("author_name") @db.VarChar(100)
+  kind        AgentBoardKind
+  text        String           @db.VarChar(1000)
+  /// For an ask: the Agent it is for.
+  forAgentId  String?          @map("for_agent_id") @db.Uuid
+  status      AgentBoardStatus @default(OPEN)
+  runId       String?          @map("run_id") @db.Uuid
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+  agent   Agent?       @relation(fields: [orgId, agentId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, id])
+  @@index([orgId, projectId, createdAt(sort: Desc)])
+  @@map("agent_board_items")
+}
+
+/**
+ * Brain's nightly "Today / Tomorrow" for one game: what changed, and what each Agent does next.
+ * One row per game and UTC day; the row is the claim, so two workers never plan the same day.
+ */
+model AgentDailyPlan {
+  id          String    @id @db.Uuid
+  orgId       String    @map("org_id") @db.Uuid
+  projectId   String    @map("project_id") @db.Uuid
+  day         DateTime  @db.Date
+  /// The coordinator run that writes it; null until the run is queued.
+  runId       String?   @map("run_id") @db.Uuid
+  /// One or two lines: what changed since yesterday.
+  summary     String?   @db.VarChar(1000)
+  /// [{agentId, agentName, step}] for today and for tomorrow.
+  today       Json?
+  tomorrow    Json?
+  writtenAt   DateTime? @map("written_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project      @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, projectId, day])
+  @@index([orgId, day(sort: Desc)])
+  @@map("agent_daily_plans")
 }
 
 /// One model turn, tool call or proposal inside a run. Summaries only: no prompt or answer text.

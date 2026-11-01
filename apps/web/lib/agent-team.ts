@@ -1,7 +1,9 @@
 'use client';
 
 import type {
+  AgentBoardDto,
   AgentTeamDto,
+  CreateStarterAgentRequest,
   CreateTeamAgentRequest,
   OpenAgentChatResponse,
   UpdateTeamAgentRequest,
@@ -22,6 +24,16 @@ export function useAgentTeam(orgId: string) {
   });
 }
 
+/** A game's shared board and Brain's newest Today / Tomorrow plan. */
+export function useAgentBoard(orgId: string, projectId: string | null) {
+  return useQuery({
+    queryKey: [...teamKey(orgId), 'board', projectId] as const,
+    queryFn: () => apiFetch<AgentBoardDto>(`/orgs/${orgId}/agent-team/board/${projectId}`),
+    enabled: projectId !== null,
+    refetchInterval: 30000,
+  });
+}
+
 export function useAgentTeamMutations(orgId: string, csrfToken: string) {
   const queryClient = useQueryClient();
   const refresh = () => {
@@ -33,6 +45,15 @@ export function useAgentTeamMutations(orgId: string, csrfToken: string) {
     create: useMutation({
       mutationFn: (body: CreateTeamAgentRequest) =>
         apiFetch<{ id: string }>(`${base}/agents`, { method: 'POST', body, csrfToken }),
+      onSettled: refresh,
+    }),
+    createStarter: useMutation({
+      mutationFn: (body: CreateStarterAgentRequest) =>
+        apiFetch<{ id: string; created: boolean }>(`${base}/starter`, {
+          method: 'POST',
+          body,
+          csrfToken,
+        }),
       onSettled: refresh,
     }),
     update: useMutation({

@@ -1,5 +1,7 @@
 import {
   CreateGameMemoryRequestSchema,
+  STARTER_ROLE_IDS,
+  type StarterRoleId,
   type CreateGameMemoryRequest,
   type GameMemoryDto,
   AnalyticsQuerySchema,
@@ -279,6 +281,15 @@ export interface McpMemory {
   ): Promise<GameMemoryDto>;
 }
 
+/** The studio's Agents team: add a starter-role Agent for one game, inside the plan's slots. */
+export interface McpTeam {
+  createStarter(
+    ctx: MembershipContext,
+    input: { starterRole: StarterRoleId; projectId: string; why: string },
+    source: string,
+  ): Promise<unknown>;
+}
+
 export interface ToolDependencies {
   work: McpWork;
   projects: McpProjects;
@@ -293,6 +304,8 @@ export interface ToolDependencies {
   memory?: McpMemory;
   /** Optional; compares a game with similar public games. */
   market?: McpMarket;
+  /** Optional; lets an AI tool add starter Agents (MCP server only). */
+  team?: McpTeam;
   /** Only the MCP server proposes experiences; shipLua's own agents don't. */
   experiences?: McpExperiences;
   /** Only the MCP server keeps work logs; they belong to the token's owner. */
@@ -625,6 +638,7 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     setupHelpTool(appUrl),
     ...setupTools(deps.analytics, deps.saveSetupFunnel, appUrl, deps.setupGuide),
     ...(deps.memory ? [memoryTool(deps.memory)] : []),
+    ...(deps.team ? [teamTool(deps.team)] : []),
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
@@ -662,6 +676,30 @@ function marketTool(market: McpMarket, projects: McpProjects): Tool {
           }
         : { available: true, ...(result as Record<string, unknown>) };
     },
+  };
+}
+
+function teamTool(team: McpTeam): Tool {
+  return {
+    name: 'create_agent',
+    title: 'Add a game Agent',
+    description:
+      'Add a shipLua Agent that works on one game by itself: stats_analyst (daily numbers vs last week and similar games), structure_scout (maps the game’s systems), retention (D1/D7, first session) or monetization (products, passes, payer conversion). It starts at once inside the plan’s Agent slots, runs on its own schedule with a daily credit cap, posts to the game’s shared board and only reads; anything it wants changed is a draft a person approves. Returns the Agent, the one that already exists for that role and game, or why there is no slot. Use it when the person asks for Agents or ongoing help on a game.',
+    input: z
+      .object({
+        starterRole: z.enum(STARTER_ROLE_IDS),
+        projectId: IdSchema,
+        why: z.string().trim().min(3).max(300),
+      })
+      .strict(),
+    action: 'agent.team.spawn',
+    draft: true,
+    run: (caller, args) =>
+      team.createStarter(
+        caller.ctx,
+        args as { starterRole: StarterRoleId; projectId: string; why: string },
+        caller.source,
+      ),
   };
 }
 

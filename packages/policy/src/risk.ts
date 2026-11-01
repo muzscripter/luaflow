@@ -45,6 +45,9 @@ const ACTION_RISK = {
   'agent.read': 'read',
   // Schedules spend the studio's AI budget.
   'agent.manage': 'approval',
+  // Bounded by plan slots, read-only tools and a per-Agent daily credit cap.
+  'agent.team.spawn': 'write',
+  'agent.board.write': 'write',
   'agent.run.create': 'write',
   'agent.approval.decide.development': 'approval',
   'agent.approval.decide.production': 'approval',

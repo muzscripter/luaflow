@@ -1,0 +1,367 @@
+import {
+  AppError,
+  type AgentBoardDto,
+  type DailyPlanDto,
+  type DailyPlanStepDto,
+} from '@luaflow/contracts';
+import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
+import { uuidv7 } from '@luaflow/security';
+import {
+  BOARD_LINES_IN_PROMPT,
+  boardBlock,
+  type BoardLine,
+  type WriteBoardInput,
+  type WriteDailyPlanInput,
+} from './board.js';
+import type { FeedbackSummary, GameProfileLine } from './prompt.js';
+import { clip } from './runner.js';
+
+/** Thumbs read into the prompt: the last 30 days, at most this many rows. */
+const FEEDBACK_DAYS = 30;
+const FEEDBACK_ROWS = 50;
+const FEEDBACK_COMMENTS = 3;
+const DAY_MS = 86_400_000;
+
+export const dayKey = (at: Date) => at.toISOString().slice(0, 10);
+const dayDate = (at: Date) => new Date(`${dayKey(at)}T00:00:00.000Z`);
+
+function planSteps(value: unknown): DailyPlanStepDto[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.step !== 'string' || typeof row.agentName !== 'string') return [];
+    return [
+      {
+        agentId: typeof row.agentId === 'string' ? row.agentId : null,
+        agentName: row.agentName,
+        step: row.step,
+      },
+    ];
+  });
+}
+
+export function planDto(row: {
+  day: Date;
+  summary: string | null;
+  today: unknown;
+  tomorrow: unknown;
+  writtenAt: Date | null;
+}): DailyPlanDto {
+  return {
+    day: dayKey(row.day),
+    summary: row.summary,
+    today: planSteps(row.today),
+    tomorrow: planSteps(row.tomorrow),
+    writtenAt: row.writtenAt?.toISOString() ?? null,
+  };
+}
+
+/**
+ * The shared per-game board, Brain's daily plans and the small context reads a run needs (game
+ * profile, feedback memory, per-Agent spend). Every read and write is inside the tenant.
+ */
+export class AgentBoardStore {
+  constructor(
+    private readonly db: DatabaseClient,
+    private readonly clock: () => Date,
+  ) {}
+
+  /** The board and the newest plan for the Agents page. Callers check access to the game. */
+  async board(orgId: string, projectId: string): Promise<AgentBoardDto> {
+    return withTenant(this.db, orgId, async (tx) => {
+      const [items, plan] = await Promise.all([
+        tx.agentBoardItem.findMany({
+          where: { orgId, projectId },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        }),
+        tx.agentDailyPlan.findFirst({
+          where: { orgId, projectId, writtenAt: { not: null } },
+          orderBy: { day: 'desc' },
+        }),
+      ]);
+      const names = await this.agentNames(
+        tx,
+        orgId,
+        items.flatMap((item) => (item.forAgentId ? [item.forAgentId] : [])),
+      );
+      return {
+        projectId,
+        items: items.map((item) => ({
+          id: item.id,
+          kind: item.kind,
+          text: item.text,
+          author: item.authorName,
+          forAgent: item.forAgentId ? (names.get(item.forAgentId) ?? 'a removed Agent') : null,
+          status: item.status,
+          createdAt: item.createdAt.toISOString(),
+        })),
+        plan: plan ? planDto(plan) : null,
+      };
+    });
+  }
+
+  /** The board and today's plan worded for a prompt, or null when both are empty. */
+  async promptBlock(
+    orgId: string,
+    projectId: string,
+    gameName: string,
+    selfName: string | null,
+  ): Promise<string | null> {
+    const now = this.clock();
+    const { items, plan, names } = await withTenant(this.db, orgId, async (tx) => {
+      const [items, plan] = await Promise.all([
+        tx.agentBoardItem.findMany({
+          where: { orgId, projectId, status: 'OPEN' },
+          orderBy: { createdAt: 'desc' },
+          take: BOARD_LINES_IN_PROMPT,
+        }),
+        tx.agentDailyPlan.findFirst({
+          where: {
+            orgId,
+            projectId,
+            writtenAt: { not: null },
+            day: { gte: dayDate(new Date(now.getTime() - DAY_MS)) },
+          },
+          orderBy: { day: 'desc' },
+        }),
+      ]);
+      const names = await this.agentNames(
+        tx,
+        orgId,
+        items.flatMap((item) => (item.forAgentId ? [item.forAgentId] : [])),
+      );
+      return { items, plan, names };
+    });
+    const lines: BoardLine[] = items.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      text: item.text,
+      author: item.authorName,
+      forAgent: item.forAgentId ? (names.get(item.forAgentId) ?? null) : null,
+      at: item.createdAt,
+    }));
+    const dto = plan ? planDto(plan) : null;
+    return boardBlock({
+      gameName,
+      lines,
+      plan: dto ? { day: dto.day, summary: dto.summary, today: dto.today } : null,
+      selfName,
+    });
+  }
+
+  /** An Agent's post or close. Returns the tool result the model reads. */
+  async write(
+    orgId: string,
+    author: { agentId: string | null; name: string },
+    runId: string,
+    input: WriteBoardInput,
+  ): Promise<{ ok: boolean; reason?: string; id?: string }> {
+    return withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: input.projectId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!project) return { ok: false, reason: 'Experience not found.' };
+      if (input.kind === 'DONE') {
+        if (!input.itemId) return { ok: false, reason: 'DONE needs the itemId to close.' };
+        const { count } = await tx.agentBoardItem.updateMany({
+          where: { orgId, projectId: input.projectId, id: input.itemId, status: 'OPEN' },
+          data: { status: 'DONE' },
+        });
+        return count === 1
+          ? { ok: true }
+          : { ok: false, reason: 'No open board line with that id.' };
+      }
+      const text = input.text?.trim();
+      if (!text) return { ok: false, reason: 'Write the text of the post.' };
+      if (input.forAgentId) {
+        const to = await tx.agent.findFirst({
+          where: { orgId, id: input.forAgentId },
+          select: { id: true },
+        });
+        if (!to) return { ok: false, reason: 'There is no Agent with that forAgentId.' };
+      }
+      const id = uuidv7();
+      await tx.agentBoardItem.create({
+        data: {
+          id,
+          orgId,
+          projectId: input.projectId,
+          agentId: author.agentId,
+          authorName: clip(author.name, 100),
+          kind: input.kind,
+          text: clip(text, 1000),
+          forAgentId: input.kind === 'ASK' ? (input.forAgentId ?? null) : null,
+          runId,
+        },
+      });
+      return { ok: true, id };
+    });
+  }
+
+  /**
+   * Claims today's plan for a game: the insert is the claim, so two workers never plan the same
+   * game twice in a day. Returns the plan id, or null when today is already claimed.
+   */
+  async claimPlan(tx: TransactionClient, orgId: string, projectId: string): Promise<string | null> {
+    const id = uuidv7();
+    const inserted = await tx.$executeRaw`
+      INSERT INTO agent_daily_plans (id, org_id, project_id, day, created_at)
+      VALUES (${id}::uuid, ${orgId}::uuid, ${projectId}::uuid, ${dayKey(this.clock())}::date, now())
+      ON CONFLICT (org_id, project_id, day) DO NOTHING`;
+    return inserted === 1 ? id : null;
+  }
+
+  async attachRun(tx: TransactionClient, orgId: string, planId: string, runId: string) {
+    await tx.agentDailyPlan.updateMany({ where: { orgId, id: planId }, data: { runId } });
+  }
+
+  /** Brain's write_daily_plan: fills the plan the run was queued for. */
+  async writePlan(
+    orgId: string,
+    runId: string,
+    input: WriteDailyPlanInput,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    return withTenant(this.db, orgId, async (tx) => {
+      const plan = await tx.agentDailyPlan.findFirst({
+        where: { orgId, runId, projectId: input.projectId },
+      });
+      if (!plan) {
+        return { ok: false, reason: 'This run has no daily plan for that game.' };
+      }
+      const ids = [...input.today, ...input.tomorrow].flatMap((step) =>
+        step.agentId ? [step.agentId] : [],
+      );
+      const names = await this.agentNames(tx, orgId, ids);
+      const steps = (list: WriteDailyPlanInput['today']) =>
+        list.map((step) => ({
+          agentId: step.agentId && names.has(step.agentId) ? step.agentId : null,
+          agentName: (step.agentId && names.get(step.agentId)) || 'A person',
+          step: clip(step.step, 300),
+        }));
+      await tx.agentDailyPlan.update({
+        where: { id: plan.id },
+        data: {
+          summary: clip(input.summary, 1000),
+          today: steps(input.today),
+          tomorrow: steps(input.tomorrow),
+          writtenAt: this.clock(),
+        },
+      });
+      return { ok: true };
+    });
+  }
+
+  /** The newest written plan per game, for the morning summary in Inbox. */
+  async latestPlans(
+    orgId: string,
+    games: ReadonlySet<string> | null,
+    since: Date,
+  ): Promise<{ projectId: string; projectName: string; plan: DailyPlanDto; at: Date }[]> {
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.agentDailyPlan.findMany({
+        where: {
+          orgId,
+          writtenAt: { not: null, gte: since },
+          ...(games === null ? {} : { projectId: { in: [...games] } }),
+          project: { deletedAt: null },
+        },
+        orderBy: { day: 'desc' },
+        take: 30,
+        include: { project: { select: { name: true } } },
+      }),
+    );
+    const seen = new Set<string>();
+    return rows.flatMap((row) => {
+      if (seen.has(row.projectId)) return [];
+      seen.add(row.projectId);
+      return [
+        {
+          projectId: row.projectId,
+          projectName: row.project.name,
+          plan: planDto(row),
+          at: row.writtenAt!,
+        },
+      ];
+    });
+  }
+
+  async gameProfile(orgId: string, projectId: string): Promise<GameProfileLine | null> {
+    const project = await withTenant(this.db, orgId, (tx) =>
+      tx.project.findFirst({
+        where: { orgId, id: projectId, deletedAt: null },
+        select: { name: true, gameProfile: true },
+      }),
+    );
+    if (!project) return null;
+    return {
+      name: project.name,
+      genre: project.gameProfile?.genre ?? null,
+      coreLoop: project.gameProfile?.coreLoop ?? null,
+      audience: project.gameProfile?.audience ?? null,
+    };
+  }
+
+  /** Feedback memory: how the studio rated recent answers. Null when nobody rated any. */
+  async feedbackSummary(orgId: string): Promise<FeedbackSummary | null> {
+    const since = new Date(this.clock().getTime() - FEEDBACK_DAYS * DAY_MS);
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.agentAnswerFeedback.findMany({
+        where: { orgId, createdAt: { gte: since } },
+        orderBy: { createdAt: 'desc' },
+        take: FEEDBACK_ROWS,
+        select: { rating: true, reason: true, comment: true },
+      }),
+    );
+    if (rows.length === 0) return null;
+    const summary: FeedbackSummary = { up: 0, down: 0, reasons: {}, comments: [] };
+    for (const row of rows) {
+      if (row.rating === 1) {
+        summary.up++;
+        continue;
+      }
+      summary.down++;
+      const reason = row.reason as keyof FeedbackSummary['reasons'] | null;
+      if (reason && ['wrong_game', 'too_long', 'wrong_numbers', 'not_useful'].includes(reason)) {
+        summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1;
+      }
+      if (row.comment && summary.comments.length < FEEDBACK_COMMENTS) {
+        summary.comments.push(clip(row.comment.replace(/\s+/g, ' '), 140));
+      }
+    }
+    return summary;
+  }
+
+  /** Credits an Agent's runs and chats used since midnight UTC. */
+  async creditsToday(tx: TransactionClient, orgId: string, agentId: string): Promise<number> {
+    const since = dayDate(this.clock());
+    const rows = await tx.$queryRaw<{ total: bigint | null }[]>`
+      SELECT COALESCE(SUM(u.credits), 0)::bigint AS total
+      FROM ai_usage_events u
+      JOIN agent_runs r ON r.id::text = u.ref_id AND r.org_id = u.org_id
+      WHERE u.org_id = ${orgId}::uuid AND r.agent_id = ${agentId}::uuid
+        AND r.created_at >= ${since} AND u.created_at >= ${since}`;
+    return Number(rows[0]?.total ?? 0);
+  }
+
+  private async agentNames(tx: TransactionClient, orgId: string, ids: string[]) {
+    if (ids.length === 0) return new Map<string, string>();
+    const rows = await tx.agent.findMany({
+      where: { orgId, id: { in: [...new Set(ids)] } },
+      select: { id: true, name: true },
+    });
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+}
+
+/** Throws the "no slot" error the Agents page and create_agent both show. */
+export function noSlotError(total: number): AppError {
+  return new AppError(
+    'plan_limit_reached',
+    total === 0
+      ? 'Your plan has no Agent slots. Game Agents come with Pro and up; see the Billing page.'
+      : `All ${total} Agent slots on your plan are in use. Remove or pause one, or upgrade on the Billing page.`,
+  );
+}

@@ -3,7 +3,11 @@ import type { RequestAuth } from '../../common/request-context.js';
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AgentParamsSchema,
+  CreateStarterAgentRequestSchema,
   CreateTeamAgentRequestSchema,
+  ProjectParamsSchema,
+  type AgentBoardDto,
+  type CreateStarterAgentRequest,
   OrgParamsSchema,
   UpdateTeamAgentRequestSchema,
   type AgentTeamDto,
@@ -20,6 +24,7 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
 const agentParams = new ZodValidationPipe(AgentParamsSchema);
+const projectParams = new ZodValidationPipe(ProjectParamsSchema);
 type AgentParams = { orgId: string; agentId: string };
 
 /** The Agents page: the team list, chats with one Agent, and "Stop all Agents". */
@@ -52,6 +57,30 @@ export class AgentTeamController {
     const created = await this.agents.createTeamAgent(ctx, body, meta);
     this.live.publishOrg(ctx.org.id, { kind: 'agents' });
     return created;
+  }
+
+  /** Add a starter-role Agent (Stats analyst, Structure scout, Retention, Monetization) to a game. */
+  @Post('orgs/:orgId/agent-team/starter')
+  async createStarter(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(CreateStarterAgentRequestSchema)) body: CreateStarterAgentRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<{ id: string; created: boolean }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const created = await this.agents.createStarterAgent(ctx, body, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
+    return created;
+  }
+
+  /** A game's shared board and Brain's newest Today / Tomorrow plan. */
+  @Get('orgs/:orgId/agent-team/board/:projectId')
+  async board(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: { orgId: string; projectId: string },
+  ): Promise<AgentBoardDto> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return this.agents.gameBoard(ctx, params.projectId);
   }
 
   @Patch('orgs/:orgId/agent-team/agents/:agentId')

@@ -1,6 +1,11 @@
 'use client';
 
-import type { ConversationRunDto } from '@luaflow/contracts';
+import {
+  ANSWER_DOWN_REASONS,
+  ANSWER_DOWN_REASON_LABELS,
+  type AnswerDownReason,
+  type ConversationRunDto,
+} from '@luaflow/contracts';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
@@ -25,10 +30,16 @@ export function AnswerFeedbackBar({
   const [commentOpen, setCommentOpen] = useState(false);
   const [comment, setComment] = useState(feedback?.comment ?? '');
   const current = feedback?.rating ?? null;
+  const [reason, setReason] = useState<AnswerDownReason | null>(feedback?.reason ?? null);
 
-  const submit = (rating: 1 | -1 | null) => {
+  const submit = (rating: 1 | -1 | null, nextReason: AnswerDownReason | null = reason) => {
     rate.mutate(
-      { runId, rating, comment: comment.trim() ? comment.trim() : null },
+      {
+        runId,
+        rating,
+        reason: rating === -1 ? nextReason : null,
+        comment: comment.trim() ? comment.trim() : null,
+      },
       {
         onSuccess: () => {
           if (rating === null) {
@@ -88,6 +99,32 @@ export function AnswerFeedbackBar({
           </button>
         ) : null}
       </div>
+      {current === -1 ? (
+        <div
+          className="flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label="What was wrong?"
+        >
+          <span className="mr-1 text-2xs text-fg-3">What was wrong?</span>
+          {ANSWER_DOWN_REASONS.map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              variant="ghost"
+              aria-pressed={reason === option}
+              className={cn('text-2xs', reason === option && 'text-danger')}
+              disabled={rate.isPending}
+              onClick={() => {
+                const next = reason === option ? null : option;
+                setReason(next);
+                submit(-1, next);
+              }}
+            >
+              {ANSWER_DOWN_REASON_LABELS[option]}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {commentOpen && current !== null ? (
         <form
           className="flex flex-col gap-1.5 sm:flex-row sm:items-start"

@@ -1,4 +1,5 @@
 import {
+  AgentBoardStore,
   AgentsService,
   CliChatService,
   createAgentModel,
@@ -989,6 +990,7 @@ class CoreModule {
             return new InboxService(deps.db, {
               ...clock,
               alerts: new GameAlertsService(deps.db, clock),
+              briefs: new AgentBoardStore(deps.db, deps.clock ?? (() => new Date())),
             });
           },
         },
@@ -1056,6 +1058,7 @@ class CoreModule {
             AUDIT_LOG,
             ORGS,
             ANALYTICS_SAVED,
+            AGENTS,
           ],
           useFactory: (
             work: WorkService,
@@ -1069,8 +1072,13 @@ class CoreModule {
             audit: AuditLogService,
             orgs: OrgsService,
             saved: SavedAnalysesService,
+            agents: AgentsService,
           ) =>
             new McpServer(work, projects, audits, {
+              team: {
+                createStarter: (ctx, input, source) =>
+                  agents.createStarterForTool(ctx, input, source),
+              },
               setupGuide: async (ctx, input) => {
                 const guideDeps = {
                   projects,
