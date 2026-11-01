@@ -29,7 +29,8 @@ import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Meta, Public } from '../../common/decorators.js';
 import { perBearerKey } from '../../common/rate-limits.js';
-import { AGENTS, STUDIO } from '../../common/tokens.js';
+import { AGENTS, STUDIO, LIVE_EVENTS } from '../../common/tokens.js';
+import type { LiveEvents } from '../../common/live-events.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const agentParams = new ZodValidationPipe(StudioAgentParamsSchema);
@@ -48,6 +49,7 @@ export class StudioAgentsController {
   constructor(
     @Inject(STUDIO) private readonly studio: StudioLinkService,
     @Inject(AGENTS) private readonly agents: AgentsService,
+    @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -105,6 +107,7 @@ export class StudioAgentsController {
   ): Promise<void> {
     const { ctx } = await this.principal(request);
     await this.agents.updateTeamAgent(ctx, params.agentId, { enabled: body.enabled }, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Public()
@@ -118,6 +121,7 @@ export class StudioAgentsController {
   ): Promise<void> {
     const { ctx } = await this.principal(request);
     await this.agents.remove(ctx, params.agentId, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Public()
@@ -127,6 +131,7 @@ export class StudioAgentsController {
   async stopAll(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<void> {
     const { ctx } = await this.principal(request);
     await this.agents.stopAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 
   @Public()
@@ -136,5 +141,6 @@ export class StudioAgentsController {
   async resumeAll(@Req() request: FastifyRequest, @Meta() meta: RequestMeta): Promise<void> {
     const { ctx } = await this.principal(request);
     await this.agents.resumeAll(ctx, meta);
+    this.live.publishOrg(ctx.org.id, { kind: 'agents' });
   }
 }
