@@ -417,3 +417,14 @@ export function readPart(answer: string): PartAnswer {
   if (/^(e|edit)$/i.test(text)) return 'edit';
   return 'drop';
 }
+
+/** Rows of a streaming answer shown while it is written: the newest ones, indented like answers. */
+export const STREAM_ROWS = 8;
+
+export function streamPreview(text: string, width: number, paint: Paint): string[] {
+  const lines = wrapText(text.replace(/\s+$/, ''), Math.max(10, width)).split('\n');
+  const shown = lines.slice(-STREAM_ROWS);
+  return shown.map((line, index) =>
+    index === 0 && lines.length <= STREAM_ROWS ? `  ${paint.accent('●')} ${line}` : `    ${line}`,
+  );
+}

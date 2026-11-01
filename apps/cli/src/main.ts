@@ -16,6 +16,7 @@ import { connectStudioMcp, type StdioMcpClient } from './studio-mcp.js';
 import { studioTools } from './studio-tools.js';
 import { colourWanted, makePaint } from './tui.js';
 import { watchCommand } from './watch-command.js';
+import { EXIT, scriptArgs } from './script-mode.js';
 import { isNewer, localSdk, manualInstall, pluginLine, updateCli, updateSdk } from './update.js';
 import { doctorText, runDoctor } from './doctor.js';
 import { CLI_VERSION } from './version.js';
@@ -44,6 +45,7 @@ const HELP = `shiplua ${CLI_VERSION}: shipLua from your terminal
   shiplua setup funnel     Set up funnel tracking in a Rojo/Argon project folder
   shiplua update           Update the SDK in this folder and this CLI
   shiplua doctor           Check sign-in, Studio MCP, the plugin and the SDK, with fixes
+  shiplua -p "question"    One answer for scripts and CI (--json for one JSON object)
   shiplua watch            Live view of your games: players now, DAU, D1/D7, crashes, revenue
   shiplua -c               Open the agent on your last conversation
   shiplua --version
@@ -148,7 +150,18 @@ async function main(argv: string[]): Promise<number> {
   const config = readConfig();
   const remote = new Remote(config);
   const invokedAs = basename(argv[1] ?? '');
-  const args = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
+  const given = invokedAs.startsWith('shiplua-mcp') ? ['mcp'] : argv.slice(2);
+  // `shiplua -p "question" [--json]`: one answer for scripts, alone on stdout.
+  const scripted = scriptArgs(given);
+  const script = scripted.question !== null ? { json: scripted.json } : null;
+  if (script && !scripted.question) {
+    warn('Give the question after -p, for example: shiplua -p "why did D1 drop?"');
+    return EXIT.usage;
+  }
+  if (script) useStderrForPeople();
+  const args = script
+    ? ['chat', ...scripted.rest.filter((arg) => arg !== 'chat'), scripted.question ?? '']
+    : given;
   // Bare `shiplua` in a terminal opens the agent; piped or scripted, it prints help.
   // `shiplua -c` / `--continue`: open the agent on the last conversation.
   const continueLast = args.includes('-c') || args.includes('--continue');
@@ -164,7 +177,7 @@ async function main(argv: string[]): Promise<number> {
   const latest = quiet ? undefined : await latestCli(config.home, remote);
   const notice = updateNotice(latest);
   // In a terminal the agent asks about the update itself (with Yes / No / Skip).
-  const agentAsks = command === 'chat' && interactive();
+  const agentAsks = command === 'chat' && interactive() && !script;
   if (notice && !agentAsks) warn(notice);
   switch (command) {
     case 'mcp': {
@@ -218,6 +231,10 @@ async function main(argv: string[]): Promise<number> {
     }
     case 'chat': {
       const question = plainArgs.slice(1).join(' ').trim() || undefined;
+      if (script && !config.token) {
+        warn('Not signed in. Run shiplua login, or set SHIPLUA_TOKEN in CI.');
+        return EXIT.auth;
+      }
       if (!(await ensureSignedIn(config))) return 1;
       let started: Awaited<ReturnType<typeof startBridge>> | null = null;
       let studioMcp: StdioMcpClient | null = null;
@@ -275,8 +292,9 @@ async function main(argv: string[]): Promise<number> {
             },
           },
           question,
-          process.stdin.isTTY === true,
+          process.stdin.isTTY === true && !script,
           {
+            ...(script ? { script } : {}),
             fancy: agentAsks,
             colour: colourWanted(process.stdout),
             width: () => Math.max(40, (process.stdout.columns || 80) - 1),

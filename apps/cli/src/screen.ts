@@ -15,6 +15,8 @@ export interface Out {
 export class LiveArea {
   private shown = 0;
   private spinner: string | null = null;
+  /** The answer as it streams in, above the spinner; replaced by the finished answer. */
+  private preview: string[] = [];
   private active = false;
 
   constructor(
@@ -34,6 +36,7 @@ export class LiveArea {
   stop(): void {
     this.erase();
     this.spinner = null;
+    this.preview = [];
     this.active = false;
   }
 
@@ -55,6 +58,14 @@ export class LiveArea {
   /** Sets or clears the spinner line at the top of the live area. */
   setSpinner(line: string | null): void {
     this.spinner = line;
+    if (!this.active) return;
+    this.erase();
+    this.draw();
+  }
+
+  /** Sets the streamed-answer lines shown above the spinner ([] clears them). */
+  setPreview(lines: string[]): void {
+    this.preview = lines;
     if (!this.active) return;
     this.erase();
     this.draw();
@@ -82,9 +93,11 @@ export class LiveArea {
   private draw(): void {
     if (!this.active) return;
     const width = this.width();
-    const lines = [...(this.spinner === null ? [] : [this.spinner]), ...this.footer()].map(
-      (line) => (visible(line) > width ? clip(line, width) : line),
-    );
+    const lines = [
+      ...this.preview,
+      ...(this.spinner === null ? [] : [this.spinner]),
+      ...this.footer(),
+    ].map((line) => (visible(line) > width ? clip(line, width) : line));
     if (lines.length === 0) return;
     this.out.write(lines.join('\n'));
     // Back to the first line of the area, column 1.
