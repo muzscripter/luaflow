@@ -13,6 +13,8 @@ export interface Paint {
   danger(text: string): string;
   dim(text: string): string;
   strong(text: string): string;
+  /** The grey block a sent message sits in. */
+  user(text: string): string;
 }
 
 const rgb = (hex: string) => {
@@ -32,6 +34,7 @@ export function makePaint(enabled: boolean): Paint {
       danger: plain,
       dim: plain,
       strong: plain,
+      user: plain,
     };
   }
   return {
@@ -42,6 +45,7 @@ export function makePaint(enabled: boolean): Paint {
     danger: wrap(rgb('e5625e')),
     dim: wrap(rgb('71717a')),
     strong: wrap('\x1b[1m'),
+    user: wrap('\x1b[48;5;236m\x1b[38;5;252m'),
   };
 }
 
@@ -123,7 +127,7 @@ export const rule = (width: number, paint: Paint) => paint.dim('─'.repeat(Math
 /** Lines of the agent's own words: a dot on the first, then indented like the rest. */
 export function answerLines(lines: string[], paint: Paint): string[] {
   return lines.map((line, index) =>
-    index === 0 ? `${paint.accent('●')} ${line}` : line ? `  ${line}` : '',
+    index === 0 ? `${paint.strong('●')} ${line}` : line ? `  ${line}` : '',
   );
 }
 
@@ -195,24 +199,32 @@ export function toolDetail(args: Record<string, unknown>): string {
   return '';
 }
 
-/** "● Studio script_read  ServerScriptService.Coins" while it runs. */
+/** "● script_read(ServerScriptService.Coins) · Studio": the mark is painted by the caller. */
 export function toolStart(
   source: ToolSource,
   name: string,
   detail: string,
   paint: Paint,
-  mark = '●',
+  mark = paint.accent('●'),
 ): string {
   const shown = source === 'Studio' && name.startsWith('roblox_') ? name.slice(7) : name;
-  return `${paint.accent(mark)} ${paint.strong(source)} ${paint.dim(shown)}${detail ? ` ${paint.dim(detail)}` : ''}`;
+  return `${mark} ${paint.strong(shown)}${paint.dim(`(${detail})`)} ${paint.dim(`· ${source}`)}`;
 }
 
-/** "  ⎿ 120 lines" when it worked, the message in coral when it did not. */
+/** "  ⎿  120 lines" when it worked, the message in coral when it did not. */
 export function toolEnd(ok: boolean, text: string, paint: Paint): string | null {
   if (ok && !text) return null;
   return ok
-    ? `  ${paint.dim('⎿')} ${paint.dim(text)}`
-    : `  ${paint.dim('⎿')} ${paint.danger(text.slice(0, 200))}`;
+    ? `  ${paint.dim(`⎿  ${text}`)}`
+    : `  ${paint.dim('⎿')}  ${paint.danger(text.slice(0, 200))}`;
+}
+
+/** A sent message as it stays in the scrollback: a grey block, like other agent CLIs. */
+export function userLine(text: string, width: number, paint: Paint): string {
+  const body = `> ${text.replace(/\s+/g, ' ')}`;
+  const room = Math.max(10, width - 2);
+  const shown = body.length > room ? `${body.slice(0, room - 1)}…` : body;
+  return paint.user(` ${shown}${' '.repeat(Math.max(0, room - shown.length))} `);
 }
 
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];

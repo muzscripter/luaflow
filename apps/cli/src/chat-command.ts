@@ -43,6 +43,8 @@ import {
   toolDetail,
   toolStart,
   toolEnd,
+  userLine,
+  visible,
   watchingText,
   type Paint,
   type ToolSource,
@@ -307,7 +309,12 @@ async function chatLoop(input: {
       if (view.fancy) drawBelow();
       atPrompt = true;
       const text = await pending;
-      if (view.fancy) process.stdout.write(clearBelow);
+      if (view.fancy) {
+        // The box goes; the message stays as a grey block, with a blank line before the reply.
+        const rows = Math.max(1, Math.ceil((visible(text) + 3) / Math.max(1, width)));
+        process.stdout.write(`\x1b[${rows + 1}A${clearBelow}`);
+        if (text.trim()) process.stdout.write(`${userLine(text.trim(), width, paint)}\n\n`);
+      }
       return text;
     } catch {
       if (view.fancy) process.stdout.write(`\r${clearBelow}`);
@@ -329,14 +336,21 @@ async function chatLoop(input: {
   let spin: { label: [ToolSource, string, string] } | null = null;
   let ticker: NodeJS.Timeout | null = null;
   let frame = 0;
+  let startedAt = Date.now();
   const spinLine = () => {
     const mark = paint.accent(SPINNER[frame++ % SPINNER.length] ?? '·');
-    if (!spin) return withMargin(`${mark} ${paint.dim('Working…  Ctrl+C stops')}`);
+    const secs = Math.floor((Date.now() - startedAt) / 1000);
+    if (!spin) {
+      return withMargin(
+        `${mark} ${paint.warn('Working…')} ${paint.dim(`(${secs}s · Ctrl+C stops)`)}`,
+      );
+    }
     const [source, name, detail] = spin.label;
     return withMargin(toolStart(source, name, detail, paint, mark));
   };
   const startWorking = () => {
     if (!view.fancy) return;
+    startedAt = Date.now();
     live.start();
     live.setSpinner(spinLine());
     ticker = setInterval(() => live.setSpinner(spinLine()), 100);
@@ -351,7 +365,9 @@ async function chatLoop(input: {
     if (!spin) return;
     const [source, name, detail] = spin.label;
     spin = null;
-    live.print(withMargin(`${toolStart(source, name, detail, paint, mark)}${extra}`));
+    live.print(
+      withMargin(`${toolStart(source, name, detail, paint, mark)}${extra ? `\n${extra}` : ''}\n`),
+    );
     live.setSpinner(spinLine());
   };
   const onTool = (name: string, input: Record<string, unknown>) => {
@@ -366,8 +382,7 @@ async function chatLoop(input: {
   };
   const onResult = (_name: string, ok: boolean, text: string) => {
     if (spin) {
-      endSpin(ok ? paint.ok('✓') : paint.danger('✗'), ok && text ? `  ${paint.dim(text)}` : '');
-      if (!ok) out(toolEnd(false, text, paint) ?? '');
+      endSpin(ok ? paint.ok('●') : paint.danger('●'), toolEnd(ok, text, paint) ?? '');
       return;
     }
     const line = view.fancy ? toolEnd(ok, text, paint) : ok ? null : `    ✗ ${text.slice(0, 200)}`;
@@ -612,13 +627,13 @@ async function chatLoop(input: {
         const onText = (text: string) =>
           view.fancy
             ? out(
-                answerLines(renderMarkdown(text.trim(), view.width() - 2, paint), paint).join('\n'),
+                `${answerLines(renderMarkdown(text.trim(), view.width() - 2, paint), paint).join('\n')}\n`,
               )
             : say(text);
         const onValue = (name: string, value: unknown) => {
           if (!view.fancy) return;
           const picture = toolPicture(name, value, view.width() - 4, paint);
-          if (picture.length > 0) out(picture.map((line) => `  ${line}`).join('\n'));
+          if (picture.length > 0) out(`${picture.map((line) => `  ${line}`).join('\n')}\n`);
         };
         startWorking();
         const run = await runAgent(backend, tools, messages, onText, onTool, signal, {
@@ -632,14 +647,20 @@ async function chatLoop(input: {
         if (view.fancy) {
           const used =
             run.creditsLeft === null ? null : Math.max(0, credits.available - run.creditsLeft);
+          const took = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+          const doneAt = new Date().toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+          });
           say(
             paint.dim(
               [
-                ` ${modelName(run.model)}`,
-                `${run.tokens.toLocaleString('en-US')} tokens`,
+                `✻ Worked for ${took}s`,
+                `done ${doneAt}`,
+                modelName(run.model),
                 used === null || run.creditsLeft === null
-                  ? 'no credits used'
-                  : `${used.toLocaleString('en-US')} credits used · ${run.creditsLeft.toLocaleString('en-US')} left this month`,
+                  ? ''
+                  : `${used.toLocaleString('en-US')} credits · ${run.creditsLeft.toLocaleString('en-US')} left`,
                 undo.peek() && !undo.peek()?.studioOnly ? '/undo reverts the last change' : '',
               ]
                 .filter(Boolean)

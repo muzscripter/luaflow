@@ -66,7 +66,7 @@ export function completer(line: string): [string[], string] {
   return [found, line];
 }
 
-/** The menu rows for what was typed: the first match highlighted, like the approved demo. */
+/** The menu rows for what was typed: the first match marked and highlighted, the rest grey. */
 export function menuLines(typed: string, paint: Paint, width = 80): string[] {
   const found = matching(typed);
   if (found.length === 0) return [paint.dim('  No command starts with that. /help lists them.')];
@@ -74,8 +74,8 @@ export function menuLines(typed: string, paint: Paint, width = 80): string[] {
     const name = command.name.padEnd(11);
     const help = command.help.slice(0, Math.max(10, width - 16));
     return index === 0
-      ? `  ${paint.accent(name)} ${help}`
-      : `  ${paint.strong(name)} ${paint.dim(help)}`;
+      ? `${paint.accent('›')} ${paint.accent(name)} ${help}`
+      : `  ${name} ${paint.dim(help)}`;
   });
   if (found.length > MENU_ROWS)
     rows[MENU_ROWS - 1] = paint.dim(`  … ${found.length - MENU_ROWS + 1} more, keep typing`);
