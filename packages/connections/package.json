@@ -23,7 +23,7 @@
     "@luaflow/orgs": "workspace:*",
     "@luaflow/policy": "workspace:*",
     "@luaflow/security": "workspace:*",
-    "jose": "6.2.12"
+    "jose": "6.2.14"
   },
   "exports": {
     ".": {
