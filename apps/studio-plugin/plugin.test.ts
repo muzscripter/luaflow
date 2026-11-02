@@ -103,6 +103,13 @@ describe('Studio plugin package', () => {
     }
   });
 
+  it('sizes the message list from the bars, not with a flex item Ui.clear would remove', () => {
+    // A Fill UIFlexItem left the list 0 px tall in real Studio and every redraw cleared it,
+    // so 0.16.0 to 0.17.1 drew an empty panel.
+    expect(template).not.toContain('Ui.fill(body)');
+    expect(template).toContain('body.Size = UDim2.new(1, 0, 1, -used)');
+  });
+
   it('never tells anyone to install with irm | iex', () => {
     // Help may name the blocked pattern ("irm … | iex"); no real command may use it.
     expect(template).not.toMatch(/irm(\s+https?:\/\/\S+\s*|\s*"\s*\.\.[^\n]*)\|\s*iex/);

@@ -201,7 +201,6 @@ body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 body.ScrollingDirection = Enum.ScrollingDirection.Y
 body.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 body.LayoutOrder = 3
-Ui.fill(body)
 local layout = Instance.new("UIListLayout")
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Padding = UDim.new(0, 8)
@@ -435,6 +434,23 @@ paintChrome()
 inputBox:GetPropertyChangedSignal("Text"):Connect(paintSend)
 
 -- Shows the status bar and input bar only when signed in; signed out the messages fill the panel.
+-- The messages take the height the bars leave. Sized from the bars' heights, not with a
+-- UIFlexItem: Studio left a Fill flex item at zero height here, and Ui.clear removed it on every
+-- redraw, so the whole panel drew empty (0.16.0 to 0.17.1).
+local function sizeBody()
+	local used = 0
+	for _, bar in { topBar, contextBar, inputBar } do
+		if bar.Visible then
+			used += bar.AbsoluteSize.Y
+		end
+	end
+	body.Size = UDim2.new(1, 0, 1, -used)
+end
+for _, bar in { topBar, contextBar, inputBar } do
+	bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeBody)
+	bar:GetPropertyChangedSignal("Visible"):Connect(sizeBody)
+end
+
 local function layoutChrome(chat: boolean)
 	topBar.Visible = chat
 	contextBar.Visible = chat
@@ -442,6 +458,7 @@ local function layoutChrome(chat: boolean)
 	if not chat then
 		hidePopup()
 	end
+	sizeBody()
 end
 
 -- ───────────── State ─────────────

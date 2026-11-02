@@ -212,7 +212,7 @@ end
 
 function Ui.clear(container: Instance)
 	for _, child in container:GetChildren() do
-		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") and not child:IsA("UIFlexItem") then
 			child:Destroy()
 		end
 	end
