@@ -5,12 +5,26 @@ import {
   pluginFile,
   publicOrigin,
   safeOrigin,
+  sdkWithEndpoint,
   servedPlugin,
   sha256Hex,
   windowsInstaller,
 } from './studio-install';
 
 describe('studio install', () => {
+  it('fills the API address into the SDK, and only a safe one', () => {
+    const sdk = {
+      version: '0.2.0',
+      files: { 'ShipLua/Config.luau': 'Config.DEFAULT_ENDPOINT = "__SHIPLUA_API_BASE__"\n' },
+    };
+    expect(sdkWithEndpoint(sdk, 'https://shiplua.com').files['ShipLua/Config.luau']).toBe(
+      'Config.DEFAULT_ENDPOINT = "https://shiplua.com"\n',
+    );
+    expect(sdkWithEndpoint(sdk, 'https://x.example"; rm').files['ShipLua/Config.luau']).toContain(
+      '__SHIPLUA_API_BASE__',
+    );
+  });
+
   it('fills the API address into the plugin', () => {
     const file = pluginFile('https://api.luaflow.example');
     expect(file).toContain('apiBase = filled("https://api.luaflow.example", DEFAULT_SITE)');

@@ -10,6 +10,7 @@ const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
 
 const MODULES = [
   'Config',
+  'Markdown',
   'Api',
   'Snapshot',
   'Ui',

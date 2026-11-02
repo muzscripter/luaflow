@@ -131,6 +131,37 @@ describe('funnel setup planner', () => {
     ]);
   });
 
+  it('proposes nothing again once its own edits are in the place', () => {
+    const plan = planFunnelSetup({ scripts: GAME, signals, published: true });
+    const after: SetupScript[] = GAME.map((script) => ({ ...script }));
+    for (const edit of selectedEdits(plan, [])) {
+      if (edit.op === 'create_script') {
+        after.push({
+          path: `${edit.parentPath}.${edit.name}`,
+          className: 'Script',
+          source: edit.text,
+        });
+        continue;
+      }
+      const target = after.find((script) => script.path === edit.scriptPath);
+      if (target) target.source = applyEditToSource(target.source, edit) ?? target.source;
+    }
+    const again = planFunnelSetup({ scripts: after, signals, published: true });
+    expect(again.steps.filter((step) => !step.alreadyTracked).map((step) => step.key)).toEqual([]);
+    expect(selectedEdits(again, [])).toEqual([]);
+  });
+
+  it('never creates its own step scripts twice', () => {
+    const scripts: SetupScript[] = [
+      ...GAME,
+      { path: 'ServerScriptService.shipLuaJoinStep', className: 'Script', source: '-- edited' },
+    ];
+    const plan = planFunnelSetup({ scripts, signals, published: true });
+    const join = plan.steps.find((s) => s.key === 'join');
+    expect(join?.alreadyTracked).toBe(true);
+    expect(selectedEdits(plan, []).some((e) => e.name === 'shipLuaJoinStep')).toBe(false);
+  });
+
   it('respects choices: a disabled step adds nothing and a picked placement wins', () => {
     const plan = planFunnelSetup({ scripts: GAME, signals, published: true });
     const reward = plan.steps.find((s) => s.key === 'first_reward');

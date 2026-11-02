@@ -17,6 +17,8 @@ export interface SetupGuideInput {
   experienceName: string | null;
   allowance: { limit: number | null; used: number; canAdd: boolean };
   sdk: { version: string | null; lastEventAt: string | null };
+  /** The SDK version the Studio plugin found in the open place; it wins over events. */
+  placeSdkVersion?: string | null;
   funnelSaved: boolean;
   abTests: number;
   latestSdk?: string;
@@ -95,7 +97,8 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
     steps.push(later('sdk', 'Install the SDK'), later('funnels', 'Set up funnels'));
     steps.push(later('ab_tests', 'Draft an A/B test'));
   } else {
-    const version = input.sdk.version;
+    const inPlace = input.placeSdkVersion ?? null;
+    const version = inPlace ?? input.sdk.version;
     const outdated = version !== null && isNewerVersion(latest, version);
     steps.push(
       version !== null && !outdated
@@ -105,7 +108,9 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
             status: 'done',
             say: input.sdk.lastEventAt
               ? `The shipLua SDK ${version} is installed and sending events.`
-              : `The shipLua SDK ${version} is installed; events show up once the game runs with your ingest key.`,
+              : inPlace
+                ? `The shipLua SDK ${version} is in this place; events show up once the game runs (publish, then play it).`
+                : `The shipLua SDK ${version} is installed; events show up once the game runs with your ingest key.`,
             how: null,
           }
         : {

@@ -21,6 +21,8 @@ export async function buildSetupGuide(
   deps: SetupGuideDeps,
   ctx: MembershipContext,
   project: Pick<ProjectDto, 'id' | 'name'> | null,
+  /** The SDK version the Studio plugin found in the open place, when it sent one. */
+  placeSdkVersion: string | null = null,
 ): Promise<GuideResult> {
   const allowance = await deps.projects.gameAllowance(ctx);
   if (!project) {
@@ -47,6 +49,7 @@ export async function buildSetupGuide(
       experienceName: project.name,
       allowance,
       sdk: { version: sdk.sdkVersion, lastEventAt: sdk.lastEventAt },
+      placeSdkVersion,
       funnelSaved: saved.some((item) => item.kind === 'FUNNEL'),
       abTests: experiments.filter((item) => item.status !== 'ARCHIVED').length,
     }),

@@ -39,6 +39,20 @@ function Sdk.find(): (Instance?, string?)
 	return nil, nil
 end
 
+-- True when the SDK in the place still has the address placeholder: it was added from a
+-- download that did not fill in the server address, so Init has nowhere to send events.
+function Sdk.needsAddress(): boolean
+	local module = Sdk.find()
+	local config = module and module:FindFirstChild("Config")
+	if not config or not config:IsA("ModuleScript") then
+		return false
+	end
+	local source = (config :: any).Source
+	-- Built in two parts, so filling in the plugin's own address never touches this text.
+	local placeholder = "__SHIPLUA_" .. "API_BASE__"
+	return type(source) == "string" and string.find(source, placeholder, 1, true) ~= nil
+end
+
 function Sdk.fetch(siteBase: string): (Files?, string?)
 	local sent, result = pcall(function()
 		return HttpService:RequestAsync({

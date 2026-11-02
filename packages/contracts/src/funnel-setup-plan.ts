@@ -480,9 +480,23 @@ export function planFunnelSetup(input: PlanInput): FunnelSetupPlanDto {
     }
   };
 
+  // shipLua's own step scripts, already added by an earlier setup: never create them twice.
+  const ownScript: Partial<Record<FunnelStepKey, string>> = {
+    join: 'ServerScriptService.shipLuaJoinStep',
+    d1_return: 'ServerScriptService.shipLuaReturnStep',
+  };
+  const paths = new Set(scripts.map((script) => script.path));
+  // A step block shipLua added earlier counts as tracked even if its call was edited since.
+  const marked = (key: FunnelStepKey): boolean =>
+    server.some((script) =>
+      script.source.includes(`-- shipLua funnel step ${JOURNEY_STEPS[key].order}`),
+    );
+
   const steps: FunnelSetupStep[] = FUNNEL_STEP_KEYS.map((key) => {
     const step = JOURNEY_STEPS[key];
-    const alreadyTracked = tracked.has(eventName(key));
+    const own = ownScript[key];
+    const alreadyTracked =
+      tracked.has(eventName(key)) || (own !== undefined && paths.has(own)) || marked(key);
     return {
       key,
       order: step.order,
