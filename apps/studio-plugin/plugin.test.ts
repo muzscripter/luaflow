@@ -31,6 +31,7 @@ describe('Studio plugin package', () => {
       'ModuleScript shipLua.Guide',
       'ModuleScript shipLua.Help',
       'ModuleScript shipLua.Highlight',
+      'ModuleScript shipLua.Markdown',
       'ModuleScript shipLua.PlaceTools',
       'ModuleScript shipLua.Sdk',
       'ModuleScript shipLua.Snapshot',
@@ -108,6 +109,29 @@ describe('Studio plugin package', () => {
     // so 0.16.0 to 0.17.1 drew an empty panel.
     expect(template).not.toContain('Ui.fill(body)');
     expect(template).toContain('body.Size = UDim2.new(1, 0, 1, -used)');
+  });
+
+  it('draws replies as Markdown, with thinking and tool steps as in Claudio', () => {
+    const ui = readFileSync(new URL('./src/Ui.luau', import.meta.url), 'utf8');
+    const assistant = readFileSync(new URL('./src/Assistant.luau', import.meta.url), 'utf8');
+    // Assistant replies and Agent messages go through Markdown; the person's own text does not.
+    expect(ui.match(/Ui\.markdown\((bubble|block), text\)/g)).toHaveLength(2);
+    expect(assistant).toContain('display = "summarized"');
+    expect(assistant).toContain('"Used " .. count .. " tools"');
+    expect(assistant).toContain('pcall(self.converse, self, text)');
+  });
+
+  it('never offers funnel edits again once they are in the place', () => {
+    const funnels = readFileSync(new URL('./src/Funnels.luau', import.meta.url), 'utf8');
+    expect(funnels).toContain(
+      'local changes = if self.applied then {} else self:selectedChanges()',
+    );
+    expect(funnels).toContain('self.stage = "unsaved"');
+  });
+
+  it('points playtest questions at Play and the CLI', () => {
+    expect(template).toContain('`shiplua chat`');
+    expect(template).toContain('/playtest');
   });
 
   it('never tells anyone to install with irm | iex', () => {

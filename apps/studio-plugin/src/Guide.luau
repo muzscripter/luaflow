@@ -1,5 +1,6 @@
 -- The guided setup for the open game: connect it, check the plan, the SDK, funnels, a first A/B
 -- test. Each step says in one sentence what happens; nothing changes until the owner approves.
+local Sdk = require(script.Parent.Sdk)
 local Ui = require(script.Parent.Ui)
 
 local Guide = {}
@@ -8,7 +9,7 @@ Guide.__index = Guide
 export type Context = {
 	api: () -> any,
 	render: () -> (),
-	-- Opens the flow for a step: "funnels" (SDK first, then funnels) or "tests".
+	-- Opens the flow for a step: "sdk" (install or update it now), "funnels" or "tests".
 	open: (target: string) -> (),
 }
 
@@ -18,13 +19,23 @@ function Guide.new(ctx: Context)
 	self.data = nil :: any
 	self.loading = false
 	self.problem = nil :: string?
+	self.revision = 0
 	return self
 end
 
 -- The guide from shipLua, for the panel and for AI tools.
 function Guide:fetch(): (any, string?)
-	local universe = if game.GameId > 0 then "?universeId=" .. game.GameId else ""
-	local response = self.ctx.api():request("GET", "/studio/setup-guide" .. universe)
+	local query = {}
+	if game.GameId > 0 then
+		table.insert(query, "universeId=" .. game.GameId)
+	end
+	-- The SDK in the open place counts, even before it has sent an event.
+	local _, version = Sdk.find()
+	if version and string.match(version, "^%d+%.%d+%.%d+$") then
+		table.insert(query, "sdkVersion=" .. version)
+	end
+	local suffix = if #query > 0 then "?" .. table.concat(query, "&") else ""
+	local response = self.ctx.api():request("GET", "/studio/setup-guide" .. suffix)
 	if not response.ok then
 		return nil, response.message
 	end
@@ -70,7 +81,7 @@ function Guide:render(body: Instance)
 			Ui.text(card, step.say, { size = 12, dim = true })
 			if step.key == "sdk" or step.key == "funnels" then
 				Ui.button(card, if step.key == "sdk" then "Start with the SDK" else "Set up funnels", function()
-					self.ctx.open("funnels")
+					self.ctx.open(if step.key == "sdk" then "sdk" else "funnels")
 				end, { primary = true })
 			elseif step.key == "ab_tests" then
 				Ui.button(card, "Draft an A/B test", function()
@@ -78,6 +89,13 @@ function Guide:render(body: Instance)
 				end, { primary = true })
 			end
 		end
+	end
+	-- An SDK added before shipLua filled in its server address cannot send anything yet.
+	if Sdk.needsAddress() then
+		Ui.notice(card, "warning", "The SDK in this place is missing its server address, so it cannot send events yet. Updating it fills the address in.")
+		Ui.button(card, "Fix the SDK", function()
+			self.ctx.open("sdk")
+		end, { primary = true })
 	end
 	Ui.button(card, "Check again", function()
 		self.data = nil

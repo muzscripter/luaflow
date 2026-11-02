@@ -848,6 +848,20 @@ local function runAudit()
 	end
 end
 
+-- The same safety for the check: an error resets the panel instead of locking it.
+do
+	local check = runAudit
+	runAudit = function()
+		local ok, problem = pcall(check)
+		if not ok then
+			warn("[shipLua] check: " .. tostring(problem))
+			busy = false
+			status = nil
+			setError("The check stopped with an error. Try again.")
+		end
+	end
+end
+
 local function openFinding(finding: any)
 	local path = finding.scriptPath
 	local target = if type(path) == "string" then scriptsByPath[path] or fixScripts[path] else nil
@@ -871,10 +885,24 @@ local TASKS = {
 	{ id = "PLAYER_NOTES", label = "Write update notes for players" },
 }
 
+local askOnce: (taskId: string, question: string?) -> ()
+
+-- An answer from the shipLua assistant. Whatever fails, the chat is never left stuck on
+-- "Thinking…" (that left the input bar refusing every message).
 local function ask(taskId: string, question: string?)
 	if busy then
 		return
 	end
+	local ok, problem = pcall(askOnce, taskId, question)
+	if not ok then
+		warn("[shipLua] ask: " .. tostring(problem))
+		busy = false
+		status = nil
+		setError("The assistant could not answer this time. Try again.")
+	end
+end
+
+askOnce = function(taskId: string, question: string?)
 	busy = true
 	errorText = nil
 	answer = nil
@@ -1199,6 +1227,9 @@ local guide = Guide.new({
 		tab = "grow"
 		growTab = if target == "tests" then "tests" else "funnels"
 		errorText = nil
+		if target == "sdk" then
+			funnels:startSdk()
+		end
 		render()
 	end,
 })
@@ -1651,7 +1682,7 @@ local function renderAnswer(parent: Instance)
 	local output = answer.output
 	local top = Ui.card(parent, Ui.C.brand)
 	Ui.text(top, output.headline, { bold = true, size = 15 })
-	Ui.text(top, output.summary, { size = 13 })
+	Ui.markdown(top, output.summary)
 	if answer.isMock then
 		Ui.text(top, "Demo answer: no AI provider is connected on the server.", { size = 12, dim = true })
 	end
@@ -1660,8 +1691,8 @@ local function renderAnswer(parent: Instance)
 		for index, item in section.items do
 			local card = Ui.card(parent)
 			Ui.text(card, index .. ". " .. item.title, { bold = true, size = 14 })
-			Ui.text(card, item.detail, { size = 13 })
-			Ui.text(card, "Why: " .. item.why, { size = 12, dim = true })
+			Ui.markdown(card, item.detail)
+			Ui.richText(card, "Why: " .. item.why, { size = 12, dim = true })
 		end
 	end
 	if output.playerMessage then
@@ -2149,6 +2180,28 @@ local function renderTopBar(current: Link)
 	renderTools()
 end
 
+local SUGGESTED_QUESTIONS = {
+	"Playtest my game and tell me what feels wrong",
+	"Why do players leave in the first few minutes?",
+	"What should I fix first?",
+	"Plan my next update",
+	"How can I earn more without being pushy?",
+}
+
+-- How to playtest with shipLua, shown whenever someone asks for one: the AI cannot press Play
+-- itself, but the person can, and the CLI can run a timed playtest for them.
+local function playtestTip(parent: Instance)
+	local card = Ui.card(parent)
+	Ui.text(card, "How to playtest with shipLua", { bold = true })
+	Ui.richText(card, "• **Yourself:** press Play (F5), try the part that feels wrong, stop, then tell me what happened or paste the red lines from Output.\n• **With the CLI:** in a terminal, run `shiplua chat` and type `/playtest`. It runs a timed playtest through Studio and reads the Output log for you.", { size = 13 })
+	Ui.button(card, "Install the CLI", openHelp, { width = 120 })
+end
+
+local function asksForPlaytest(text: string?): boolean
+	local lower = string.lower(text or "")
+	return string.find(lower, "playtest", 1, true) ~= nil or string.find(lower, "play test", 1, true) ~= nil or string.find(lower, "test my game", 1, true) ~= nil
+end
+
 -- The first message of a new chat (the mockup's greeting), with the starters under it.
 local function welcome(current: Link)
 	local reply = Ui.list(body, 8)
@@ -2158,6 +2211,17 @@ local function welcome(current: Link)
 		Ui.chip(chips, item[1], function()
 			open(item[2])
 		end)
+	end
+	-- Questions people often start with: one click sends it.
+	if current.canAsk or assistant.key ~= "" then
+		Ui.text(reply, "Or ask:", { size = 12, dim = true })
+		local questions = Ui.list(reply, 4)
+		for _, question in SUGGESTED_QUESTIONS do
+			local line = Ui.chip(questions, question, function()
+				submit(question)
+			end)
+			line.BackgroundTransparency = 1
+		end
 	end
 end
 
@@ -2204,6 +2268,9 @@ local function renderAsk(current: Link)
 		else
 			Ui.step(body, status)
 		end
+	end
+	if asksForPlaytest(lastQuestion) then
+		playtestTip(body)
 	end
 	if answer then
 		renderAnswer(body)
@@ -2278,6 +2345,11 @@ renderSection = function(current: Link)
 	elseif tab == "fix" then
 		renderFixes(current)
 	elseif tab == "grow" then
+		-- After the SDK or funnel code changes, the setup card reads the place again.
+		if guide.revision ~= funnels.revision then
+			guide.revision = funnels.revision
+			guide.data = nil
+		end
 		guide:render(body)
 		if growTab == "tests" then
 			tests:render(body)
@@ -2288,6 +2360,9 @@ renderSection = function(current: Link)
 		agentTeam:render(body)
 	elseif tab == "assistant" then
 		assistant:render(body, true)
+		if asksForPlaytest(chatTitle()) and not assistant.busy then
+			playtestTip(body)
+		end
 	elseif tab == "settings" then
 		renderSettings(current)
 	elseif tab == "help" then
@@ -2334,8 +2409,28 @@ local function draw()
 end
 
 -- A mistake while drawing shows on the panel with the reason, instead of leaving it blank.
+-- Keeps the newest message of a chat in view: if you were reading the end, the view follows new
+-- lines; scrolled up, it stays where you are. Opening any other page starts at its top.
+local drawnTab: string? = nil
+local function follow(toEnd: boolean)
+	local function place()
+		local bottom = math.max(0, body.AbsoluteCanvasSize.Y - body.AbsoluteWindowSize.Y)
+		body.CanvasPosition = Vector2.new(0, if toEnd then bottom else 0)
+	end
+	task.defer(place)
+	task.delay(0.08, place)
+end
+
 render = function()
+	local atEnd = body.CanvasPosition.Y + body.AbsoluteWindowSize.Y >= body.AbsoluteCanvasSize.Y - 48
+	local moved = tab ~= drawnTab
+	drawnTab = tab
 	local ok, problem = xpcall(draw, debug.traceback)
+	if moved then
+		follow(tab == "assistant")
+	elseif atEnd and tab == "assistant" then
+		follow(true)
+	end
 	if ok then
 		return
 	end

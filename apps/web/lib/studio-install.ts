@@ -37,6 +37,29 @@ export function servedPlugin(request: Request): string {
   return pluginFile(process.env.NEXT_PUBLIC_API_ORIGIN ?? site, site);
 }
 
+/** The SDK's files with the API address filled into Config.DEFAULT_ENDPOINT. */
+export function sdkWithEndpoint<T extends { files: Record<string, string> }>(
+  sdk: T,
+  apiBase: string,
+): T {
+  const endpoint = safeOrigin(apiBase, '');
+  if (!endpoint) return sdk;
+  const files: Record<string, string> = {};
+  for (const [name, source] of Object.entries(sdk.files)) {
+    files[name] = source.replaceAll('"__SHIPLUA_API_BASE__"', JSON.stringify(endpoint));
+  }
+  return { ...sdk, files };
+}
+
+/** The SDK as this deployment serves it: pointed at the same API as the plugin. */
+export function servedSdk<T extends { files: Record<string, string> }>(
+  sdk: T,
+  request: Request,
+): T {
+  const site = publicOrigin(request);
+  return sdkWithEndpoint(sdk, process.env.NEXT_PUBLIC_API_ORIGIN ?? site);
+}
+
 export const sha256Hex = (text: string) => createHash('sha256').update(text).digest('hex');
 
 // Older builds were called LuaFlow, and browsers save repeat downloads as "shipLua (1)".

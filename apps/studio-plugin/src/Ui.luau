@@ -6,6 +6,8 @@
 -- panel draws itself again (Ui.onThemeChanged).
 local TweenService = game:GetService("TweenService")
 
+local Markdown = require(script.Parent.Markdown)
+
 local Ui = {}
 
 local function rgb(hex: number): Color3
@@ -720,7 +722,7 @@ function Ui.bubble(parent: Instance, role: BubbleRole, text: string): Frame
 		inner.SortOrder = Enum.SortOrder.LayoutOrder
 		inner.Padding = UDim.new(0, 6)
 		inner.Parent = bubble
-		Ui.text(bubble, text)
+		Ui.markdown(bubble, text)
 	end
 	bubble.Parent = row
 	row.Parent = parent
@@ -1008,7 +1010,7 @@ function Ui.agentMessage(parent: Instance, from: string, text: string, fromYou: 
 	local name = Ui.text(top, from, { size = 12, bold = true })
 	name.AutomaticSize = Enum.AutomaticSize.XY
 	name.Size = UDim2.fromOffset(0, 16)
-	Ui.text(block, text)
+	Ui.markdown(block, text)
 	return block
 end
 
@@ -1086,6 +1088,201 @@ function Ui.header(parent: Instance, title: string, subtitle: string?): Frame
 		Ui.text(frame, subtitle, { size = 12, dim = true })
 	end
 	return frame
+end
+
+-- ───────────── Replies written in Markdown ─────────────
+
+-- A colour as RichText wants it: "RRGGBB".
+local function hex(colour: Color3): string
+	return colour:ToHex()
+end
+
+-- One paragraph block as RichText (headings, bold, lists, inline code, quiet source numbers).
+function Ui.richText(parent: Instance, text: string, options: TextOptions?): TextLabel
+	local opts: TextOptions = options or {}
+	local label = Ui.text(parent, "", opts)
+	label.RichText = true
+	label.Text = Markdown.rich(text, label.TextSize, hex(C.fg3))
+	label.LineHeight = 1.1
+	return label
+end
+
+-- A code block (Claudio's CodeBlock): the script colours, mono text you can select, and Copy.
+function Ui.codeBlock(parent: Instance, code: string, language: string?): Frame
+	local frame = Ui.list(parent, 4)
+	frame.Name = "CodeBlock"
+	frame.BackgroundTransparency = 0
+	frame.BackgroundColor3 = C.code
+	corner(frame, 6)
+	padding(frame, 8, 6)
+	Ui.glow(frame, C.line, 0)
+	local top = Instance.new("Frame")
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.new(1, 0, 0, 16)
+	top.LayoutOrder = nextOrder()
+	top.Parent = frame
+	local lang = Instance.new("TextLabel")
+	lang.BackgroundTransparency = 1
+	lang.Size = UDim2.new(1, -50, 1, 0)
+	lang.TextXAlignment = Enum.TextXAlignment.Left
+	lang.Text = language or "code"
+	lang.TextSize = 11
+	lang.FontFace = Ui.FONT
+	lang.TextColor3 = C.fg3
+	lang.Parent = top
+	local box = Instance.new("TextBox")
+	box.BackgroundTransparency = 1
+	box.ClearTextOnFocus = false
+	box.TextEditable = false
+	box.MultiLine = true
+	box.TextWrapped = true
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.TextYAlignment = Enum.TextYAlignment.Top
+	box.Size = UDim2.new(1, 0, 0, 0)
+	box.AutomaticSize = Enum.AutomaticSize.Y
+	box.Text = code
+	box.TextSize = Ui.SMALL
+	box.FontFace = Ui.MONO
+	box.TextColor3 = C.codeText
+	box.LayoutOrder = nextOrder()
+	box.Parent = frame
+	local copy = Instance.new("TextButton")
+	copy.BackgroundTransparency = 1
+	copy.AnchorPoint = Vector2.new(1, 0)
+	copy.Position = UDim2.fromScale(1, 0)
+	copy.Size = UDim2.fromOffset(46, 16)
+	copy.TextXAlignment = Enum.TextXAlignment.Right
+	copy.Text = "Select"
+	copy.TextSize = 11
+	copy.FontFace = Ui.MEDIUM
+	copy.TextColor3 = C.accent
+	copy.Parent = top
+	-- Studio has no clipboard API for plugins: select the code so Ctrl+C copies it.
+	copy.Activated:Connect(function()
+		box:CaptureFocus()
+		box.SelectionStart = 1
+		box.CursorPosition = #box.Text + 1
+		copy.Text = "Ctrl+C"
+	end)
+	return frame
+end
+
+-- A Markdown table (Claudio's Table): a bold header row, rows in turn a little lighter, a thin
+-- outline and 6 px corners. Columns share the width evenly.
+function Ui.table(parent: Instance, rows: { { string } }): Frame
+	local frame = Ui.list(parent, 0)
+	frame.Name = "Table"
+	frame.BackgroundTransparency = 0
+	frame.BackgroundColor3 = C.surface
+	frame.ClipsDescendants = true
+	corner(frame, 6)
+	Ui.glow(frame, C.line, 0)
+	local columns = 1
+	for _, row in rows do
+		columns = math.max(columns, #row)
+	end
+	for index, cells in rows do
+		local line = Instance.new("Frame")
+		line.BorderSizePixel = 0
+		line.BackgroundColor3 = if index == 1 then C.surface3 else C.surface2
+		line.BackgroundTransparency = if index == 1 then 0 elseif index % 2 == 0 then 1 else 0.6
+		line.Size = UDim2.new(1, 0, 0, 0)
+		line.AutomaticSize = Enum.AutomaticSize.Y
+		line.LayoutOrder = nextOrder()
+		hlist(line, 0, Enum.VerticalAlignment.Top)
+		for column = 1, columns do
+			local cell = Instance.new("TextLabel")
+			cell.BackgroundTransparency = 1
+			cell.Size = UDim2.new(1 / columns, 0, 0, 0)
+			cell.AutomaticSize = Enum.AutomaticSize.Y
+			cell.TextWrapped = true
+			cell.RichText = true
+			cell.TextXAlignment = Enum.TextXAlignment.Left
+			cell.TextYAlignment = Enum.TextYAlignment.Top
+			cell.Text = Markdown.cell(cells[column] or "", hex(C.fg3))
+			cell.TextSize = Ui.SMALL
+			cell.FontFace = if index == 1 then Ui.MEDIUM else Ui.FONT
+			cell.TextColor3 = if index == 1 then C.fg else C.fg2
+			cell.LayoutOrder = column
+			padding(cell, 6, 4)
+			cell.Parent = line
+		end
+		line.Parent = frame
+	end
+	return frame
+end
+
+-- A whole reply: paragraphs as RichText, tables as tables, code in code blocks, in order.
+function Ui.markdown(parent: Instance, text: string, options: TextOptions?): Frame
+	local frame = Ui.list(parent, 6)
+	frame.Name = "Markdown"
+	local ok, segments = pcall(Markdown.split, text)
+	if not ok then
+		Ui.text(frame, text, options)
+		return frame
+	end
+	for _, segment in segments do
+		if segment.kind == "code" then
+			Ui.codeBlock(frame, segment.text, segment.language)
+		elseif segment.kind == "table" and segment.rows then
+			Ui.table(frame, segment.rows)
+		else
+			local drawn, problem = pcall(Ui.richText, frame, segment.text, options)
+			if not drawn then
+				warn("[shipLua] " .. tostring(problem))
+				Ui.text(frame, segment.text, options)
+			end
+		end
+	end
+	return frame
+end
+
+-- A row that opens and closes what is under it (Claudio's "Thinking" and tool groups). The
+-- caller keeps whether it is open, since the panel draws itself again from its state. Returns
+-- the inside when open.
+function Ui.disclosure(parent: Instance, text: string, opened: boolean, toggle: () -> (), dot: Color3?): Frame?
+	local block = Ui.list(parent, 4)
+	block.Name = "Disclosure"
+	local head = Instance.new("TextButton")
+	head.BackgroundTransparency = 1
+	head.AutoButtonColor = false
+	head.Text = ""
+	head.Size = UDim2.new(1, 0, 0, 18)
+	head.LayoutOrder = nextOrder()
+	hlist(head, 6)
+	local mark = Instance.new("TextLabel")
+	mark.BackgroundTransparency = 1
+	mark.Size = UDim2.fromOffset(10, 16)
+	mark.Text = if dot then "●" else "✻"
+	mark.TextSize = 12
+	mark.FontFace = Ui.FONT
+	mark.TextColor3 = dot or C.fg3
+	mark.LayoutOrder = 1
+	mark.Parent = head
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AutomaticSize = Enum.AutomaticSize.X
+	label.Size = UDim2.fromOffset(0, 16)
+	label.Text = text .. (if opened then "  ▾" else "  ▸")
+	label.TextSize = Ui.SMALL
+	label.FontFace = Ui.FONT
+	label.TextColor3 = C.fg2
+	label.LayoutOrder = 2
+	label.Parent = head
+	head.MouseEnter:Connect(function()
+		label.TextColor3 = C.fg
+	end)
+	head.MouseLeave:Connect(function()
+		label.TextColor3 = C.fg2
+	end)
+	head.Activated:Connect(toggle)
+	head.Parent = block
+	if not opened then
+		return nil
+	end
+	local inside = Ui.list(block, 4)
+	padding(inside, 16, 0, 0, 0)
+	return inside
 end
 
 return Ui

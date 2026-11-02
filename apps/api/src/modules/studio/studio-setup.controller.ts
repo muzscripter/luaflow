@@ -106,11 +106,16 @@ export class StudioSetupController {
               .string()
               .regex(/^\d{1,19}$/)
               .optional(),
+            /** The SDK version in the open place, read by the plugin (older plugins send none). */
+            sdkVersion: z
+              .string()
+              .regex(/^\d{1,4}\.\d{1,4}\.\d{1,6}$/)
+              .optional(),
           })
           .strict(),
       ),
     )
-    query: { universeId?: string },
+    query: { universeId?: string; sdkVersion?: string },
   ): Promise<GuideResult> {
     const { ctx, project } = await this.principal(request);
     const linked = await this.projects.get(ctx, project.id);
@@ -122,6 +127,7 @@ export class StudioSetupController {
       { projects: this.projects, sdk: this.sdk, saved: this.saved, experiments: this.experiments },
       ctx,
       open,
+      query.sdkVersion ?? null,
     );
   }
 
