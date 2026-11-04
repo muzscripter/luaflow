@@ -213,7 +213,16 @@ describe('library, search, scheduled and preferences', () => {
     const oldStyle = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
       agent: { tone: 'CONCISE' },
     });
-    expect(oldStyle.statusCode).toBe(400);
+    expect(oldStyle.statusCode, oldStyle.body).toBe(200);
+    expect(oldStyle.json()).toMatchObject({ preferences: { agent: { tone: 'PROFESSIONAL' } } });
+    const oldDetailed = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { tone: 'DETAILED' },
+    });
+    expect(oldDetailed.json()).toMatchObject({ preferences: { agent: { tone: 'LEARNING' } } });
+    const unknownStyle = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { tone: 'SHOUTING' },
+    });
+    expect(unknownStyle.statusCode).toBe(400);
     const otherOrg = await createOrg(t, other);
     const foreign = (
       await call(t, other, 'POST', `/v1/orgs/${otherOrg}/projects`, { name: 'Theirs' })

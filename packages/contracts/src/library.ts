@@ -104,7 +104,21 @@ export const NotificationPrefsSchema = z.object({
 export type NotificationPrefsDto = z.infer<typeof NotificationPrefsSchema>;
 
 /** Answer style for this member. Only changes how the AI words answers, never tools or access. */
-export const AgentToneSchema = z.enum(['UNDERSTANDING', 'PROFESSIONAL', 'SCIENTIST', 'LEARNING']);
+const AGENT_TONES = ['UNDERSTANDING', 'PROFESSIONAL', 'SCIENTIST', 'LEARNING'] as const;
+/**
+ * TODO(drop one release after the answer-styles migration is live everywhere, about 2026-12-01):
+ * remove this mapping. Until then older clients (cached web bundles, plugin, CLI) may still send
+ * the three-length values; they map the same way the migration does.
+ */
+const LEGACY_TONES: Record<string, (typeof AGENT_TONES)[number]> = {
+  CONCISE: 'PROFESSIONAL',
+  BALANCED: 'PROFESSIONAL',
+  DETAILED: 'LEARNING',
+};
+export const AgentToneSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? (LEGACY_TONES[value] ?? value) : value),
+  z.enum(AGENT_TONES),
+);
 export type AgentToneDto = z.infer<typeof AgentToneSchema>;
 
 /** "Your agent": how the member's assistant introduces itself and answers in this studio. */

@@ -134,9 +134,11 @@ export function useScheduled(orgId: string) {
   });
 }
 
-export function usePreferences(orgId: string) {
+/** Pass `null` outside an org layout: nothing is fetched and `data` stays undefined. */
+export function usePreferences(orgId: string | null) {
   return useQuery({
-    queryKey: libraryKeys.preferences(orgId),
+    enabled: orgId !== null,
+    queryKey: libraryKeys.preferences(orgId ?? ''),
     queryFn: async () =>
       (await apiFetch<{ preferences: MemberPreferencesDto }>(`/orgs/${orgId}/me/preferences`))
         .preferences,
