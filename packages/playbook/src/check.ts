@@ -112,7 +112,7 @@ const STAGE_ORDER = ['day1', 'day7', 'pricing', 'community'] as const;
 
 const STAGE_TEXT: Record<PlaybookStage, string> = {
   collect_data:
-    'Not enough measured data yet. The playbook starts with instrumenting the game: connect Roblox analytics, and work through the checklist meanwhile.',
+    'Not enough measured data yet. The checklist starts with instrumenting the game: connect Roblox analytics, and work through it meanwhile.',
   day1: 'Start with day 1: the first minute decides whether new players come back at all.',
   day7: 'Day 1 clears the bar. Next is day 7: goals, collections and reasons to return.',
   pricing:

@@ -172,7 +172,7 @@ function Overview({ experiment }: { experiment: ExperimentDto }) {
     ],
     ['Players exposed', formatNumber(experiment.exposures)],
     ...(experiment.playbookRef
-      ? ([['Playbook idea', <PlaybookIdea key="idea" entry={experiment.playbookRef} />]] as [
+      ? ([['Checklist idea', <PlaybookIdea key="idea" entry={experiment.playbookRef} />]] as [
           string,
           ReactNode,
         ][])

@@ -44,10 +44,10 @@ import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 
 const ASK =
-  'Using the playbook check for this game, what should we work on next? Only suggest ideas that fit how this game plays, and tie each one to our numbers.';
+  'Using the checklist for this game, what should we work on next? Only suggest ideas that fit how this game plays, and tie each one to our numbers.';
 
 const FILL =
-  'Fill in the playbook checklist for this game. Read the playbook check and whatever else tells you about the game, suggest answers for the questions you have evidence for, then tell me which questions are still open and how to let you read the place.';
+  'Fill in the checklist for this game. Read the checklist and whatever else tells you about the game, suggest answers for the questions you have evidence for, then tell me which questions are still open and how to let you read the place.';
 
 /** For a member's own agent with Roblox's Studio MCP and shipLua MCP connected. */
 const agentFillPrompt = (projectId: string) =>
@@ -408,7 +408,7 @@ function PlaybookBody({ data }: { data: PlaybookCheckDto }) {
                       against {formatMetric(signal.unit, signal.bar.value)}{' '}
                       {signal.bar.source === 'benchmark'
                         ? '(Roblox benchmark, experimental)'
-                        : '(playbook rule of thumb)'}
+                        : '(rule of thumb)'}
                     </span>
                   ) : null}
                   {signal.band ? (

@@ -37,6 +37,6 @@ export function friendlyAnswerText(
       .filter((s): s is CitedSourceDto => s !== null && s.kind === 'playbook')
       .map((s) => [s.ref, s.label]),
   );
-  const withoutRefs = text.replace(PLAYBOOK_REF, (ref) => byRef.get(ref) ?? 'a playbook idea');
+  const withoutRefs = text.replace(PLAYBOOK_REF, (ref) => byRef.get(ref) ?? 'a checklist idea');
   return friendlyChecklistIds(withoutRefs);
 }

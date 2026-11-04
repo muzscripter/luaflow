@@ -121,11 +121,11 @@ export function launchItems(input: LaunchInputs): LaunchItem[] {
   const playbook = input.playbook;
   items.push({
     id: 'playbook',
-    title: 'Playbook checklist answered',
-    slug: 'playbook',
+    title: 'Checklist answered',
+    slug: 'checklist',
     action: 'Answer',
     ...(playbook === null
-      ? { state: 'unknown', detail: 'The playbook checklist could not be read.' }
+      ? { state: 'unknown', detail: 'The checklist could not be read.' }
       : playbook.open === 0
         ? { state: 'done', detail: `${playbook.have} of the checklist’s ideas are in the game.` }
         : {
