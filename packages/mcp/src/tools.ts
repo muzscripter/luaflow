@@ -836,7 +836,7 @@ function workLogTools(log: McpWorkLog, appUrl: string): Tool[] {
       name: 'list_work',
       title: 'List work logs',
       description:
-        "The person's work sessions in this studio, most recent first; without a status, everything not archived. Use it to resume work.",
+        'The person\'s work sessions in this studio, most recent first; without a status, everything not archived. Use it to resume work. A session whose source is "shipLua website" and has no notes yet is a request the person sent from the dashboard: offer to do it, read it with get_work, follow what is left, and update_work as you go.',
       input: ListWorkSchema,
       action: 'task.write',
       draft: true,
@@ -846,6 +846,7 @@ function workLogTools(log: McpWorkLog, appUrl: string): Tool[] {
           id: session.id,
           title: session.title,
           status: session.status,
+          source: session.source,
           project: session.project,
           targetUpdate: session.targetUpdate,
           open: session.remaining.filter((item) => !item.done).length,

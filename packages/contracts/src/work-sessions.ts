@@ -106,3 +106,26 @@ export type MakeWorkTasksRequest = z.infer<typeof MakeWorkTasksRequestSchema>;
 
 export const WorkLogSettingsSchema = z.object({ autoTasks: z.boolean() }).strict();
 export type WorkLogSettingsDto = z.infer<typeof WorkLogSettingsSchema>;
+
+// ───────────── Requests sent from the website ─────────────
+//
+// A person can hand a setup to their own AI tool (shipLua CLI, an MCP tool) from the dashboard:
+// the request is a work session in their own log, with this source, that the tool finds with
+// list_work and updates as it goes. The text is the person's words, kept as data.
+
+/** The `source` of a work session a person sent from the website, until a tool picks it up. */
+export const WEBSITE_REQUEST_SOURCE = 'shipLua website';
+
+/** Website: ask the person's AI tool to set up a funnel in their game. */
+export const FunnelSetupRequestSchema = z
+  .object({
+    projectId: IdSchema,
+    description: z
+      .string()
+      .trim()
+      .min(8, 'Describe the funnel in a sentence.')
+      .max(1500)
+      .regex(/^(?:[^\p{Cc}]|[\n\t])+$/u, 'Description contains invalid characters'),
+  })
+  .strict();
+export type FunnelSetupRequest = z.infer<typeof FunnelSetupRequestSchema>;

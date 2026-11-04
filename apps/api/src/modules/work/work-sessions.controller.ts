@@ -1,6 +1,9 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
+  FunnelSetupRequestSchema,
   MakeWorkTasksRequestSchema,
+  WEBSITE_REQUEST_SOURCE,
+  type FunnelSetupRequest,
   OrgParamsSchema,
   UpdateWorkSessionRequestSchema,
   WorkLogSettingsSchema,
@@ -13,7 +16,7 @@ import {
   type WorkSessionStatusDto,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
-import type { WorkSessionsService } from '@luaflow/work';
+import { funnelRequestWork, type WorkSessionsService } from '@luaflow/work';
 import {
   Body,
   Controller,
@@ -26,7 +29,9 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
+import { perIdentityKey } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS, WORK_SESSIONS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -51,6 +56,26 @@ export class WorkSessionsController {
   ): Promise<WorkSessionListDto> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
     return this.sessions.list(ctx, query.status);
+  }
+
+  /**
+   * The person hands a funnel setup to their own AI tool: a session in their own log that the
+   * tool picks up with list_work. The tool changes the place only after the person approves.
+   */
+  @Post('work-sessions/funnel-requests')
+  @HttpCode(201)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute', keyGenerator: perIdentityKey } })
+  async requestFunnel(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(FunnelSetupRequestSchema)) body: FunnelSetupRequest,
+  ): Promise<{ session: WorkSessionDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    const session = await this.sessions.start(ctx, funnelRequestWork(body), {
+      source: WEBSITE_REQUEST_SOURCE,
+      tokenId: null,
+    });
+    return { session };
   }
 
   @Get('work-sessions/:sessionId')

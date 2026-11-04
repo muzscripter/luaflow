@@ -32,23 +32,70 @@ export function pickConnection(
   return { plugin, tool };
 }
 
+/** shipLua records a call at most every few minutes, so "online" allows for that. */
+export const ONLINE_MS = 10 * 60_000;
+
+export interface OnlineTools {
+  /** Signed in to this experience; the plugin checks in about every 20 s while its panel is open. */
+  plugin: StudioTokenDto | null;
+  /** Drafting tokens (shipLua CLI, MCP tools): only these can keep the work log a request lives in. */
+  tools: AgentTokenDto[];
+}
+
+/** Pure: the member's tools that called shipLua in the last few minutes, so are running now. */
+export function pickOnline(
+  agentTokens: readonly AgentTokenDto[],
+  studioTokens: readonly StudioTokenDto[],
+  projectId: string,
+  now: number = Date.now(),
+): OnlineTools {
+  const live = (iso: string | null) => iso !== null && now - Date.parse(iso) < ONLINE_MS;
+  return {
+    plugin:
+      studioTokens.find((t) => t.isMine && t.project.id === projectId && live(t.lastUsedAt)) ??
+      null,
+    tools: agentTokens.filter(
+      (t) =>
+        t.status === 'ACTIVE' &&
+        t.scope === 'DRAFT' &&
+        Date.parse(t.expiresAt) > now &&
+        live(t.lastUsedAt),
+    ),
+  };
+}
+
 /**
- * The member's connected AI tools (MCP / CLI tokens and Studio plugin sign-ins). Shares query
- * keys with Settings › AI tools and the Studio sessions panel, so both stay in sync.
+ * The member's MCP / CLI tokens and Studio plugin sign-ins. Shares query keys with Settings › AI
+ * tools and the Studio sessions panel, so both stay in sync. `refetchMs` keeps it fresh.
  */
-export function useAiConnection(orgId: string, projectId: string) {
+function useAiTokens(orgId: string, refetchMs?: number) {
+  const refetchInterval = refetchMs ?? false;
   const agent = useQuery({
     queryKey: ['orgs', orgId, 'agent-tokens'],
     queryFn: () => apiFetch<{ items: AgentTokenDto[] }>(`/orgs/${orgId}/agent-tokens`),
+    refetchInterval,
   });
   const studio = useQuery({
     queryKey: ['orgs', orgId, 'studio'],
     queryFn: async () =>
       (await apiFetch<{ items: StudioTokenDto[] }>(`/orgs/${orgId}/studio/tokens`)).items,
+    refetchInterval,
   });
-  const pending = agent.isPending || studio.isPending;
   return {
-    pending,
-    connection: pickConnection(agent.data?.items ?? [], studio.data ?? [], projectId),
+    pending: agent.isPending || studio.isPending,
+    agentTokens: agent.data?.items ?? [],
+    studioTokens: studio.data ?? [],
   };
+}
+
+/** The member's connected AI tools: used within the last 30 days. */
+export function useAiConnection(orgId: string, projectId: string) {
+  const { pending, agentTokens, studioTokens } = useAiTokens(orgId);
+  return { pending, connection: pickConnection(agentTokens, studioTokens, projectId) };
+}
+
+/** Which of the member's tools are running right now; checks again every 30 s. */
+export function useOnlineTools(orgId: string, projectId: string) {
+  const { pending, agentTokens, studioTokens } = useAiTokens(orgId, 30_000);
+  return { pending, online: pickOnline(agentTokens, studioTokens, projectId) };
 }

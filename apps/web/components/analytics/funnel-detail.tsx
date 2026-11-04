@@ -18,6 +18,7 @@ import { FunnelCohorts } from '@/components/analytics/funnel-cohorts';
 import { FunnelDropOff } from '@/components/analytics/funnel-dropoff';
 import { FUNNEL_STATE, FunnelStateChip } from '@/components/analytics/funnel-list';
 import { FunnelPlacement } from '@/components/analytics/funnel-placement';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { FunnelShell } from '@/components/analytics/funnel-shell';
 import { FunnelResult } from '@/components/analytics/funnels-page';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
@@ -27,7 +28,6 @@ import { QueryState } from '@/components/app/query-state';
 import { InfoTip } from '@/components/dash/hint';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Panel } from '@/components/ui/misc';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { timeAgo } from '@/lib/format';
 import {
@@ -145,7 +145,8 @@ function FunnelDetail({
       }
     >
       {status && status.state !== 'active' ? (
-        <Panel
+        <CollapsiblePanel
+          foldKey={`lf:panel-folded:${org.id}:funnel-tracking`}
           title="Track this funnel in your game"
           description={
             status.state === 'created'
@@ -158,7 +159,7 @@ function FunnelDetail({
             luau={funnelTrackingLuau(funnel.name, definition)}
             prompt={funnelTrackingPrompt(funnel.name, projectId, definition)}
           />
-        </Panel>
+        </CollapsiblePanel>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <SegmentedTabs tabs={VIEWS} value={view} onChange={setView} label="Funnel view" />

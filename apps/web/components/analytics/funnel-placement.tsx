@@ -1,13 +1,24 @@
 'use client';
 
 import { Bot, Plug, Terminal } from 'lucide-react';
-import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
-import { LearnMore } from '@/components/dash/hint';
-import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Skeleton } from '@/components/ui/misc';
 import { useAiConnection } from '@/lib/ai-connection';
+import { ConnectAiCard } from './connect-ai-card';
+
+/** The template code, folded away: the fallback when no AI tool places it. */
+export function ManualCode({ children }: { children: ReactNode }) {
+  return (
+    <details className="group text-xs">
+      <summary className="cursor-pointer text-fg-2 select-none hover:text-fg">
+        Show manual code
+      </summary>
+      <div className="mt-2 space-y-3">{children}</div>
+    </details>
+  );
+}
 
 /**
  * How the TrackFunnelStep calls get into the game. With a connected tool (Studio plugin, or an
@@ -25,7 +36,7 @@ export function FunnelPlacement({
   luau: string | null;
   prompt: string | null;
 }) {
-  const { org, href } = useOrg();
+  const { org } = useOrg();
   const { pending, connection } = useAiConnection(org.id, projectId);
   const connected = connection.plugin !== null || connection.tool !== null;
 
@@ -78,27 +89,12 @@ export function FunnelPlacement({
           </ul>
         </div>
       ) : (
-        <div className="rounded-lg bg-bg-subtle p-3.5 hairline">
-          <p className="text-sm font-medium text-fg">Connect your AI tool</p>
-          <p className="mt-0.5 text-xs text-fg-3">
-            Claude Code, Codex, Cursor, the shipLua CLI or the Studio plugin can add the
-            TrackFunnelStep calls to your game for you, after you approve each edit.{' '}
-            <LearnMore href="/docs/ai-setup" />
-          </p>
-          <Button asChild size="sm" variant="secondary" className="mt-3">
-            <Link href={href('/settings?tab=ai#ai-tools')}>Open Settings › AI tools</Link>
-          </Button>
-        </div>
+        <ConnectAiCard />
       )}
       {luau ? (
-        <details className="group text-xs">
-          <summary className="cursor-pointer text-fg-2 select-none hover:text-fg">
-            Show manual code
-          </summary>
-          <div className="mt-2">
-            <CopyBlock value={luau} label="Luau" />
-          </div>
-        </details>
+        <ManualCode>
+          <CopyBlock value={luau} label="Luau" />
+        </ManualCode>
       ) : (
         <p className="text-xs text-fg-3">
           These steps use events your game already sends, so there is no template to add.

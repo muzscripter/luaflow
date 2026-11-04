@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, type Client, type TestApp } from './helpers.js';
+import {
+  call,
+  createOrg,
+  lastMailToken,
+  signup,
+  startTestApp,
+  type Client,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -19,6 +27,8 @@ interface Item {
 interface Session {
   id: string;
   title: string;
+  goal: string | null;
+  source: string;
   status: string;
   project: { id: string; name: string } | null;
   notes: { text: string }[];
@@ -207,5 +217,107 @@ describe('Work log', () => {
     expect(foreignTasks.statusCode).toBe(404);
     const crossOrg = await call(t, stranger, 'GET', `/v1/orgs/${orgId}/work-sessions`);
     expect(crossOrg.statusCode).toBe(404);
+  });
+
+  it('hands a funnel request from the website to the person’s AI tool', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = (
+      await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' })
+    ).json<{ project: { id: string } }>().project;
+
+    const sent = await call(t, owner, 'POST', `/v1/orgs/${orgId}/work-sessions/funnel-requests`, {
+      projectId: project.id,
+      description: 'Players finish the tutorial, open the shop, then buy something',
+    });
+    expect(sent.statusCode, sent.body).toBe(201);
+    const request = sent.json<{ session: Session }>().session;
+    expect(request).toMatchObject({
+      title: 'Set up a funnel',
+      source: 'shipLua website',
+      status: 'active',
+      notes: [],
+      project: { id: project.id, name: 'Obby' },
+    });
+    expect(request.goal).toContain('open the shop, then buy something');
+    expect(request.remaining).toHaveLength(5);
+
+    // The tool finds it in the log, says it started and ticks off the first step.
+    const secret = await token(owner, orgId);
+    const listed = await tool(secret, 'list_work', {});
+    const items = (listed.result!.structuredContent as { items: { id: string; source: string }[] })
+      .items;
+    expect(items.find((item) => item.id === request.id)?.source).toBe('shipLua website');
+    await tool(secret, 'update_work', {
+      sessionId: request.id,
+      note: 'Found the tutorial and shop scripts',
+      completed: ['1'],
+    });
+    const progress = (
+      await call(t, owner, 'GET', `/v1/orgs/${orgId}/work-sessions/${request.id}`)
+    ).json<{ session: Session }>().session;
+    expect(progress.source).toBe('Claude Code on my laptop');
+    expect(progress.notes.map((note) => note.text)).toEqual([
+      'Found the tutorial and shop scripts',
+    ]);
+    expect(progress.remaining[0]?.done).toBe(true);
+
+    // Unknown keys, short text and another studio's game are refused.
+    const extra = await call(t, owner, 'POST', `/v1/orgs/${orgId}/work-sessions/funnel-requests`, {
+      projectId: project.id,
+      description: 'Tutorial then shop',
+      run: 'now',
+    });
+    expect(extra.statusCode).toBe(400);
+    const stranger = await signup(t);
+    const otherOrg = await createOrg(t, stranger);
+    const foreignGame = await call(
+      t,
+      stranger,
+      'POST',
+      `/v1/orgs/${otherOrg}/work-sessions/funnel-requests`,
+      { projectId: project.id, description: 'Tutorial then shop' },
+    );
+    expect(foreignGame.statusCode).toBe(400);
+    // A non-member gets 404, and never sees the request.
+    const crossOrg = await call(
+      t,
+      stranger,
+      'POST',
+      `/v1/orgs/${orgId}/work-sessions/funnel-requests`,
+      { projectId: project.id, description: 'Tutorial then shop' },
+    );
+    expect(crossOrg.statusCode).toBe(404);
+    const peek = await call(t, stranger, 'GET', `/v1/orgs/${orgId}/work-sessions/${request.id}`);
+    expect(peek.statusCode).toBe(404);
+  });
+
+  it('keeps funnel requests to members who can write tasks', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    const project = (
+      await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Obby' })
+    ).json<{ project: { id: string } }>().project;
+    const viewer = await signup(t);
+    const invited = await call(t, owner, 'POST', `/v1/orgs/${orgId}/invitations`, {
+      email: viewer.email,
+      role: 'VIEWER',
+    });
+    expect(invited.statusCode, invited.body).toBe(201);
+    const accepted = await call(t, viewer, 'POST', '/v1/invitations/accept', {
+      token: lastMailToken(t, 'invitation'),
+    });
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    const denied = await call(
+      t,
+      viewer,
+      'POST',
+      `/v1/orgs/${orgId}/work-sessions/funnel-requests`,
+      {
+        projectId: project.id,
+        description: 'Tutorial then shop',
+      },
+    );
+    expect(denied.statusCode).toBe(403);
   });
 });
