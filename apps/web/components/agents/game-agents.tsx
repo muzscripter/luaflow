@@ -89,7 +89,7 @@ export function GameAgents({ team }: { team: AgentTeamDto }) {
                 <button
                   type="button"
                   className={cn(
-                    'mr-auto min-w-0 flex-1 truncate sm:flex-none rounded-md px-2 py-1 text-left text-sm font-medium text-fg ring-1 ring-inset transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'mr-auto min-w-0 max-w-full flex-1 truncate sm:flex-none rounded-md px-2 py-1 text-left text-sm font-medium text-fg ring-1 ring-inset transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     shown === game.id
                       ? 'ring-2 ring-selected-ring'
                       : 'ring-transparent hover:bg-surface-2',
