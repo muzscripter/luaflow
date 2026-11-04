@@ -89,7 +89,7 @@ function Explore() {
   if (kind === 'spread') {
     return (
       <SectionPage
-        title="Explore"
+        title="Player spread"
         description={SPREAD_INFO}
         actions={
           <Button asChild variant="secondary" size="sm">

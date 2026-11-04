@@ -201,12 +201,13 @@ All values below are the **default / marketing dark** tokens from `@theme` in `g
 
 ### Brand & accent
 
-| Token                        | Hex       | Role                                                           |
-| ---------------------------- | --------- | -------------------------------------------------------------- |
-| `{colors.brand}` / `brand`   | `#2f5bff` | Primary AI / marketing CTA (at most one brand button per view) |
-| `{colors.brand-hover}`       | `#4a70ff` | Brand hover                                                    |
-| `{colors.accent}` / `accent` | `#93a4f4` | Focus rings, links, chart-1; not decoration                    |
-| `{colors.on-brand}`          | `#ffffff` | Text on brand fills                                            |
+| Token                        | Hex                         | Role                                                                               |
+| ---------------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| `{colors.brand}` / `brand`   | `#2f5bff`                   | Primary AI / marketing CTA (at most one brand button per view)                     |
+| `{colors.brand-hover}`       | `#4a70ff`                   | Brand hover                                                                        |
+| `{colors.accent}` / `accent` | `#93a4f4`                   | Focus rings, links, chart-1; not decoration                                        |
+| `{colors.on-brand}`          | `#ffffff`                   | Text on brand fills                                                                |
+| `{colors.selected-ring}`     | `#e4e4ec` (light `#0b1437`) | Selected ring on avatars and tiles; match `ring-offset-*` to the surface behind it |
 
 ### Surfaces
 

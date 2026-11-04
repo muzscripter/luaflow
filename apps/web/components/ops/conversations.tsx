@@ -189,6 +189,7 @@ export function Conversations({
                   items={items}
                   selectedId={selectedId}
                   onSelect={onSelect}
+                  onSurface={layout !== 'page'}
                 />
               ) : null}
               {!archived && pinned.length > 0 ? (
@@ -197,6 +198,7 @@ export function Conversations({
                   items={pinned}
                   selectedId={selectedId}
                   onSelect={onSelect}
+                  onSurface={layout !== 'page'}
                 />
               ) : null}
               {!archived ? (
@@ -205,6 +207,7 @@ export function Conversations({
                   items={recent}
                   selectedId={selectedId}
                   onSelect={onSelect}
+                  onSurface={layout !== 'page'}
                 />
               ) : null}
             </>
@@ -253,11 +256,14 @@ function ConversationGroup({
   items,
   selectedId,
   onSelect,
+  onSurface,
 }: {
   label: string | null;
   items: ConversationSummaryDto[];
   selectedId: string | undefined;
   onSelect: (id: string) => void;
+  /** True when the list sits on a card (`bg-surface`) rather than the page background. */
+  onSurface: boolean;
 }) {
   if (items.length === 0) return null;
   return (
@@ -286,7 +292,10 @@ function ConversationGroup({
                       className={cn(
                         'mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline',
                         item.id === selectedId &&
-                          'ring-2 ring-selected-ring ring-offset-2 ring-offset-bg',
+                          cn(
+                            'ring-2 ring-selected-ring ring-offset-2',
+                            onSurface ? 'ring-offset-surface' : 'ring-offset-bg',
+                          ),
                       )}
                     >
                       {item.answering ? (
