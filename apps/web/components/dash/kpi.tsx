@@ -105,7 +105,7 @@ function KpiBody(props: KpiProps) {
         </LoadingRegion>
       ) : state === 'ready' ? (
         <>
-          <span className="mt-0.5 flex min-w-0 items-baseline gap-2">
+          <span className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2">
             <KpiValue value={value} tentative={tentative} />
             {delta ? <DeltaBadge {...delta} /> : null}
           </span>

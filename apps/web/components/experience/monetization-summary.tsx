@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { AskAiButton } from '@/components/ai/ask-button';
 import { useOrg } from '@/components/app/org-context';
-import { DashCard, VerdictChip } from '@/components/dash';
+import { DashCard, DeltaBadge, VerdictChip } from '@/components/dash';
 import { InfoTip } from '@/components/dash/hint';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
@@ -16,6 +16,7 @@ import { average, lastDays, latestDay, total } from '@/lib/game-metrics';
 import { formatMetric } from '@/lib/insights';
 import { usePlaybookCheck } from '@/lib/playbook';
 import { keys } from '@/lib/queries';
+import { moneyChanges } from '@/lib/money-change';
 import { buildScorecard, SCORE_DAYS, type Verdict } from '@/lib/scorecard';
 import { useExperience } from './experience-context';
 import { useGameInsights } from './game-metrics';
@@ -25,6 +26,8 @@ interface MoneyRow {
   plain: string;
   technical: string;
   value: string;
+  /** Change against the 28 days before; null without a full earlier window. */
+  change: number | null;
   verdict: Verdict | null;
   note: string;
 }
@@ -43,6 +46,7 @@ export function MoneyAtAGlance() {
     const revenue = find('DailyRevenue');
     const cvr = find('PayingUsersCVR');
     const dau = find('DailyActiveUsers');
+    const changes = moneyChanges(metrics, end);
     const score = buildScorecard({
       metrics,
       benchmarks: data.benchmarks,
@@ -62,6 +66,7 @@ export function MoneyAtAGlance() {
         plain: 'Robux earned',
         technical: 'DailyRevenue, summed over 28 days',
         value: formatMetric('robux', earned),
+        change: changes.revenue,
         verdict: null,
         note: 'Gross Robux as Roblox reports it, before DevEx.',
       },
@@ -70,6 +75,7 @@ export function MoneyAtAGlance() {
         plain: 'Paying players a day',
         technical: 'Daily active users × payer conversion',
         value: payersPerDay === null ? '—' : `≈ ${Math.round(payersPerDay).toLocaleString('en')}`,
+        change: changes.payers,
         verdict: null,
         note: 'Worked out from daily players and payer conversion.',
       },
@@ -80,6 +86,7 @@ export function MoneyAtAGlance() {
         plain: pcr.metric.plain,
         technical: pcr.metric.technical,
         value: pcr.value === null ? '—' : formatMetric(pcr.unit, pcr.value),
+        change: changes.conversion,
         verdict: pcr.verdict,
         note: pcr.standing ?? pcr.detail,
       });
@@ -90,6 +97,7 @@ export function MoneyAtAGlance() {
         plain: arppu.metric.plain,
         technical: arppu.metric.technical,
         value: arppu.value === null ? '—' : formatMetric('robux', arppu.value),
+        change: changes.arppu,
         verdict: null,
         note: arppu.value === null ? arppu.detail : 'Revenue ÷ paying players, per day.',
       });
@@ -112,8 +120,18 @@ export function MoneyAtAGlance() {
                 <span className="block text-tip-fg/90">{row.note}</span>
               </InfoTip>
             </dt>
-            <dd className="mt-1 text-xl font-semibold tracking-[-0.01em] text-fg tabular-nums">
-              {row.value}
+            <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-xl font-semibold tracking-[-0.01em] text-fg tabular-nums">
+                {row.value}
+              </span>
+              {row.value === '—' ? null : (
+                <DeltaBadge
+                  value={row.change}
+                  better="higher"
+                  period="the 28 days before"
+                  needsData
+                />
+              )}
             </dd>
             <dd className="mt-1.5 flex flex-wrap items-center gap-2 text-2xs text-fg-3">
               {row.verdict ? <VerdictChip verdict={row.verdict} /> : null}

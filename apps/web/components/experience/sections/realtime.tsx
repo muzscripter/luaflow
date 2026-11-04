@@ -11,6 +11,7 @@ import { formatMetric } from '@/lib/insights';
 import { useSdkStatus } from '@/lib/sdk-setup';
 import { useExperience } from '../experience-context';
 import { LivePulse } from '../live-pulse';
+import { dayBeforeChange } from '@/lib/game-metrics';
 import { useGameInsights } from '../game-metrics';
 import { SectionPage } from '../section';
 
@@ -91,6 +92,12 @@ export function RealtimePage() {
         <Kpi
           label="Daily active users, latest day"
           value={lastDay ? formatMetric('count', lastDay.value) : '—'}
+          delta={{
+            value: dayBeforeChange(dau?.points ?? []),
+            better: 'higher',
+            period: 'the day before',
+            needsData: true,
+          }}
           hint={lastDay ? `Roblox’s figure for ${lastDay.date}` : undefined}
           tentative={Boolean(lastDay?.status && lastDay.status !== 'Valid')}
           state={lastDay ? 'ready' : 'unavailable'}

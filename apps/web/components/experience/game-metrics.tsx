@@ -278,6 +278,7 @@ export function MetricKpis({
                   value: summary.change,
                   better: m.better,
                   period: `previous ${rangeDays(range)} days`,
+                  needsData: true,
                 },
               }
             : {}),
@@ -333,6 +334,7 @@ export function HoursPlayedKpi() {
               value: summary.change,
               better: 'higher',
               period: `previous ${rangeDays(range)} days`,
+              needsData: true,
             },
           }
         : {})}

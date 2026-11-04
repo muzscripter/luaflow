@@ -64,6 +64,14 @@ export const total = (points: { value: number }[]): number | null =>
 export const highest = (points: { value: number }[]): number | null =>
   points.length === 0 ? null : Math.max(...points.map((p) => p.value));
 
+/** The last day against the day right before it, or null when that day is missing or zero. */
+export function dayBeforeChange(points: MetricPointDto[]): number | null {
+  const last = points.at(-1);
+  const before = points.at(-2);
+  if (!last || !before || before.date !== shiftDay(last.date, -1)) return null;
+  return before.value === 0 ? null : (last.value - before.value) / before.value;
+}
+
 export type Summary = 'sum' | 'average' | 'max';
 
 /** Revenue adds up over days; a daily peak is read at its highest; the rest are averaged. */

@@ -19,6 +19,7 @@ export {
   deltaTone,
   type DeltaTone,
   formatDelta,
+  NEEDS_DATA_TEXT,
 } from './delta';
 export {
   type PercentileBetter,

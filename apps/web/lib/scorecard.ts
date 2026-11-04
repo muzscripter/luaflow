@@ -1,4 +1,9 @@
-import type { InsightBenchmarkDto, InsightMetricDto, InsightMetricId } from '@luaflow/contracts';
+import type {
+  InsightBenchmarkDto,
+  InsightMetricDto,
+  InsightMetricId,
+  MetricPointDto,
+} from '@luaflow/contracts';
 import { average, lastDays, revenuePerDailyUser } from './game-metrics';
 
 /*
@@ -257,6 +262,19 @@ function scoreRows({ metrics, benchmarks, format, end }: ScoreInput): DraftRow[]
   });
 }
 
+/** Robux per paying player for each day Roblox reported revenue, players and payer conversion. */
+export function arppuDays(
+  revenue: MetricPointDto[],
+  cvr: Pick<InsightMetricDto, 'points' | 'unit'>,
+  players: MetricPointDto[],
+): { date: string; value: number }[] {
+  const conversion = new Map(cvr.points.map((p) => [p.date, asFraction(cvr.unit, p.value)]));
+  return revenuePerDailyUser(revenue, players).flatMap((p) => {
+    const c = conversion.get(p.date);
+    return c && c > 0 ? [{ date: p.date, value: p.value / c }] : [];
+  });
+}
+
 /**
  * Robux per paying player: revenue ÷ (payer conversion × daily players), per day, averaged.
  * Derived from three Roblox metrics and with no Roblox benchmark, so it never gets a colour.
@@ -273,12 +291,9 @@ function arppuRow(
   const cvr = byId.get('PayingUsersCVR');
   const players = byId.get('DailyActiveUsers');
   if (!revenue || !cvr || !players) return null;
-  const perPlayer = revenuePerDailyUser(revenue.points, players.points);
-  const conversion = new Map(cvr.points.map((p) => [p.date, asFraction(cvr.unit, p.value)]));
-  const daily = lastDays(perPlayer, SCORE_DAYS, end).flatMap((p) => {
-    const c = conversion.get(p.date);
-    return c && c > 0 ? [p.value / c] : [];
-  });
+  const daily = lastDays(arppuDays(revenue.points, cvr, players.points), SCORE_DAYS, end).map(
+    (p) => p.value,
+  );
   const value = daily.length ? daily.reduce((a, b) => a + b, 0) / daily.length : null;
   const base = {
     metric,
