@@ -206,8 +206,8 @@ export function MoneyIdeas() {
       description="Money ideas from the playbook that fit this game"
       padding="none"
       actions={
-        <Link href={href('playbook')} className="text-xs text-fg-2 hover:text-fg">
-          Playbook
+        <Link href={href('checklist')} className="text-xs text-fg-2 hover:text-fg">
+          Checklist
         </Link>
       }
     >
@@ -215,7 +215,7 @@ export function MoneyIdeas() {
         <p className="px-3 py-3 text-xs text-fg-3">Reading the playbook check…</p>
       ) : ideas.length === 0 ? (
         <p className="px-3 py-3 text-xs leading-5 text-fg-3">
-          No money ideas fit yet. Answer “About your game” on the Playbook so shipLua knows what
+          No money ideas fit yet. Answer “About your game” on the Checklist so shipLua knows what
           your game sells, or wait until payer conversion is measured.
         </p>
       ) : (

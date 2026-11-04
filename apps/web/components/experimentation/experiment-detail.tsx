@@ -206,7 +206,7 @@ function PlaybookIdea({ entry }: { entry: string }) {
   const { href } = useOrg();
   return (
     <Link
-      href={href(`/experiences/${projectId}/playbook`)}
+      href={href(`/experiences/${projectId}/checklist`)}
       className="text-fg underline-offset-2 hover:underline"
     >
       {playbookEntry(entry)?.title ?? entry}

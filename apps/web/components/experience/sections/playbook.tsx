@@ -51,7 +51,7 @@ const FILL =
 
 /** For a member's own agent with Roblox's Studio MCP and shipLua MCP connected. */
 const agentFillPrompt = (projectId: string) =>
-  `Read the Roblox place I have open in Studio with the Roblox Studio MCP: its scripts, shops, rewards, saving and UI. Then, with the shipLua MCP, call get_playbook_check for projectId ${projectId} and call suggest_playbook_answers for every unanswered question the place gives you real evidence for, with one short sentence of evidence each (script path or what you saw). Skip anything you would be guessing. I will accept or dismiss each suggestion on the game's Playbook page in shipLua.`;
+  `Read the Roblox place I have open in Studio with the Roblox Studio MCP: its scripts, shops, rewards, saving and UI. Then, with the shipLua MCP, call get_playbook_check for projectId ${projectId} and call suggest_playbook_answers for every unanswered question the place gives you real evidence for, with one short sentence of evidence each (script path or what you saw). Skip anything you would be guessing. I will accept or dismiss each suggestion on the game's Checklist page in shipLua.`;
 
 const BAND_LABEL = {
   below: 'Below the bar',
@@ -252,7 +252,7 @@ export function PlaybookPage() {
   const check = usePlaybookCheck(org.id, project.id);
   return (
     <SectionPage
-      title="Playbook"
+      title="Checklist"
       description="What to work on next, from your Roblox numbers and proven design ideas. Ideas only show when they fit your game."
       actions={
         <div className="flex flex-wrap gap-2">
@@ -264,7 +264,7 @@ export function PlaybookPage() {
       <QueryState
         query={check}
         loading={<LoadingState label="Reading your numbers…" />}
-        permission="view this game’s playbook"
+        permission="view this game’s checklist"
       >
         {(data) => <PlaybookBody data={data} />}
       </QueryState>
