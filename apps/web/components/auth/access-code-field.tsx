@@ -3,7 +3,8 @@
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
 import { pendingBetaCode } from './beta-code-field';
@@ -53,6 +54,74 @@ export function forgetInviteCode() {
   }
 }
 
+/** "What's a code?": a small tooltip that opens on hover, focus or tap and closes on Escape. */
+function CodeHelp() {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  // The card clips overflow, so the tip lives on <body> and is placed from the button's rect:
+  // above when it fits (else below), kept 8px inside the viewport, re-placed on scroll/resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const a = trigger.current?.getBoundingClientRect();
+      const t = tip.current;
+      if (!a || !t) return;
+      const w = Math.min(256, window.innerWidth - 16);
+      const h = t.offsetHeight;
+      const top = a.top - h - 4 >= 8 ? a.top - h - 4 : a.bottom + 4;
+      t.style.width = `${w}px`;
+      t.style.left = `${Math.max(8, Math.min(a.left, window.innerWidth - w - 8))}px`;
+      t.style.top = `${Math.max(8, Math.min(top, window.innerHeight - h - 8))}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+  return (
+    <span
+      className="inline-block"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-describedby={id}
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpen(false);
+        }}
+        className="inline-flex min-h-11 items-center text-fg-2 underline underline-offset-4 hover:text-fg sm:min-h-0"
+      >
+        What’s a code?
+      </button>
+      {open
+        ? createPortal(
+            <span
+              ref={tip}
+              id={id}
+              role="tooltip"
+              className="fixed z-50 rounded-lg bg-surface-2 p-3 text-xs leading-5 text-fg-2 shadow-lg hairline"
+            >
+              An invite code (INV-…) comes from someone already on shipLua, and a referral code
+              (REF-…) from a friend. A beta code (SL-…) adds studio credits once your studio exists.
+            </span>,
+            document.body,
+          )
+        : null}
+    </span>
+  );
+}
+
 /**
  * The one code field on sign-up: an invite or referral code, or a beta code (credits, carried to
  * Billing; see splitSignupCode). Shown open when sign-up is invite-only or a code came with the
@@ -89,17 +158,20 @@ export function AccessCodeField({ error }: { error?: string | undefined }) {
       label="Invite or beta code"
       htmlFor="accessCode"
       hint={
-        inviteOnly ? (
-          <>
-            shipLua is invite-only for now. Use a valid, unused code from your invite, or{' '}
-            <Link href="/request-access" className="text-fg underline underline-offset-4">
-              ask for access
-            </Link>
-            . A beta code (SL-…) adds credits once your studio exists.
-          </>
-        ) : (
-          'Optional. An invite or a friend’s referral code, or a beta code (SL-…) for studio credits.'
-        )
+        <>
+          {inviteOnly ? (
+            <>
+              shipLua is invite-only for now. Enter the code from your invite, or{' '}
+              <Link href="/request-access" className="text-fg underline underline-offset-4">
+                ask for access
+              </Link>
+              .
+            </>
+          ) : (
+            'Optional. Enter an invite, referral or beta code.'
+          )}{' '}
+          <CodeHelp />
+        </>
       }
       error={error}
     >

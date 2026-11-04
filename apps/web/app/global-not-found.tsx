@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { RootDocument, rootMetadata } from './root-document';
 import Link from 'next/link';
-import { SiteFooter } from '@/components/site/site-footer';
 import { Wordmark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 
@@ -20,21 +19,21 @@ export default function GlobalNotFound() {
     <RootDocument>
       <div className="relative isolate flex min-h-dvh flex-col bg-bg text-fg">
         {/* A static header: the interactive site header would ship its script with every page. */}
-        <header className="mx-auto flex w-full max-w-[1200px] items-center gap-6 px-4 pt-6 sm:px-6">
+        <header className="mx-auto flex w-full max-w-[1200px] items-center gap-6 px-4 pt-4 sm:px-6">
           <Link href="/" aria-label="shipLua home" className="rounded-sm">
             <Wordmark />
           </Link>
-          <nav aria-label="Site" className="ml-auto flex gap-5 text-[13px] text-fg-2">
-            <Link href="/features" className="hover:text-fg">
+          <nav aria-label="Site" className="ml-auto flex gap-3 text-[13px] text-fg-2 sm:gap-5">
+            <Link href="/features" className="inline-flex min-h-11 items-center hover:text-fg">
               Features
             </Link>
-            <Link href="/pricing" className="hover:text-fg">
+            <Link href="/pricing" className="inline-flex min-h-11 items-center hover:text-fg">
               Pricing
             </Link>
-            <Link href="/docs" className="hover:text-fg">
+            <Link href="/docs" className="inline-flex min-h-11 items-center hover:text-fg">
               Docs
             </Link>
-            <Link href="/login" className="hover:text-fg">
+            <Link href="/login" className="inline-flex min-h-11 items-center hover:text-fg">
               Log in
             </Link>
           </nav>
@@ -54,7 +53,20 @@ export default function GlobalNotFound() {
             </Button>
           </div>
         </main>
-        <SiteFooter />
+        <footer className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-x-6 px-4 pb-4 text-xs text-fg-2 sm:px-6">
+          <span>© {new Date().getFullYear()} shipLua</span>
+          <nav aria-label="Legal" className="flex gap-4">
+            <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-fg">
+              Privacy
+            </Link>
+            <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-fg">
+              Terms
+            </Link>
+            <Link href="/contact" className="inline-flex min-h-11 items-center hover:text-fg">
+              Contact
+            </Link>
+          </nav>
+        </footer>
       </div>
     </RootDocument>
   );
