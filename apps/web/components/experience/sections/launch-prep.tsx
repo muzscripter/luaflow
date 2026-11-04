@@ -22,7 +22,7 @@ const ICON = {
 
 /**
  * One game's launch checklist, filled in from what shipLua already knows: Roblox access, SDK
- * events, purchases, funnels, the playbook, code reviews and the planned update.
+ * events, purchases, funnels, the checklist, code reviews and the planned update.
  */
 export function LaunchPrepPage() {
   const { org, can } = useOrg();

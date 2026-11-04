@@ -22,7 +22,7 @@ import { useGameInsights } from '../game-metrics';
 import { SectionPage } from '../section';
 
 const PLAN =
-  'Plan the next update for this game. Look at what improved and what slipped, what players ask for, what the playbook says fits, what is already planned and when our players are on. Then propose the update: fixes, quality of life, settings, new content or features that fit, codes if we have a codes system, a lead-up event so players sign up ahead, and when to ship.';
+  'Plan the next update for this game. Look at what improved and what slipped, what players ask for, what the checklist says fits, what is already planned and when our players are on. Then propose the update: fixes, quality of life, settings, new content or features that fit, codes if we have a codes system, a lead-up event so players sign up ahead, and when to ship.';
 
 const CONFIDENCE_LABEL: Record<UpdateTimingDto['confidence'], string> = {
   measured: 'Measured',
