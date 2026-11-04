@@ -3,7 +3,8 @@
 import type { SignupMode } from '@luaflow/contracts';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Field, Input } from '@/components/ui/field';
 import { apiFetch } from '@/lib/api';
 import { pendingBetaCode } from './beta-code-field';
@@ -57,13 +58,39 @@ export function forgetInviteCode() {
 function CodeHelp() {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  // The card clips overflow, so the tip lives on <body> and is placed from the button's rect:
+  // above when it fits (else below), kept 8px inside the viewport, re-placed on scroll/resize.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const a = trigger.current?.getBoundingClientRect();
+      const t = tip.current;
+      if (!a || !t) return;
+      const w = Math.min(256, window.innerWidth - 16);
+      const h = t.offsetHeight;
+      const top = a.top - h - 4 >= 8 ? a.top - h - 4 : a.bottom + 4;
+      t.style.width = `${w}px`;
+      t.style.left = `${Math.max(8, Math.min(a.left, window.innerWidth - w - 8))}px`;
+      t.style.top = `${Math.max(8, Math.min(top, window.innerHeight - h - 8))}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
   return (
     <span
-      className="relative inline-block"
+      className="inline-block"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={trigger}
         type="button"
         aria-describedby={id}
         aria-expanded={open}
@@ -77,15 +104,20 @@ function CodeHelp() {
       >
         What’s a code?
       </button>
-      <span
-        id={id}
-        role="tooltip"
-        hidden={!open}
-        className="absolute bottom-full left-0 z-10 mb-1 w-64 rounded-lg bg-surface-2 p-3 text-xs leading-5 text-fg-2 shadow-lg hairline"
-      >
-        An invite code (INV-…) comes from someone already on shipLua, and a referral code (REF-…)
-        from a friend. A beta code (SL-…) adds studio credits once your studio exists.
-      </span>
+      {open
+        ? createPortal(
+            <span
+              ref={tip}
+              id={id}
+              role="tooltip"
+              className="fixed z-50 rounded-lg bg-surface-2 p-3 text-xs leading-5 text-fg-2 shadow-lg hairline"
+            >
+              An invite code (INV-…) comes from someone already on shipLua, and a referral code
+              (REF-…) from a friend. A beta code (SL-…) adds studio credits once your studio exists.
+            </span>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }
