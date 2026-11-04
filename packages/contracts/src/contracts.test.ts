@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AdminCreateAccessInviteRequestSchema,
+  AdminRevokeAccessInvitesRequestSchema,
   UniverseIdSchema,
   ContactRequestSchema,
   CreateOrgRequestSchema,
@@ -84,6 +85,20 @@ describe('admin invite creation', () => {
     expect(AdminCreateAccessInviteRequestSchema.safeParse({ ...input, maxUses: 0 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('admin bulk invite revoke', () => {
+  const id = '0190b3b4-0000-7000-8000-000000000001';
+  it('takes 1 to 200 ids and nothing else', () => {
+    const parse = (value: unknown) =>
+      AdminRevokeAccessInvitesRequestSchema.safeParse(value).success;
+    expect(parse({ ids: [id] })).toBe(true);
+    expect(parse({ ids: Array.from({ length: 200 }, () => id) })).toBe(true);
+    expect(parse({ ids: Array.from({ length: 201 }, () => id) })).toBe(false);
+    expect(parse({ ids: [] })).toBe(false);
+    expect(parse({ ids: ['not-an-id'] })).toBe(false);
+    expect(parse({ ids: [id], codes: ['x'] })).toBe(false);
   });
 });
 

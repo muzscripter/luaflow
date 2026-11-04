@@ -1314,6 +1314,54 @@ export class PlatformAdminService {
     });
   }
 
+  /**
+   * Turns off many invites in one transaction, one audit row each. Invites that are unknown,
+   * already off, used up or expired are reported as skipped, not as errors. Only ids and counts
+   * leave this method.
+   */
+  async revokeAccessInvites(
+    admin: PlatformAdmin,
+    ids: string[],
+    request: RequestMeta = {},
+  ): Promise<{ revoked: string[]; skipped: string[] }> {
+    const unique = [...new Set(ids)];
+    const now = this.clock();
+    return this.db.$transaction(async (tx) => {
+      const found = await tx.accessInvite.findMany({
+        where: {
+          id: { in: unique },
+          revokedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+        select: { id: true, uses: true, maxUses: true },
+      });
+      const usable = found.filter((invite) => invite.uses < invite.maxUses).map((i) => i.id);
+      const updated = await tx.accessInvite.updateMany({
+        where: { id: { in: usable }, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      // A concurrent revoke between the read and the write would make the counts differ.
+      if (updated.count !== usable.length) {
+        throw new AppError('conflict', 'Invites changed while turning them off. Try again.');
+      }
+      for (const id of usable) {
+        await this.audit.record(
+          {
+            actor: { type: 'USER', userId: admin.userId },
+            action: 'admin.access_invite_revoked',
+            targetType: 'access_invite',
+            targetId: id,
+            metadata: { bulk: true },
+            request,
+          },
+          tx,
+        );
+      }
+      const revoked = new Set(usable);
+      return { revoked: usable, skipped: unique.filter((id) => !revoked.has(id)) };
+    });
+  }
+
   /** Turns a member's referral code off or back on. Existing referrals are not affected. */
   async setReferralCodeDisabled(
     admin: PlatformAdmin,
