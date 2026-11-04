@@ -64,4 +64,14 @@ describe('buildAlerts', () => {
       'Peak concurrent players averaged 740 over the last 7 days, down 26% from 1,000 the 7 days before.',
     );
   });
+
+  it('leads with a week-long peak player decline over a single unusual day', () => {
+    const [alert] = buildAlerts(
+      [anomaly({}), anomaly({ metric: 'PeakConcurrentPlayers', value: 740, expected: 1000 })],
+      [],
+      projects,
+    );
+    expect(alert?.title).toBe('Peak concurrent players fell for a week in Garden Rush and 1 more');
+    expect(alert?.body[1]).toMatch(/Daily active users dropped/);
+  });
 });
