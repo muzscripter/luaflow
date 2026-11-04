@@ -281,3 +281,31 @@ describe('Revoking one credential', () => {
     expect((await bearer('GET', '/v1/studio/me', ownerPlugin)).statusCode).toBe(200);
   });
 });
+
+describe('Studio plugin tokens, mine filter', () => {
+  it('lists only the caller’s own with mine=1 and keeps outsiders out', async () => {
+    const owner = await signup(t);
+    const orgId = await createOrg(t, owner);
+    await setPlan(t, orgId, 'CREATOR');
+    const projectId = await newProject(owner, orgId);
+    await pairStudio(t, owner, orgId, projectId);
+    const admin = await signup(t);
+    await invite(owner, orgId, admin, 'ADMIN');
+    await pairStudio(t, admin, orgId, projectId);
+    const outsider = await signup(t);
+    await createOrg(t, outsider);
+
+    const url = `/v1/orgs/${orgId}/studio/tokens`;
+    const all = (await call(t, owner, 'GET', url)).json<{ items: { isMine: boolean }[] }>();
+    expect(all.items.length).toBe(2);
+    const mine = await call(t, owner, 'GET', `${url}?mine=1`);
+    expect(mine.statusCode, mine.body).toBe(200);
+    const items = mine.json<{ items: { isMine: boolean }[] }>().items;
+    expect(items.length).toBe(1);
+    expect(items.every((item) => item.isMine)).toBe(true);
+
+    expect((await call(t, owner, 'GET', `${url}?mine=0`)).statusCode).toBe(400);
+    expect((await call(t, owner, 'GET', `${url}?other=1`)).statusCode).toBe(400);
+    expect((await call(t, outsider, 'GET', `${url}?mine=1`)).statusCode).toBe(404);
+  });
+});

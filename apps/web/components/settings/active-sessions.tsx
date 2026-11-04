@@ -19,6 +19,9 @@ import { apiFetch } from '@/lib/api';
 import {
   DEVICE_GROUPS,
   deviceRows,
+  emptyCopy,
+  tokenGroupStatus,
+  type GroupStatus,
   type DeviceKind,
   type DeviceRow,
   type StudioCredentials,
@@ -29,6 +32,8 @@ import { keys, useOrgs, useSessions } from '@/lib/queries';
 // Same keys and shapes as Settings › AI tools and Settings › Studio, so the lists stay in step.
 const agentTokensKey = (orgId: string) => ['orgs', orgId, 'agent-tokens'] as const;
 const studioTokensKey = (orgId: string) => ['orgs', orgId, 'studio'] as const;
+// Own tokens only, so it is its own entry under the studio key (revokes invalidate both).
+const myStudioTokensKey = (orgId: string) => [...studioTokensKey(orgId), 'mine'] as const;
 const SHOWN = 5;
 
 const ICONS: Record<DeviceKind, LucideIcon> = {
@@ -82,9 +87,10 @@ export function ActiveSessions() {
   });
   const studioTokens = useQueries({
     queries: studios.map((org) => ({
-      queryKey: studioTokensKey(org.id),
+      queryKey: myStudioTokensKey(org.id),
+      // Own tokens only, filtered by the server before its cap.
       queryFn: async () =>
-        (await apiFetch<{ items: StudioTokenDto[] }>(`/orgs/${org.id}/studio/tokens`)).items,
+        (await apiFetch<{ items: StudioTokenDto[] }>(`/orgs/${org.id}/studio/tokens?mine=1`)).items,
       retry: false,
     })),
   });
@@ -100,8 +106,11 @@ export function ActiveSessions() {
       missing.push(org.name);
     }
   });
-  const loadingTokens =
-    orgs.isPending || [...agentTokens, ...studioTokens].some((q) => q.fetchStatus === 'fetching');
+  const tokenStatus = tokenGroupStatus({
+    orgsPending: orgs.isPending,
+    orgsFailed: orgs.isError,
+    loading: [...agentTokens, ...studioTokens].some((q) => q.fetchStatus === 'fetching'),
+  });
 
   const refreshAgentTokens = () =>
     queryClient.invalidateQueries({
@@ -195,7 +204,9 @@ export function ActiveSessions() {
                   <DeviceGroup
                     key={group.kind}
                     title={group.title}
-                    empty={group.kind !== 'browser' && loadingTokens ? 'Loading…' : group.empty}
+                    empty={emptyCopy(group.empty, missing.length)}
+                    status={group.kind === 'browser' ? 'ready' : tokenStatus}
+                    onRetry={() => void orgs.refetch()}
                     rows={groups[group.kind]}
                     pendingId={revoke.isPending ? revoke.variables?.id : undefined}
                     onRevoke={onRevoke}
@@ -244,12 +255,16 @@ function signedOutSummary(result: RevokeOtherSessionsResult): string | undefined
 function DeviceGroup({
   title,
   empty,
+  status,
+  onRetry,
   rows,
   pendingId,
   onRevoke,
 }: {
   title: string;
   empty: string;
+  status: GroupStatus;
+  onRetry: () => void;
   rows: DeviceRow[];
   pendingId: string | undefined;
   onRevoke: (row: DeviceRow) => void;
@@ -263,8 +278,15 @@ function DeviceGroup({
           <span className="font-mono text-2xs text-fg-4">{rows.length}</span>
         ) : null}
       </h3>
-      {rows.length === 0 ? (
-        <p className="px-4 pb-3 text-xs text-fg-3">{empty}</p>
+      {status === 'error' ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 px-4 pb-3">
+          <p className="text-xs text-fg-3">Couldn’t load your studios, so this wasn’t checked.</p>
+          <Button variant="ghost" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="px-4 pb-3 text-xs text-fg-3">{status === 'loading' ? 'Loading…' : empty}</p>
       ) : (
         <ul className="divide-y divide-line">
           {(all ? rows : rows.slice(0, SHOWN)).map((row) => (

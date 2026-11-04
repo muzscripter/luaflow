@@ -1,6 +1,6 @@
 import type { AgentTokenDto, SessionSummary, StudioTokenDto } from '@luaflow/contracts';
 import { describe, expect, it } from 'vitest';
-import { cliDeviceName, describeAgent, deviceRows } from './devices';
+import { cliDeviceName, describeAgent, deviceRows, emptyCopy, tokenGroupStatus } from './devices';
 
 const ID = (n: number) => `0190f000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const org = { id: ID(100), name: 'Tycoon Studio' };
@@ -91,5 +91,20 @@ describe('devices', () => {
     expect(groups.cli).toMatchObject([{ id: ID(3), name: 'muz-pc', org }]);
     expect(groups.mcp.map((row) => row.name)).toEqual(['Cursor', 'shipLua CLIENT hack']);
     expect(groups.plugin).toMatchObject([{ id: ID(7), name: 'Tycoon', detail: 'Tycoon Place' }]);
+  });
+});
+
+describe('token group status', () => {
+  it('is an error, not empty, when the studio list failed', () => {
+    const base = { orgsPending: false, orgsFailed: false, loading: false };
+    expect(tokenGroupStatus({ ...base, orgsFailed: true })).toBe('error');
+    expect(tokenGroupStatus({ ...base, orgsPending: true })).toBe('loading');
+    expect(tokenGroupStatus({ ...base, loading: true })).toBe('loading');
+    expect(tokenGroupStatus(base)).toBe('ready');
+  });
+
+  it('does not claim nothing is signed in when some studios were not read', () => {
+    expect(emptyCopy('The CLI is not signed in.', 0)).toBe('The CLI is not signed in.');
+    expect(emptyCopy('The CLI is not signed in.', 1)).toMatch(/None found in the studios/);
   });
 });

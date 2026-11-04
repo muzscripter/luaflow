@@ -17,6 +17,8 @@ import {
   StartStudioPairingSchema,
   StudioCodeParamsSchema,
   StudioTokenParamsSchema,
+  StudioTokenListQuerySchema,
+  type StudioTokenListQuery,
   UpdateStudioPreferencesSchema,
   ReportStudioPlaceSchema,
   type ReportStudioPlace,
@@ -407,9 +409,10 @@ export class StudioController {
   async tokens(
     @Auth() auth: RequestAuth,
     @Param(new ZodValidationPipe(OrgParamsSchema)) params: { orgId: string },
+    @Query(new ZodValidationPipe(StudioTokenListQuerySchema)) query: StudioTokenListQuery,
   ): Promise<{ items: StudioTokenDto[] }> {
     const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    return { items: await this.studio.listTokens(ctx) };
+    return { items: await this.studio.listTokens(ctx, { mine: query.mine === '1' }) };
   }
 
   @Delete('orgs/:orgId/studio/tokens/:tokenId')

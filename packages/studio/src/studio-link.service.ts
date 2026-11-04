@@ -505,11 +505,20 @@ export class StudioLinkService {
     return { autoSwitch: row.autoSwitch };
   }
 
-  async listTokens(ctx: MembershipContext): Promise<StudioTokenDto[]> {
+  async listTokens(
+    ctx: MembershipContext,
+    options: { mine?: boolean } = {},
+  ): Promise<StudioTokenDto[]> {
     await this.orgs.assertAllowed(ctx, 'studio.read');
     const orgId = ctx.org.id;
     const rows = await this.db.studioToken.findMany({
-      where: { orgId, revokedAt: null, expiresAt: { gt: this.clock() }, ...gameWhere(ctx) },
+      where: {
+        orgId,
+        revokedAt: null,
+        expiresAt: { gt: this.clock() },
+        ...(options.mine ? { userId: ctx.membership.userId } : {}),
+        ...gameWhere(ctx),
+      },
       include: { user: { select: { id: true, displayName: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,

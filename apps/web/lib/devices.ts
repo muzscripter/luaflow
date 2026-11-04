@@ -38,6 +38,27 @@ export const DEVICE_GROUPS: { kind: DeviceKind; title: string; empty: string }[]
   { kind: 'mcp', title: 'AI tools (MCP)', empty: 'No AI tool tokens.' },
 ];
 
+export type GroupStatus = 'loading' | 'error' | 'ready';
+
+/**
+ * What a CLI, plugin or AI tool group can honestly say. When the studio list failed nothing was
+ * checked, so it is an error rather than an empty group; a studio that failed on its own leaves
+ * the group "ready" with its note below.
+ */
+export function tokenGroupStatus(state: {
+  orgsPending: boolean;
+  orgsFailed: boolean;
+  loading: boolean;
+}): GroupStatus {
+  if (state.orgsFailed) return 'error';
+  return state.orgsPending || state.loading ? 'loading' : 'ready';
+}
+
+/** Empty-group copy; says so when some studios could not be read instead of claiming none. */
+export function emptyCopy(empty: string, unreadStudios: number): string {
+  return unreadStudios > 0 ? 'None found in the studios that could be read.' : empty;
+}
+
 export function describeAgent(agent: string | null): string {
   if (!agent) {
     return 'Unknown device';
