@@ -1,7 +1,7 @@
 'use client';
 
 import type { AuthResponse, PasskeyOptionsResponse } from '@luaflow/contracts';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { ChevronRight, KeyRound, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -74,8 +74,14 @@ export function PasskeySignIn({
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <KeyRound aria-hidden />}
         Sign in with a passkey
       </Button>
-      <details className="mt-2 text-sm text-fg-3">
-        <summary className="cursor-pointer hover:text-fg">Lost your passkey?</summary>
+      <details className="group mt-2 text-sm text-fg-3">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 hover:text-fg [&::-webkit-details-marker]:hidden">
+          <ChevronRight
+            aria-hidden
+            className="size-3.5 shrink-0 transition-transform duration-200 group-open:rotate-90"
+          />
+          Lost your passkey?
+        </summary>
         <p className="mt-2 leading-6">
           Sign in with your email and password above, or{' '}
           <Link href="/forgot-password" className="text-fg underline-offset-4 hover:underline">
