@@ -4,14 +4,16 @@ import { draftFunnel, type FunnelDefinition, type FunnelDraftDto } from '@luaflo
 import { Send, Sparkles } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useOrg } from '@/components/app/org-context';
+import { useMediaQuery } from '@/components/dash/use-media-query';
 import { Button } from '@/components/ui/button';
 import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Textarea } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/misc';
-import { useOnlineTools } from '@/lib/ai-connection';
+import { isPluginOnly, useOnlineTools } from '@/lib/ai-connection';
 import { ApiError } from '@/lib/api';
 import {
+  assistantFoldedByDefault,
   useCancelRequest,
   useRememberedRequest,
   useSendFunnelRequest,
@@ -30,15 +32,18 @@ import { FunnelRequestProgress } from './funnel-request-progress';
  */
 export function FunnelAssistant({
   projectId,
+  savedFunnels,
   onApply,
 }: {
   projectId: string;
+  /** How many funnels the game has saved; null while they load. */
+  savedFunnels: number | null;
   onApply: (definition: FunnelDefinition) => void;
 }) {
   const id = useId();
   const { org, csrfToken, can } = useOrg();
   const { pending, online } = useOnlineTools(org.id, projectId);
-  const [requestId, rememberRequest] = useRememberedRequest(
+  const [requestId, rememberRequest, requestReady] = useRememberedRequest(
     `lf:funnel-request:${org.id}:${projectId}`,
   );
   const request = useWorkSession(org.id, requestId);
@@ -48,16 +53,21 @@ export function FunnelAssistant({
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<FunnelDraftDto | null>(null);
 
+  const narrow = useMediaQuery('(max-width: 40rem)');
+
   const isOnline = online.plugin !== null || online.tools.length > 0;
+  const pluginOnly = isPluginOnly(online);
   const canSend = can('task.write');
   // A request this browser remembers but can no longer read (archived away, signed in as someone
   // else) is simply forgotten.
   const lost = request.error instanceof ApiError && request.error.status === 404;
   const session = lost ? null : (request.data ?? null);
+  // Reading it failed for another reason: say so and offer a retry rather than the form.
+  const loadFailed = request.isError && !lost && !session;
   useEffect(() => {
     // Forget once, when it goes missing.
     if (lost) rememberRequest(null);
-  }, [lost]);
+  }, [lost, rememberRequest]);
 
   function text(): string | null {
     const value = description.trim();
@@ -94,23 +104,45 @@ export function FunnelAssistant({
 
   return (
     <CollapsiblePanel
-      foldKey={`lf:panel-folded:${org.id}:funnel-assistant`}
+      foldKey={`lf:panel-folded:${org.id}:${projectId}:funnel-assistant`}
+      defaultFolded={assistantFoldedByDefault(narrow, savedFunnels ?? 0)}
       title={
         <span className="inline-flex items-center gap-2">
-          <Sparkles aria-hidden className="size-3.5 text-brand" />
+          <Sparkles aria-hidden className="size-3.5 text-fg-3" />
           Funnel assistant
         </span>
       }
       description="Describe the moments to track. Your AI tool reads your game and adds the tracking calls after you approve each edit."
       bodyClassName="space-y-3 px-4 py-3"
     >
-      {requestId && request.isPending ? (
+      {!requestReady || (requestId && request.isPending) ? (
         <Skeleton className="h-24 w-full" />
+      ) : loadFailed ? (
+        <div className="space-y-2">
+          <p className="text-xs text-danger" role="alert">
+            Could not load your sent request.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={request.isFetching}
+              onClick={() => void request.refetch()}
+            >
+              Retry
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => rememberRequest(null)}>
+              New request
+            </Button>
+          </div>
+        </div>
       ) : session ? (
         <FunnelRequestProgress
           session={session}
-          pluginOnly={online.tools.length === 0 && online.plugin !== null}
+          pluginOnly={pluginOnly}
           cancelling={cancel.isPending}
+          cancelFailed={cancel.isError}
           onCancel={() => cancel.mutate(session.id)}
           onClear={() => rememberRequest(null)}
         />
@@ -140,22 +172,28 @@ export function FunnelAssistant({
               </p>
               <Button
                 type="button"
-                variant="primary"
-                disabled={!canSend || send.isPending}
+                variant="secondary"
+                disabled={!canSend || pluginOnly || send.isPending}
+                aria-describedby={pluginOnly ? `${id}-plugin-only` : undefined}
                 onClick={sendRequest}
               >
                 <Send aria-hidden />
                 {send.isPending ? 'Sending…' : 'Send to my AI tool'}
               </Button>
+              {pluginOnly ? (
+                <p id={`${id}-plugin-only`} className="text-xs text-fg-3">
+                  Only the Studio plugin is online, and it can’t take requests yet. Start the
+                  shipLua CLI or your AI tool, or use the funnel setup in Studio (Grow › Funnels).
+                </p>
+              ) : null}
               {!canSend ? (
                 <p className="text-xs text-fg-3">Your role can’t send work to AI tools.</p>
               ) : null}
             </div>
           ) : (
             <ConnectAiCard title="Connect your AI tool to draft this">
-              None of your AI tools is running right now. Start one and this page sends it the
-              funnel: it reads your game and adds the TrackFunnelStep calls after you approve each
-              edit.
+              None of your AI tools is running right now. Start one and this page can send it the
+              funnel.
             </ConnectAiCard>
           )}
           <ManualCode>
@@ -176,6 +214,10 @@ export function FunnelAssistant({
                 >
                   Use these steps
                 </Button>
+                <p className="text-fg-3">
+                  Paste this task into Claude Code, Codex or Cursor. It uses the shipLua MCP tools.
+                </p>
+                <CopyBlock value={draft.handoffPrompt} label="task prompt" />
                 {draft.luau ? <CopyBlock value={draft.luau} label="Luau" /> : null}
               </>
             ) : null}

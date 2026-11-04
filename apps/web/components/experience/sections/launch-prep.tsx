@@ -78,7 +78,7 @@ export function LaunchPrepPage() {
         <Meter
           value={progress.done}
           max={progress.total}
-          label={`${progress.done} of ${progress.total} launch checks ready`}
+          label={`${progress.done} of ${progress.total} launch steps ready`}
         />
         <ul className="mt-4 divide-y divide-line">
           {items.map((item) => (

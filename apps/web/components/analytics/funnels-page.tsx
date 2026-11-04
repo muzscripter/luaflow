@@ -338,6 +338,7 @@ function FunnelBuilder({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <FunnelAssistant
         projectId={projectId}
+        savedFunnels={saved.isPending ? null : savedFunnels.length}
         onApply={(def) => {
           applyDefinition(def, false);
           setOrigin('draft');

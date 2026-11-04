@@ -64,6 +64,11 @@ export function pickOnline(
   };
 }
 
+/** Pure: only the Studio plugin is running, and it does not read funnel requests yet. */
+export function isPluginOnly(online: OnlineTools): boolean {
+  return online.plugin !== null && online.tools.length === 0;
+}
+
 /**
  * The member's MCP / CLI tokens and Studio plugin sign-ins. Shares query keys with Settings › AI
  * tools and the Studio sessions panel, so both stay in sync. `refetchMs` keeps it fresh.
