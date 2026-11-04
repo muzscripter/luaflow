@@ -147,8 +147,9 @@ export function StudioAssistant({ project }: { project: ProjectDto }) {
                     onClick={() => setOpenId(run.id)}
                     aria-current={run.id === selected?.id ? 'true' : undefined}
                     className={cn(
-                      'block w-full px-4 py-2.5 text-left hover:bg-surface-2',
-                      run.id === selected?.id && 'bg-surface-2',
+                      'block w-full px-4 py-2.5 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+                      run.id === selected?.id &&
+                        'bg-surface-3 shadow-[inset_3px_0_0_var(--color-selected-ring)] hover:bg-surface-3',
                     )}
                   >
                     <p className="truncate text-sm text-fg">
