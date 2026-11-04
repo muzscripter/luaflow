@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/misc';
 import { isPluginOnly, useOnlineTools } from '@/lib/ai-connection';
 import { ApiError } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import {
   assistantFoldedByDefault,
   useCancelRequest,
@@ -52,6 +53,8 @@ export function FunnelAssistant({
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<FunnelDraftDto | null>(null);
+  // Phones only: the task prompt is behind a toggle. From sm up it is always shown.
+  const [promptOpen, setPromptOpen] = useState(false);
 
   const narrow = useMediaQuery('(max-width: 40rem)');
 
@@ -182,8 +185,7 @@ export function FunnelAssistant({
               </Button>
               {pluginOnly ? (
                 <p id={`${id}-plugin-only`} className="text-xs text-fg-3">
-                  Only the Studio plugin is online, and it can’t take requests yet. Start the
-                  shipLua CLI or your AI tool, or use the funnel setup in Studio (Grow › Funnels).
+                  Only the Studio plugin is online, which can’t take requests yet.
                 </p>
               ) : null}
               {!canSend ? (
@@ -214,10 +216,27 @@ export function FunnelAssistant({
                 >
                   Use these steps
                 </Button>
-                <p className="text-fg-3">
-                  Paste this task into Claude Code, Codex or Cursor. It uses the shipLua MCP tools.
-                </p>
-                <CopyBlock value={draft.handoffPrompt} label="task prompt" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="sm:hidden"
+                  aria-expanded={promptOpen}
+                  aria-controls={`${id}-prompt`}
+                  onClick={() => setPromptOpen((open) => !open)}
+                >
+                  {promptOpen ? 'Hide prompt' : 'Show prompt'}
+                </Button>
+                <div
+                  id={`${id}-prompt`}
+                  className={cn('space-y-2', !promptOpen && 'hidden sm:block')}
+                >
+                  <p className="text-fg-3">
+                    Paste this task into Claude Code, Codex or Cursor. It uses the shipLua MCP
+                    tools.
+                  </p>
+                  <CopyBlock value={draft.handoffPrompt} label="task prompt" />
+                </div>
                 {draft.luau ? <CopyBlock value={draft.luau} label="Luau" /> : null}
               </>
             ) : null}
