@@ -137,7 +137,10 @@ function SpecialistTile({
         <span className="min-w-0 flex-1">
           <span className="flex items-center justify-between gap-2">
             <span className="truncate text-xs font-medium text-fg">{toolkit.label}</span>
-            <StatusIcon status={progress.status} />
+            {/* An empty circle on a pickable tile reads as an unchecked box, so idle tiles skip it. */}
+            {onPick && progress.status === 'pending' ? null : (
+              <StatusIcon status={progress.status} />
+            )}
           </span>
           <span className="mt-0.5 line-clamp-2 block text-2xs text-fg-3">{toolkit.pitch}</span>
           {selected ? <span className="sr-only">Selected</span> : null}

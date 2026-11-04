@@ -102,11 +102,11 @@ test.describe('playbook checklist rework', () => {
     await page.getByRole('button', { name: /log in/i }).click();
     await page.waitForURL(/\/app\//, { timeout: 60_000 });
 
-    await page.goto(`/app/${orgSlug}/experiences/${projectId}/playbook`, {
+    await page.goto(`/app/${orgSlug}/experiences/${projectId}/checklist`, {
       waitUntil: 'domcontentloaded',
     });
     await settle(page);
-    await expect(page.getByRole('heading', { name: /^Playbook$/ })).toBeVisible({
+    await expect(page.getByRole('heading', { name: /^Checklist$/ })).toBeVisible({
       timeout: 30_000,
     });
 

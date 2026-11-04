@@ -836,7 +836,7 @@ function workLogTools(log: McpWorkLog, appUrl: string): Tool[] {
       name: 'list_work',
       title: 'List work logs',
       description:
-        "The person's work sessions in this studio, most recent first; without a status, everything not archived. Use it to resume work.",
+        'The person\'s work sessions in this studio, most recent first; without a status, everything not archived. Use it to resume work. A session whose source is "shipLua website" and has no notes yet is a request the person sent from the dashboard: offer to do it, read it with get_work, follow what is left, and update_work as you go.',
       input: ListWorkSchema,
       action: 'task.write',
       draft: true,
@@ -846,6 +846,7 @@ function workLogTools(log: McpWorkLog, appUrl: string): Tool[] {
           id: session.id,
           title: session.title,
           status: session.status,
+          source: session.source,
           project: session.project,
           targetUpdate: session.targetUpdate,
           open: session.remaining.filter((item) => !item.done).length,
@@ -1362,7 +1363,7 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
     tools.push({
       name: 'suggest_playbook_answers',
       title: 'Suggest playbook answers',
-      description: `Fill in the playbook checklist for a game as suggestions: for each question you have real evidence for (a tool result, the place's code, or what the member said), give the item id from get_playbook_check's unanswered list, YES, NO or NOT_A_FIT, and the evidence in one short sentence. Leave out anything you would be guessing. A member accepts or dismisses each one on the game's Playbook page; nothing counts before that, and answered questions are skipped.`,
+      description: `Fill in the checklist for a game as suggestions: for each question you have real evidence for (a tool result, the place's code, or what the member said), give the item id from get_playbook_check's unanswered list, YES, NO or NOT_A_FIT, and the evidence in one short sentence. Leave out anything you would be guessing. A member accepts or dismisses each one on the game's Checklist page; nothing counts before that, and answered questions are skipped.`,
       input: SuggestPlaybookAnswersSchema.extend({ projectId: IdSchema }).strict(),
       action: 'project.notes',
       draft: true,

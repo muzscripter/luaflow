@@ -192,7 +192,7 @@ export function PurchaseCodeRow() {
 }
 
 /**
- * Money ideas from the playbook check that fit this game, each one a button that asks the AI to
+ * Money ideas from the checklist that fit this game, each one a button that asks the AI to
  * draft an A/B test for it (the draft waits for a person, as every experiment draft does).
  */
 export function MoneyIdeas() {
@@ -203,19 +203,19 @@ export function MoneyIdeas() {
   return (
     <DashCard
       title="Ideas to test"
-      description="Money ideas from the playbook that fit this game"
+      description="Money ideas from the checklist that fit this game"
       padding="none"
       actions={
-        <Link href={href('playbook')} className="text-xs text-fg-2 hover:text-fg">
-          Playbook
+        <Link href={href('checklist')} className="text-xs text-fg-2 hover:text-fg">
+          Checklist
         </Link>
       }
     >
       {check.isPending ? (
-        <p className="px-3 py-3 text-xs text-fg-3">Reading the playbook check…</p>
+        <p className="px-3 py-3 text-xs text-fg-3">Reading the checklist…</p>
       ) : ideas.length === 0 ? (
         <p className="px-3 py-3 text-xs leading-5 text-fg-3">
-          No money ideas fit yet. Answer “About your game” on the Playbook so shipLua knows what
+          No money ideas fit yet. Answer “About your game” on the Checklist so shipLua knows what
           your game sells, or wait until payer conversion is measured.
         </p>
       ) : (
@@ -231,7 +231,7 @@ export function MoneyIdeas() {
               </div>
               <AskAiButton
                 projectId={project.id}
-                question={`Draft an A/B test for ${project.name} from the playbook idea “${idea.title}”. Name the exact product, pass or shop screen in this game it changes, the primary metric, and the run time plan_experiment gives. If the game does not have what this idea needs, say so instead of drafting.`}
+                question={`Draft an A/B test for ${project.name} from the checklist idea “${idea.title}”. Name the exact product, pass or shop screen in this game it changes, the primary metric, and the run time plan_experiment gives. If the game does not have what this idea needs, say so instead of drafting.`}
               >
                 Draft a test
               </AskAiButton>

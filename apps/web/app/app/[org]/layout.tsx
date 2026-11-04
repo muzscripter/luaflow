@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { FullPageLoading } from '@/components/app/auth-gate';
+import { ModuleGate } from '@/components/app/module-gate';
 import { OrgProvider } from '@/components/app/org-context';
 import { AppShell } from '@/components/app/shell';
 import { DensityEffect } from '@/components/app/density-effect';
@@ -123,7 +124,9 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   return (
     <OrgProvider org={membership.org} role={membership.role} csrfToken={me.data.csrfToken}>
       <DensityEffect />
-      <AppShell>{children}</AppShell>
+      <AppShell>
+        <ModuleGate>{children}</ModuleGate>
+      </AppShell>
     </OrgProvider>
   );
 }

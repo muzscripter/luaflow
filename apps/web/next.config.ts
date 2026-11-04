@@ -24,6 +24,12 @@ const config: NextConfig = {
       // One name for the feature: Agents. Old Brain and Assistant links land on it.
       { source: '/brain', destination: '/app', permanent: false },
       { source: '/assistant', destination: '/app', permanent: false },
+      // The game Playbook became the game Checklist; the query and #anchors carry over.
+      {
+        source: '/app/:org/experiences/:projectId/playbook',
+        destination: '/app/:org/experiences/:projectId/checklist',
+        permanent: true,
+      },
       { source: '/app/:org/brain', destination: '/app/:org/agents', permanent: true },
       { source: '/app/:org/assistant', destination: '/app/:org/agents', permanent: true },
       {

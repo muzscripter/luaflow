@@ -61,7 +61,7 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
     items: [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
-      { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
+      { slug: 'checklist', label: 'Checklist', icon: Lightbulb },
       { slug: 'launch', label: 'Launch prep', icon: Rocket },
     ],
   },
@@ -112,6 +112,7 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   funding: ['funding', 'budget', 'spend', 'campaign'],
   updates: ['update planner', 'planner', 'release'],
   valuation: ['value', 'worth', 'sell', 'devex', 'projection'],
+  checklist: ['playbook', 'checklist', 'ideas', 'to do', 'done', 'not applicable'],
   launch: ['launch', 'readiness', 'checklist', 'go live', 'release checklist'],
 };
 
