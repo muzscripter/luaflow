@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { STUDIO_MODULES, hiddenByModules } from './modules.js';
+import {
+  STUDIO_MODULES,
+  hiddenByModules,
+  moduleForGameSlug,
+  moduleForStudioPath,
+} from './modules.js';
 
 describe('studio modules', () => {
   it('have unique ids and hide nothing while all are on', () => {
@@ -19,5 +24,25 @@ describe('studio modules', () => {
     ]);
     expect([...hidden.gameSlugs].sort()).toEqual(['configs', 'experiments']);
     expect([...hidden.studioPaths]).toEqual(['/market']);
+  });
+
+  it('finds the module that owns a page, and none for core pages', () => {
+    expect(moduleForGameSlug('experiments')?.id).toBe('experiments');
+    expect(moduleForGameSlug('configs')?.id).toBe('experiments');
+    expect(moduleForGameSlug('funding')?.id).toBe('campaigns');
+    expect(moduleForGameSlug('checklist')?.id).toBe('playbook');
+    expect(moduleForGameSlug('playbook')?.id).toBe('playbook');
+    expect(moduleForGameSlug('health')).toBeUndefined();
+    expect(moduleForGameSlug('')).toBeUndefined();
+    expect(moduleForStudioPath('/market')?.id).toBe('market');
+    expect(moduleForStudioPath('/liveops')?.id).toBe('liveops');
+    expect(moduleForStudioPath('/tasks')).toBeUndefined();
+  });
+
+  it('looks up every slug and path the menus hide', () => {
+    for (const m of STUDIO_MODULES) {
+      for (const slug of m.gameSlugs) expect(moduleForGameSlug(slug)?.id).toBe(m.id);
+      for (const path of m.studioPaths) expect(moduleForStudioPath(path)?.id).toBe(m.id);
+    }
   });
 });
