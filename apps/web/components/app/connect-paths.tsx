@@ -180,7 +180,7 @@ export function ConnectPaths({
               </Button>
             ) : (
               <Button asChild size="sm" variant="secondary">
-                <Link href={href('/new')}>Add an experience first</Link>
+                <Link href={href('/new')}>Add a game first</Link>
               </Button>
             )}
           </div>

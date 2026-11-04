@@ -5,6 +5,7 @@ import { GitPullRequestArrow } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import { cn } from '@/lib/cn';
+import { TaskContextMenu } from './task-context-menu';
 import { BOARD_COLUMNS, STATUS_LABEL, rankBetween, useWorkMutations } from '@/lib/work';
 import { Avatar, PriorityIcon, StatusIcon } from './icons';
 import { Picker } from './picker';
@@ -25,52 +26,54 @@ function Card({
   const lookups = useWorkLookups();
   const release = lookups.releaseName(task.releaseId);
   return (
-    <li
-      draggable={draggable}
-      onDragStart={(event) => onDragStart(event, task)}
-      data-task={task.number}
-      className={cn(
-        'rounded-md bg-surface p-3 hairline hover:bg-surface-2',
-        draggable && 'cursor-grab active:cursor-grabbing',
-      )}
-    >
-      <div className="flex items-center gap-2">
-        <TaskNumber number={task.number} />
-        <span className="flex-1" />
-        <PriorityIcon priority={task.priority} title />
-        <Avatar name={task.assignee?.displayName ?? null} />
-      </div>
-      <button
-        type="button"
-        onClick={() => onOpen(task)}
-        className="mt-1.5 block w-full text-left text-sm leading-snug text-fg outline-none focus-visible:underline"
+    <TaskContextMenu task={task} onOpen={onOpen}>
+      <li
+        draggable={draggable}
+        onDragStart={(event) => onDragStart(event, task)}
+        data-task={task.number}
+        className={cn(
+          'rounded-md bg-surface p-3 hairline hover:bg-surface-2',
+          draggable && 'cursor-grab active:cursor-grabbing',
+        )}
       >
-        {task.title}
-      </button>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        {/* Keyboard and touch users move cards with the status menu instead of dragging. */}
-        <Picker
-          label="Move to"
-          value={task.status}
-          options={STATUS_OPTIONS}
-          onChange={editors.setStatus}
-          trigger={
-            <span className="flex items-center gap-1.5 px-1 text-xs text-fg-3">
-              <StatusIcon status={task.status} />
-              <span className="sm:hidden">{STATUS_LABEL[task.status]}</span>
+        <div className="flex items-center gap-2">
+          <TaskNumber number={task.number} />
+          <span className="flex-1" />
+          <PriorityIcon priority={task.priority} title />
+          <Avatar name={task.assignee?.displayName ?? null} />
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(task)}
+          className="mt-1.5 block w-full text-left text-sm leading-snug text-fg outline-none focus-visible:underline"
+        >
+          {task.title}
+        </button>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* Keyboard and touch users move cards with the status menu instead of dragging. */}
+          <Picker
+            label="Move to"
+            value={task.status}
+            options={STATUS_OPTIONS}
+            onChange={editors.setStatus}
+            trigger={
+              <span className="flex items-center gap-1.5 px-1 text-xs text-fg-3">
+                <StatusIcon status={task.status} />
+                <span className="sm:hidden">{STATUS_LABEL[task.status]}</span>
+              </span>
+            }
+          />
+          <DueDate date={task.dueDate} done={task.status === 'DONE'} />
+          {task.openBlockers > 0 ? (
+            <span className="inline-flex items-center gap-1 text-xs text-status-warn">
+              <GitPullRequestArrow aria-hidden className="size-3.5" />
+              Waiting on {task.openBlockers}
             </span>
-          }
-        />
-        <DueDate date={task.dueDate} done={task.status === 'DONE'} />
-        {task.openBlockers > 0 ? (
-          <span className="inline-flex items-center gap-1 text-xs text-warn">
-            <GitPullRequestArrow aria-hidden className="size-3.5" />
-            Waiting on {task.openBlockers}
-          </span>
-        ) : null}
-        {release ? <span className="truncate text-xs text-fg-3">{release}</span> : null}
-      </div>
-    </li>
+          ) : null}
+          {release ? <span className="truncate text-xs text-fg-3">{release}</span> : null}
+        </div>
+      </li>
+    </TaskContextMenu>
   );
 }
 

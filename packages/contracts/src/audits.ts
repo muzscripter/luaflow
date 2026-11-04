@@ -2,28 +2,17 @@ import { z } from 'zod';
 import { IdSchema } from './common.js';
 import { SeveritySchema } from './projects.js';
 
+/**
+ * File formats the audit engine can read. Members send code only from the Studio plugin now (the
+ * web upload of exported places was removed); these stay for the engine's tests and fixtures.
+ */
 export const UPLOAD_FORMATS = ['rbxlx', 'rbxmx', 'luau-bundle'] as const;
 export const UploadFormatSchema = z.enum(UPLOAD_FORMATS);
 export type UploadFormat = z.infer<typeof UploadFormatSchema>;
 
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-export const AuditUploadQuerySchema = z
-  .object({
-    format: UploadFormatSchema,
-    fileName: z
-      .string()
-      .trim()
-      .min(1)
-      .max(255)
-      .regex(/^[^/\\\0<>]+$/, 'Invalid file name'),
-    /** "1" also asks the AI to review the riskiest scripts after the check. */
-    aiReview: z.enum(['0', '1']).optional(),
-  })
-  .strict();
-export type AuditUploadQuery = z.infer<typeof AuditUploadQuerySchema>;
-
-/** Body of a `luau-bundle` upload: a folder of sources read by the browser. */
+/** A folder of Luau sources, as the engine's tests feed it. */
 export const LuauBundleSchema = z
   .object({
     files: z

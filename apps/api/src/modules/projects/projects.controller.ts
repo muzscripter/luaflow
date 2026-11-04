@@ -1,13 +1,11 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import {
   AuditRunParamsSchema,
-  AuditUploadQuerySchema,
   CreateProjectRequestSchema,
   isPlaceholderGameName,
   FindingListQuerySchema,
   FindingParamsSchema,
   FindingTransitionRequestSchema,
-  MAX_UPLOAD_BYTES,
   OrgParamsSchema,
   ProjectParamsSchema,
   UpdateProjectRequestSchema,
@@ -15,7 +13,6 @@ import {
   type AiReviewOverviewDto,
   type AuditReportDto,
   type AuditRunDto,
-  type AuditUploadQuery,
   type CreateProjectRequest,
   type GameAllowanceDto,
   type FindingDto,
@@ -31,29 +28,15 @@ import type { OrgsService } from '@luaflow/orgs';
 import type { AuditsService, ProjectsService } from '@luaflow/projects';
 import type { ReviewService } from '@luaflow/review';
 import type { LiveGame, LiveStatsService } from '@luaflow/site';
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
-import { RouteConfig } from '@nestjs/platform-fastify';
-import type { FastifyRequest } from 'fastify';
+import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { Auth, Meta } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { readUploadStream } from '../../common/read-upload.js';
 import { AUDITS, CONNECTIONS, LIVE_STATS, ORGS, PROJECTS, REVIEWS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
 
-/** Upload route rate limit: audits are CPU work, so keep bursts small. */
+/** Rate limit for the Studio plugin's check route: audits are CPU work, so keep bursts small. */
 export const auditUploadRateLimit = { max: 20, timeWindow: '1 minute' };
 
 @Controller('orgs/:orgId')
@@ -242,25 +225,6 @@ export class ProjectsController {
     return {
       project: await this.projects.update(ctx, params.projectId, { status: 'ACTIVE' }, meta),
     };
-  }
-
-  /**
-   * Upload body is the raw file (`application/octet-stream`). For `luau-bundle` the raw body is
-   * the JSON produced by the web app from a selected folder.
-   */
-  @Post('projects/:projectId/audit-runs/upload')
-  @HttpCode(201)
-  @RouteConfig({ rateLimit: auditUploadRateLimit })
-  async upload(
-    @Auth() auth: RequestAuth,
-    @Param(projectParams) params: { orgId: string; projectId: string },
-    @Query(new ZodValidationPipe(AuditUploadQuerySchema)) query: AuditUploadQuery,
-    @Req() request: FastifyRequest,
-    @Meta() meta: RequestMeta,
-  ): Promise<AuditReportDto> {
-    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
-    const body = await readUploadStream(request.body, MAX_UPLOAD_BYTES);
-    return this.audits.runUpload(ctx, params.projectId, { ...query, body }, meta);
   }
 
   @Get('projects/:projectId/audit-runs')

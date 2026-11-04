@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CircleHelp,
   Compass,
+  ListChecks,
   CreditCard,
   Download,
   FileText,
@@ -38,11 +39,11 @@ import { Suspense, useState, type ReactNode } from 'react';
 import { LogoMark } from '@/components/brand';
 import { ProfilePlanCard, ProfilePlanLine } from '@/components/billing/profile-plan-card';
 import { SidebarLibrary } from '@/components/library/sidebar-library';
-import { InboxBadge } from '@/components/trust/inbox-badge';
-import { useInboxUnread } from '@/lib/inbox';
+import { InboxBadge, useInboxCount } from '@/components/trust/inbox-badge';
 import { useWhatsNew } from '@/lib/whats-new';
 import { openReportDialog } from '@/components/trust/report-problem';
 import { openTour } from './onboarding-tour';
+import { showSetupSteps } from './setup-checklist';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
@@ -54,6 +55,7 @@ import { cn } from '@/lib/cn';
 import { roleLabel } from '@/lib/roles';
 import { useMe, useOrgs, useProjects } from '@/lib/queries';
 import { NAV_GROUPS, NAV_TOP, type NavItem } from './nav';
+import { useHiddenByModules } from '@/lib/modules';
 import { useOrg } from './org-context';
 import { useShellLayout } from './shell-layout';
 import { useFolded } from '@/lib/use-folded';
@@ -346,11 +348,14 @@ function StudioGroup({
   onNavigate?: (() => void) | undefined;
   rail: boolean;
 }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   const isActive = useIsActive();
+  const hidden = useHiddenByModules(org.id).studioPaths;
+  const items = group.items.filter((item) => !hidden.has(item.path));
+  if (items.length === 0) return null;
   return (
     <Group id={group.label} label={group.label} rail={rail}>
-      {group.items.map((item) => {
+      {items.map((item) => {
         const active = isActive(item);
         return (
           <li key={`${item.path}?${item.query ?? ''}`}>
@@ -385,6 +390,11 @@ function GameNav({
   const { org, href } = useOrg();
   const project = useProjects(org.id).data?.find((p) => p.id === game.projectId);
   const current = game.section === 'audits' ? 'reviews' : game.section;
+  const hidden = useHiddenByModules(org.id).gameSlugs;
+  const groups = EXPERIENCE_NAV.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !hidden.has(item.slug)),
+  })).filter((group) => group.items.length > 0);
   const icon = project ? (
     <GameIcon project={project} className={'size-6 rounded-md text-2xs'} />
   ) : (
@@ -392,7 +402,7 @@ function GameNav({
   );
   return (
     <nav
-      aria-label="Experience"
+      aria-label="Game"
       className={cn(
         'scrollbar-thin min-h-0 flex-1 overflow-y-auto pt-2 pb-4',
         rail ? 'px-2' : 'px-2.5',
@@ -426,13 +436,13 @@ function GameNav({
             >
               {icon}
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-fg">
-                {project?.name ?? 'Experience'}
+                {project?.name ?? 'Game'}
               </span>
             </Link>
           )}
         </li>
       </ul>
-      {EXPERIENCE_NAV.map((group) => (
+      {groups.map((group) => (
         <Group key={group.label} id={`game:${group.label}`} label={group.label} rail={rail}>
           {group.items.map((item: ExperienceNavItem) => {
             const active = item.slug === current;
@@ -456,11 +466,12 @@ function GameNav({
 }
 
 function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   const isActive = useIsActive();
+  const hidden = useHiddenByModules(org.id).studioPaths;
   return (
     <ul className={cn('space-y-px', rail && 'flex flex-col items-center gap-px space-y-0')}>
-      {NAV_TOP.map((item) => {
+      {NAV_TOP.filter((item) => !hidden.has(item.path)).map((item) => {
         const active = isActive(item);
         return (
           <li key={item.label}>
@@ -495,11 +506,11 @@ function TopNav({ onNavigate, rail }: { onNavigate?: (() => void) | undefined; r
 }
 
 function InboxDot() {
-  const unread = useInboxUnread().data ?? 0;
-  if (unread === 0) return null;
+  const count = useInboxCount();
+  if (count === 0) return null;
   return (
     <span className="absolute top-1 right-1 size-1.5 rounded-full bg-accent">
-      <span className="sr-only">, {unread} unread</span>
+      <span className="sr-only">, {count} need you</span>
     </span>
   );
 }
@@ -508,7 +519,7 @@ function WhatsNewBadge() {
   const unread = useWhatsNew().data?.unread ?? 0;
   if (unread === 0) return null;
   return (
-    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-accent tabular-nums">
+    <span className="ml-auto min-w-4 rounded-full bg-accent/15 px-1.5 text-center text-2xs font-medium text-fg tabular-nums">
       <span className="sr-only">Unread release notes: </span>
       {unread > 99 ? '99+' : unread}
     </span>
@@ -525,7 +536,7 @@ function WhatsNewDot() {
   );
 }
 
-/** Each experience by name. Opening one swaps this menu for that game's own menu. */
+/** Each game by name. Opening one swaps this menu for that game's own menu. */
 function ExperiencesNav({
   onNavigate,
   rail,
@@ -538,7 +549,7 @@ function ExperiencesNav({
   const projects = (useProjects(org.id).data ?? []).filter((p) => p.status === 'ACTIVE');
   const all = href('/experiences');
   return (
-    <Group id="Experiences" label="Experiences" rail={rail}>
+    <Group id="Experiences" label="Games" rail={rail}>
       {projects.map((project) => {
         const target = href(`/experiences/${project.id}`);
         return (
@@ -564,7 +575,7 @@ function ExperiencesNav({
       <li>
         <SideLink
           href={projects.length === 0 ? href('/experiences') : all}
-          label={projects.length === 0 ? 'Add a game' : 'All experiences'}
+          label={projects.length === 0 ? 'Add a game' : 'All games'}
           icon={
             projects.length === 0 ? (
               <Plus aria-hidden className="size-4 shrink-0" />
@@ -694,7 +705,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
 
 /** Linear's "?" menu: help, what's new, status and reporting a problem, in one place. */
 function HelpMenu({ rail }: { rail: boolean }) {
-  const { href } = useOrg();
+  const { org, href } = useOrg();
   return (
     <DropdownMenu.Root>
       <Hint label="Help" side={rail ? 'right' : 'top'}>
@@ -737,6 +748,10 @@ function HelpMenu({ rail }: { rail: boolean }) {
           <DropdownMenu.Item className={menuItem} onSelect={() => openTour()}>
             <Compass className="size-3.5" aria-hidden />
             Take the tour
+          </DropdownMenu.Item>
+          <DropdownMenu.Item className={menuItem} onSelect={() => showSetupSteps(org.id)}>
+            <ListChecks className="size-3.5" aria-hidden />
+            Show setup steps
           </DropdownMenu.Item>
           <DropdownMenu.Item className={menuItem} onSelect={() => openReportDialog()}>
             <Bug className="size-3.5" aria-hidden />
@@ -851,7 +866,7 @@ function UserMenu({ rail }: { rail: boolean }) {
             </DropdownMenu.Item>
           ) : null}
           <DropdownMenu.Item asChild className={menuItem}>
-            <Link href={href('/settings#sessions')}>Sessions and security</Link>
+            <Link href={href('/settings?tab=security#sessions')}>Sessions and security</Link>
           </DropdownMenu.Item>
           {me.data?.platformAdmin ? (
             <DropdownMenu.Item asChild className={menuItem}>

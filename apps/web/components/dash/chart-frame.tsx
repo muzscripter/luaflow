@@ -1,10 +1,19 @@
 'use client';
 
-import { Maximize2, X } from 'lucide-react';
+import { Maximize2, Sparkles, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
+import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { cn } from '@/lib/cn';
+import {
+  ChartPickContext,
+  chartQuestion,
+  type ChartDigest,
+  type PickedPoint,
+  useChartAsk,
+  useRegisterChart,
+} from './chart-ask';
 import { ChartHeightContext } from './charts/motion';
 import { DataState, type DataStateProps } from './state';
 import { useReturnFocus } from '@/lib/use-return-focus';
@@ -41,6 +50,8 @@ export interface ChartFrameProps extends DataStateProps {
   height?: number;
   /** Show the focus (full-viewport) toggle. */
   expandable?: boolean;
+  /** Plain name for "Ask about this chart" when the title is not plain text. */
+  askTitle?: string;
   className?: string;
   children: ReactNode;
 }
@@ -112,6 +123,27 @@ function DataTableView({ table }: { table: ChartTable }) {
 const TEXT_BUTTON =
   'inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-2xs text-fg-3 hover:bg-surface-2 hover:text-fg aria-pressed:text-fg';
 
+const ICON_BUTTON = 'size-6 rounded-sm text-fg-3';
+
+const plain = (node: ReactNode): string | null =>
+  typeof node === 'string' ? node : typeof node === 'number' ? String(node) : null;
+
+/** The table's rows as "Oct 28: Players 1,204" lines, plain text only. */
+function digestRows(table: ChartTable | undefined): string[] {
+  if (!table) return [];
+  const [first, ...rest] = table.columns;
+  if (!first) return [];
+  return table.rows.flatMap((row) => {
+    const label = plain(row.cells[first.id]);
+    if (label === null) return [];
+    const values = rest.flatMap((c) => {
+      const v = plain(row.cells[c.id]);
+      return v === null ? [] : [`${c.header} ${v}`];
+    });
+    return values.length ? [`${label}: ${values.join(', ')}`] : [];
+  });
+}
+
 /**
  * The frame around every chart: header with title, toolbar and toggles; legend; then the chart,
  * its table, or a compact state line. The focus toggle shows the same chart full-viewport.
@@ -124,14 +156,66 @@ export function ChartFrame({
   table,
   height = 200,
   expandable = true,
+  askTitle,
   className,
   children,
   ...stateProps
 }: ChartFrameProps) {
   const [showTable, setShowTable] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [picked, setPicked] = useState<PickedPoint | null>(null);
   const returnFocus = useReturnFocus(expanded);
   const ready = (stateProps.state ?? 'ready') === 'ready';
+  const asker = useChartAsk();
+  const name = plain(title) ?? askTitle ?? null;
+  const digest = useMemo<ChartDigest | null>(
+    () =>
+      asker && name && ready
+        ? { title: name, subtitle: plain(subtitle) ?? undefined, rows: digestRows(table) }
+        : null,
+    [asker, name, ready, subtitle, table],
+  );
+  useRegisterChart(digest);
+
+  const askButton = digest ? (
+    <button
+      type="button"
+      className={TEXT_BUTTON}
+      onClick={() => asker?.ask(chartQuestion(digest))}
+      title="Ask shipLua about this chart"
+    >
+      <Sparkles aria-hidden className="size-3 text-brand" />
+      Ask
+    </button>
+  ) : null;
+
+  const pickedStrip =
+    digest && picked ? (
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-2 px-2.5 py-1.5 text-xs">
+        <span className="min-w-0 text-fg-2 tabular-nums">{picked.text}</span>
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 font-medium text-fg hover:bg-surface-3"
+            onClick={() => {
+              asker?.ask(chartQuestion(digest, { point: picked.text }));
+              setPicked(null);
+            }}
+          >
+            <Sparkles aria-hidden className="size-3 text-brand" />
+            Why did this happen?
+          </button>
+          <button
+            type="button"
+            className="inline-flex size-6 items-center justify-center rounded-sm text-fg-3 hover:bg-surface-3 hover:text-fg"
+            onClick={() => setPicked(null)}
+            aria-label="Clear the picked point"
+          >
+            <X aria-hidden className="size-3" />
+          </button>
+        </span>
+      </div>
+    ) : null;
 
   const tableToggle =
     ready && table ? (
@@ -150,7 +234,9 @@ export function ChartFrame({
       <DataTableView table={table} />
     ) : (
       <ChartHeightContext.Provider value={fill ? '100%' : height}>
-        <div className={cn(fill && 'h-full min-h-0')}>{children}</div>
+        <ChartPickContext.Provider value={digest ? setPicked : null}>
+          <div className={cn(fill && 'h-full min-h-0')}>{children}</div>
+        </ChartPickContext.Provider>
       </ChartHeightContext.Provider>
     );
 
@@ -163,17 +249,19 @@ export function ChartFrame({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {toolbar}
+          {askButton}
           {tableToggle}
           {expandable && ready ? (
-            <button
-              type="button"
-              className={TEXT_BUTTON}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={ICON_BUTTON}
               onClick={() => setExpanded(true)}
               aria-label="Focus chart"
               title="Focus chart"
             >
               <Maximize2 aria-hidden className="size-3" />
-            </button>
+            </Button>
           ) : null}
         </div>
       </figcaption>
@@ -186,6 +274,7 @@ export function ChartFrame({
         <DataState height={height} {...stateProps}>
           {expanded ? <div style={{ height }} aria-hidden /> : body(false)}
         </DataState>
+        {expanded ? null : pickedStrip}
       </div>
       {expandable ? (
         <Dialog.Root open={expanded} onOpenChange={setExpanded}>
@@ -201,8 +290,10 @@ export function ChartFrame({
                 <div className="flex items-center gap-1">
                   {toolbar}
                   {tableToggle}
-                  <Dialog.Close className={TEXT_BUTTON} aria-label="Close">
-                    <X aria-hidden className="size-3.5" />
+                  <Dialog.Close asChild>
+                    <Button variant="ghost" size="icon" className={ICON_BUTTON} aria-label="Close">
+                      <X aria-hidden className="size-3.5" />
+                    </Button>
                   </Dialog.Close>
                 </div>
               </div>
@@ -213,6 +304,7 @@ export function ChartFrame({
                 </div>
               ) : null}
               <div className="mt-3 min-h-0 flex-1">{body(true)}</div>
+              {pickedStrip}
             </Dialog.Content>
           </Dialog.Portal>
         </Dialog.Root>

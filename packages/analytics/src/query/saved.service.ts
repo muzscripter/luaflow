@@ -1,12 +1,16 @@
 import {
   AppError,
+  FunnelDefinitionSchema,
   type FunnelDefinition,
+  type FunnelStatusDto,
   type SaveAnalysisRequest,
   type SavedAnalysisDto,
 } from '@luaflow/contracts';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import type { MembershipContext } from '@luaflow/orgs';
 import { uuidv7 } from '@luaflow/security';
+import type { PlanFeatureGate } from '../plan-gate.js';
+import { MAX_FUNNEL_STATUSES, funnelStatus } from './funnel-status.js';
 import { assertProject, type AnalyticsAuthorizer } from './types.js';
 
 const NOT_FOUND = 'That saved analysis was not found.';
@@ -28,6 +32,8 @@ export class SavedAnalysesService {
   constructor(
     private readonly db: DatabaseClient,
     private readonly authorizer: AnalyticsAuthorizer,
+    /** The plan's funnel limit; saved analyses of other kinds are not counted. */
+    private readonly gate: PlanFeatureGate,
   ) {}
 
   async list(ctx: MembershipContext, projectId: string): Promise<SavedAnalysisDto[]> {
@@ -44,6 +50,38 @@ export class SavedAnalysesService {
     });
   }
 
+  /** Created / receiving / active for the funnels the member can see (newest first, capped). */
+  async funnelStatuses(
+    ctx: MembershipContext,
+    projectId: string,
+    now: Date = new Date(),
+  ): Promise<FunnelStatusDto[]> {
+    await this.authorizer.assertAllowed(ctx, 'analytics.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      await assertProject(tx, orgId, projectId);
+      const rows = await tx.savedAnalysis.findMany({
+        where: {
+          orgId,
+          projectId,
+          kind: 'FUNNEL',
+          archivedAt: null,
+          ...visibleTo(ctx.membership.userId),
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true, definition: true },
+        take: MAX_FUNNEL_STATUSES,
+      });
+      const out: FunnelStatusDto[] = [];
+      for (const row of rows) {
+        const definition = FunnelDefinitionSchema.safeParse(row.definition);
+        if (!definition.success) continue;
+        out.push(await funnelStatus(tx, orgId, projectId, row.id, definition.data, now));
+      }
+      return out;
+    });
+  }
+
   async create(
     ctx: MembershipContext,
     projectId: string,
@@ -53,6 +91,16 @@ export class SavedAnalysesService {
     const orgId = ctx.org.id;
     return withTenant(this.db, orgId, async (tx) => {
       await assertProject(tx, orgId, projectId);
+      if (input.kind === 'FUNNEL') {
+        await this.gate.assertCanAdd(tx, {
+          orgId,
+          feature: 'funnels',
+          count: (per) =>
+            tx.savedAnalysis.count({
+              where: { orgId, kind: 'FUNNEL', ...(per === 'game' ? { projectId } : {}) },
+            }),
+        });
+      }
       const row = await tx.savedAnalysis.create({
         data: {
           id: uuidv7(),

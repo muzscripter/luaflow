@@ -3,6 +3,7 @@
 import { Command, defaultFilter } from 'cmdk';
 import {
   Boxes,
+  ChartLine,
   Clock,
   CornerDownLeft,
   Library,
@@ -17,6 +18,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
 import { DialogOverlay } from '@/components/ui/dialog';
+import { chartQuestion, useChartAsk, useRegisteredCharts } from '@/components/dash/chart-ask';
 import { useState, type ReactNode } from 'react';
 import { GameIcon } from '@/components/experience/game-icon';
 import { EXPERIENCE_NAV, EXPERIENCE_SEARCH_KEYWORDS } from '@/components/experience/nav';
@@ -69,10 +71,18 @@ function Item({
 
 /**
  * cmdk's ranking, except "Ask Brain" always matches but ranks last, so typing a page name and
- * pressing Enter opens the page; Enter asks only when nothing else matches.
+ * pressing Enter opens the page; Enter asks only when nothing else matches. "Ask about a chart
+ * on this page" also always matches, just above "Ask Brain".
  */
 const rank = (value: string, search: string, keywords?: string[]) =>
-  value.startsWith('ask:') ? 0.0001 : defaultFilter(value, search, keywords);
+  value.startsWith('ask:')
+    ? 0.0001
+    : value.startsWith('chart:')
+      ? Math.max(defaultFilter(value, search, keywords), 0.0002)
+      : defaultFilter(value, search, keywords);
+
+/** The palette offers at most this many charts from the page. */
+const MAX_CHARTS = 3;
 
 const icon = (Icon: LucideIcon) => <Icon aria-hidden className="size-4" />;
 
@@ -96,6 +106,8 @@ export function CommandPalette() {
       : null;
   const logout = useLogout();
   const canAsk = can('agent.run.create');
+  const chartAsk = useChartAsk();
+  const charts = useRegisteredCharts().slice(0, MAX_CHARTS);
   const recent = useRecentlyViewed(paletteOpen);
 
   const run = (action: () => void) => {
@@ -228,7 +240,7 @@ export function CommandPalette() {
                     icon={icon(Boxes)}
                     onSelect={() => go(href('/experiences'))}
                   >
-                    All experiences
+                    All games
                   </Item>
                 </Command.Group>
               ) : null}
@@ -312,6 +324,29 @@ export function CommandPalette() {
                         Switch to {item.org.name}
                       </Item>
                     ))}
+                </Command.Group>
+              ) : null}
+              {chartAsk && charts.length > 0 ? (
+                <Command.Group heading="Charts on this page" className={group}>
+                  {charts.map(({ id, digest }) => (
+                    <Item
+                      key={id}
+                      value={`chart:${id} ${digest.title}`}
+                      keywords={[digest.title, 'chart', 'ask', 'explain', 'why']}
+                      icon={icon(ChartLine)}
+                      onSelect={() =>
+                        run(() => chartAsk.ask(chartQuestion(digest, question ? { question } : {})))
+                      }
+                    >
+                      {question ? (
+                        <>
+                          Ask about “{digest.title}”: <span className="text-fg">{question}</span>
+                        </>
+                      ) : (
+                        <>Explain “{digest.title}”</>
+                      )}
+                    </Item>
+                  ))}
                 </Command.Group>
               ) : null}
               {/* Last, so Enter on a page name opens the page; it is first only when nothing else matches. */}

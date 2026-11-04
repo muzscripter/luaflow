@@ -4,28 +4,15 @@ import { Monitor, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { needsWideScreen } from '@/lib/wide-screen';
 
 /*
- * On a phone, the advanced analytics and management views (funnels, explore, experiments,
- * configs, segments, dashboards...) still work but are built for a wide screen. This says so
- * once, points to Home for the phone-sized overview, and stays hidden from md up.
+ * On a phone, a few views are built around big tables or wide charts (funnels, explore,
+ * experiments, configs, segments, dashboards...). They still work, but this says so once, points
+ * to Home for the phone-sized overview, and stays hidden from md up. Pages made of cards and
+ * KPI tiles (Insights, Engagement, Monetization) read fine on a phone and get no banner.
  */
-const ADVANCED = [
-  '/dashboards',
-  '/explore',
-  '/funnels',
-  '/distributions',
-  '/engagement',
-  '/experiments',
-  '/configs',
-  '/segments',
-  '/monetization',
-  '/anomalies',
-  '/audits',
-  '/analytics',
-  '/operations',
-  '/admin',
-];
 const KEY = 'shiplua:desktop-hint-dismissed';
 
 export function DesktopHint() {
@@ -38,8 +25,7 @@ export function DesktopHint() {
       setDismissed(false);
     }
   }, []);
-  const advanced = ADVANCED.some((segment) => pathname.includes(segment));
-  if (!advanced || dismissed) return null;
+  if (!needsWideScreen(pathname) || dismissed) return null;
   return (
     <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2 text-xs text-fg-2 md:hidden">
       <Monitor className="size-3.5 shrink-0 text-fg-3" aria-hidden />
@@ -53,10 +39,11 @@ export function DesktopHint() {
         </Link>
         .
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         aria-label="Dismiss"
-        className="grid size-6 place-items-center rounded text-fg-3 hover:text-fg"
+        className="size-6 text-fg-3"
         onClick={() => {
           setDismissed(true);
           try {
@@ -67,7 +54,7 @@ export function DesktopHint() {
         }}
       >
         <X className="size-3.5" aria-hidden />
-      </button>
+      </Button>
     </div>
   );
 }

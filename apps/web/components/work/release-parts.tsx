@@ -4,11 +4,13 @@ import type { ReleaseDto, TaskSummaryDto } from '@luaflow/contracts';
 import { Plus } from 'lucide-react';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { cn } from '@/lib/cn';
 import { formText } from '@/lib/form';
 import { daysFrom, formatDay, localToday, taskPrefix, useWorkMutations } from '@/lib/work';
@@ -24,10 +26,10 @@ function segmentOf(task: TaskSummaryDto): Segment {
 }
 
 const SEGMENT_CLASS: Record<Segment, string> = {
-  done: 'bg-fg-2',
-  active: 'bg-accent/70',
+  done: 'bg-status-done',
+  active: 'bg-status-active/70',
   open: 'bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-  blocked: 'bg-warn/80',
+  blocked: 'bg-status-blocked/80',
 };
 
 const SEGMENT_LABEL: Record<Segment, string> = {
@@ -129,7 +131,11 @@ export function TargetDate({ release }: { release: ReleaseDto }) {
   return (
     <span>
       Target {formatDay(release.targetDate)},{' '}
-      <span className={cn(days < 0 ? 'text-danger' : days <= 3 ? 'text-warn' : undefined)}>
+      <span
+        className={cn(
+          days < 0 ? 'text-status-overdue' : days <= 3 ? 'text-status-warn' : undefined,
+        )}
+      >
         {when}
       </span>
     </span>
@@ -146,8 +152,9 @@ export function NewReleaseDialog({
   const { org, csrfToken, can } = useOrg();
   const lookups = useWorkLookups();
   const { createRelease } = useWorkMutations(org.id, csrfToken);
+  const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   if (!can('release.manage')) return null;
 
@@ -165,6 +172,7 @@ export function NewReleaseDialog({
         ...(description ? { description } : {}),
       });
       setOpen(false);
+      toast.success('Update created');
       onCreated?.(release.id);
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -172,9 +180,11 @@ export function NewReleaseDialog({
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('The update was not saved. Check your connection and try again.');
+        setError(
+          friendlyError(caught, 'The update was not saved. Check your connection and try again.'),
+        );
       }
     }
   }
@@ -234,7 +244,7 @@ export function NewReleaseDialog({
               className="font-sans text-sm leading-6"
             />
           </Field>
-          <FormError message={error} />
+          <FormError error={error} />
         </div>
         <DialogFooter pending={createRelease.isPending} submitLabel="Create update" />
       </form>

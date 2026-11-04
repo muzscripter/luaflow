@@ -3,7 +3,12 @@ import { AppError } from '@luaflow/contracts';
 import { createPrismaClient, withTenant, type Organization } from '@luaflow/db';
 import { uuidv7 } from '@luaflow/security';
 import { afterAll, describe, expect, it } from 'vitest';
-import { BillingService, hashBetaCode, type BillingMemberContext } from './billing.service.js';
+import {
+  BillingService,
+  hashBetaCode,
+  type BillingMemberContext,
+  type PurchaseConfirmation,
+} from './billing.service.js';
 import { CreditsService } from './credits.js';
 import { signStripePayload, verifyStripeWebhook, type StripePort } from './stripe.js';
 
@@ -44,9 +49,24 @@ const prices = {
   credits_1000: 'price_c1000',
   credits_3000: 'price_c3000',
 };
-const credits = new CreditsService(db, { clock: () => now });
+// These suites test packs and Stripe on an Individual studio, so give Individual hosted AI here.
+const credits = new CreditsService(db, {
+  clock: () => now,
+  aiTerms: { FREE: { monthlyCredits: 200, setupCredits: 50, hostedTiers: ['lite'] } },
+});
 const allowAll = { assertAllowed: () => Promise.resolve() };
 const billing = new BillingService(db, new AuditLogService(db), allowAll, credits, {
+  stripe: fakeStripe,
+  webhookSecret: SECRET,
+  prices,
+  appUrl: 'http://localhost:3000',
+  metering: true,
+  clock: () => now,
+});
+
+// The real plan terms: Individual has no shipLua AI.
+const realCredits = new CreditsService(db, { clock: () => now });
+const real = new BillingService(db, new AuditLogService(db), allowAll, realCredits, {
   stripe: fakeStripe,
   webhookSecret: SECRET,
   prices,
@@ -134,8 +154,16 @@ describe('BillingService', () => {
       metering: true,
       clock: () => now,
     });
-    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
-    await recreating.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'o@example.com');
+    await recreating.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'o@example.com',
+    );
+    await recreating.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'o@example.com',
+    );
     expect(made).toEqual(['first', String(now.getTime())]);
     const account = await db.billingAccount.findUniqueOrThrow({ where: { orgId } });
     expect(account.stripeCustomerId).toBe(`cus_2_${orgId.slice(-8)}`);
@@ -146,7 +174,7 @@ describe('BillingService', () => {
     const orgId = ctx.org.id;
     const { url } = await billing.checkout(
       ctx,
-      { kind: 'credits', pack: 'credits_1000' },
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
       'owner@example.com',
     );
     expect(url).toContain('checkout.stripe.com');
@@ -192,7 +220,11 @@ describe('BillingService', () => {
     const ctx = await studio();
     const orgId = ctx.org.id;
     calls.length = 0;
-    await billing.checkout(ctx, { kind: 'plan', plan: 'STUDIO' }, 'owner@example.com');
+    await billing.checkout(
+      ctx,
+      { kind: 'plan', plan: 'STUDIO', startNow: true },
+      'owner@example.com',
+    );
     expect(calls).toEqual(['customer', 'checkout:STUDIO:7']);
     const customer = `cus_${orgId.slice(-12)}`;
     const start = Math.floor(now.getTime() / 1000);
@@ -242,7 +274,7 @@ describe('BillingService', () => {
 
     // A second plan checkout is refused while the subscription is live.
     await expect(
-      billing.checkout(ctx, { kind: 'plan', plan: 'CREATOR' }, 'owner@example.com'),
+      billing.checkout(ctx, { kind: 'plan', plan: 'CREATOR', startNow: true }, 'owner@example.com'),
     ).rejects.toMatchObject({ code: 'conflict' });
 
     // A failed renewal keeps the plan through the grace period.
@@ -255,7 +287,11 @@ describe('BillingService', () => {
   it('pauses AI on a dispute without touching studio data', async () => {
     const ctx = await studio();
     const orgId = ctx.org.id;
-    await billing.checkout(ctx, { kind: 'credits', pack: 'credits_3000' }, 'owner@example.com');
+    await billing.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_3000', startNow: true },
+      'owner@example.com',
+    );
     const customer = `cus_${orgId.slice(-12)}`;
     await deliver(
       send('checkout.session.completed', {
@@ -399,7 +435,192 @@ describe('BillingService', () => {
     expect(overview.payments).toEqual({ enabled: false, mode: null, portal: false });
     expect(overview.plans.every((plan) => !plan.purchasable)).toBe(true);
     await expect(
-      off.checkout(ctx, { kind: 'credits', pack: 'credits_1000' }, 'a@example.com'),
+      off.checkout(ctx, { kind: 'credits', pack: 'credits_1000', startNow: true }, 'a@example.com'),
     ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('sells no credit packs to a plan without shipLua AI, and does once it has it', async () => {
+    const ctx = await studio();
+    const overview = await real.overview(ctx);
+    expect(overview.packs.length).toBeGreaterThan(0);
+    expect(overview.packs.every((pack) => !pack.purchasable)).toBe(true);
+    const before = calls.length;
+    await expect(
+      real.checkout(
+        ctx,
+        { kind: 'credits', pack: 'credits_1000', startNow: true },
+        'a@example.com',
+      ),
+    ).rejects.toMatchObject({
+      code: 'plan_limit_reached',
+      message: expect.stringContaining('use your own AI key'),
+    });
+    expect(calls.length).toBe(before);
+
+    // Beta testers keep shipLua AI on Individual, so packs are on sale again.
+    const code = `BETA-${uuidv7().slice(-8).toUpperCase()}`;
+    await db.betaCode.create({
+      data: {
+        id: uuidv7(),
+        codeHash: hashBetaCode(code),
+        prefix: code.slice(0, 6),
+        label: 'Test cohort',
+        credits: 500,
+        maxUses: 1,
+        createdById: ctx.membership.userId,
+      },
+    });
+    await real.redeemCode(ctx, code);
+    expect((await real.overview(ctx)).packs.every((pack) => pack.purchasable)).toBe(true);
+  });
+
+  it('leaves a credits gift unclaimed on a plan without shipLua AI', async () => {
+    const buyer = await studio();
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = () =>
+      Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+    const code = `GIFT${part()}${part()}`;
+    const giftId = uuidv7();
+    await db.giftCode.create({
+      data: {
+        id: giftId,
+        code,
+        kind: 'CREDITS',
+        credits: 1000,
+        amountCents: 1000,
+        status: 'PAID',
+        buyerOrgId: buyer.org.id,
+        buyerUserId: buyer.membership.userId,
+      },
+    });
+    const friend = await studio();
+    await expect(real.redeemCode(friend, code)).rejects.toMatchObject({
+      code: 'plan_limit_reached',
+      message: expect.stringContaining('The code stays unused'),
+    });
+    expect(await db.giftCode.findUniqueOrThrow({ where: { id: giftId } })).toMatchObject({
+      status: 'PAID',
+      redeemedOrgId: null,
+    });
+    expect((await balance(friend.org.id)).PURCHASED).toBe(0);
+
+    // A studio on a plan with shipLua AI can still redeem the same code.
+    const pro = await studio();
+    await withTenant(db, pro.org.id, (tx) =>
+      tx.billingAccount.create({
+        data: {
+          orgId: pro.org.id,
+          plan: 'CREATOR',
+          status: 'ACTIVE',
+          periodStart: now,
+          periodEnd: new Date(now.getTime() + 30 * 86_400_000),
+        },
+      }),
+    );
+    expect(await real.redeemCode(pro, code)).toMatchObject({ kind: 'credits', credits: 1000 });
+  });
+
+  it('keeps purchased credits spendable after a downgrade, without reopening sales', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    expect(await withTenant(db, orgId, (tx) => realCredits.hostedModelAccess(tx, orgId))).toEqual({
+      plan: 'FREE',
+      tiers: [],
+      unrestricted: false,
+    });
+    await withTenant(db, orgId, (tx) =>
+      realCredits.grant(tx, orgId, {
+        kind: 'PURCHASED',
+        amount: 300,
+        source: 'test:pack',
+        expiresAt: new Date(now.getTime() + 365 * 86_400_000),
+        reason: 'Bought on Pro',
+        actorUserId: ctx.membership.userId,
+      }),
+    );
+    expect(
+      await withTenant(db, orgId, (tx) => realCredits.hostedModelAccess(tx, orgId)),
+    ).toMatchObject({ plan: 'FREE', tiers: ['lite'] });
+    expect(
+      await withTenant(db, orgId, (tx) => realCredits.planModelAccess(tx, orgId)),
+    ).toMatchObject({ tiers: [] });
+    expect((await real.overview(ctx)).packs.every((pack) => !pack.purchasable)).toBe(true);
+  });
+});
+
+describe('start-now purchase confirmation', () => {
+  const sent: PurchaseConfirmation[] = [];
+  const confirming = new BillingService(db, new AuditLogService(db), allowAll, credits, {
+    stripe: fakeStripe,
+    webhookSecret: SECRET,
+    prices,
+    appUrl: 'http://localhost:3000',
+    metering: true,
+    clock: () => now,
+    confirmPurchase: (confirmation) => {
+      sent.push(confirmation);
+      return Promise.resolve();
+    },
+  });
+  const post = ({ body, signature }: { body: string; signature: string }) =>
+    confirming.handleWebhook(body, signature);
+
+  it('confirms a paid credits checkout to the member who started it, once', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    await confirming.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'owner@example.com',
+    );
+    const paid = {
+      id: 'cs_test_1',
+      object: 'checkout.session',
+      mode: 'payment',
+      payment_status: 'paid',
+      customer: `cus_${orgId.slice(-12)}`,
+      currency: 'usd',
+      amount_total: 1000,
+      payment_intent: `pi_${uuidv7().slice(-12)}`,
+      metadata: { org_id: orgId, item: 'credits_1000', start_now_consent: 'start-now-2026-11-01' },
+    };
+    const event = send('checkout.session.completed', paid);
+    expect(await post(event)).toEqual({ status: 'processed' });
+    expect(await post(event)).toEqual({ status: 'duplicate' });
+    const mine = sent.filter((confirmation) => confirmation.orgId === orgId);
+    expect(mine).toEqual([
+      expect.objectContaining({
+        buyerUserId: ctx.membership.userId,
+        kind: 'credits',
+        label: '1,000 credits',
+        amountUsd: 10,
+        trial: false,
+        consentVersion: 'start-now-2026-11-01',
+      }),
+    ]);
+  });
+
+  it('sends nothing for a checkout without the start-now field', async () => {
+    const ctx = await studio();
+    const orgId = ctx.org.id;
+    await confirming.checkout(
+      ctx,
+      { kind: 'credits', pack: 'credits_1000', startNow: true },
+      'owner@example.com',
+    );
+    await post(
+      send('checkout.session.completed', {
+        id: `cs_${uuidv7()}`,
+        object: 'checkout.session',
+        mode: 'payment',
+        payment_status: 'paid',
+        customer: `cus_${orgId.slice(-12)}`,
+        currency: 'usd',
+        amount_total: 1000,
+        payment_intent: `pi_${uuidv7().slice(-12)}`,
+        metadata: { org_id: orgId, item: 'credits_1000' },
+      }),
+    );
+    expect(sent.some((confirmation) => confirmation.orgId === orgId)).toBe(false);
   });
 });

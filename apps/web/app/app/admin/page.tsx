@@ -16,6 +16,7 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { formText } from '@/lib/form';
 import { isApiError, useMe } from '@/lib/queries';
+import { AuditTab, IntegrationsTab, UserPanel, WaitlistTab } from './ops-tabs';
 
 // Internal tools for the shipLua team. The API re-checks admin access on every request;
 // this page only decides what to draw.
@@ -180,7 +181,16 @@ type BetaCodeRow = {
   disabled: boolean;
 };
 
-const TABS = ['Overview', 'Studios', 'Users', 'Invites & beta', 'AI and payments'] as const;
+const TABS = [
+  'Overview',
+  'Waitlist',
+  'Studios',
+  'Users',
+  'Invites & beta',
+  'Integrations',
+  'AI and payments',
+  'Audit log',
+] as const;
 type TabName = (typeof TABS)[number];
 
 const usd = (value: number) =>
@@ -274,6 +284,9 @@ export default function AdminPage() {
             </>
           ) : null}
           {tab === 'AI and payments' ? <AiTab csrfToken={csrfToken} /> : null}
+          {tab === 'Waitlist' ? <WaitlistTab csrfToken={csrfToken} /> : null}
+          {tab === 'Integrations' ? <IntegrationsTab csrfToken={csrfToken} /> : null}
+          {tab === 'Audit log' ? <AuditTab /> : null}
         </div>
       </PageBody>
     </>
@@ -1373,7 +1386,15 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
             {(users.data ?? []).map((row) => (
               <tr key={row.id} className="border-t border-line">
                 <td className="px-4 py-2">
-                  {row.displayName} <span className="text-fg-3">{row.email}</span>
+                  <button
+                    type="button"
+                    className="text-left underline-offset-4 hover:underline"
+                    aria-pressed={openId === row.id}
+                    onClick={() => setOpenId(openId === row.id ? null : row.id)}
+                  >
+                    {row.displayName}
+                  </button>{' '}
+                  <span className="text-fg-3">{row.email}</span>
                   {row.isAdmin ? <Tag className="ml-2">Admin</Tag> : null}
                 </td>
                 <td className="px-4 py-2 text-fg-2">
@@ -1406,6 +1427,7 @@ function UsersTab({ csrfToken }: { csrfToken: string }) {
         </table>
       </Panel>
       {openId ? <UserSessions userId={openId} csrfToken={csrfToken} /> : null}
+      {openId ? <UserPanel id={openId} csrfToken={csrfToken} /> : null}
       <IpBans csrfToken={csrfToken} />
     </div>
   );

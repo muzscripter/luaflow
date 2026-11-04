@@ -221,7 +221,10 @@ export const FunnelQuerySchema = z
     definition: FunnelDefinitionSchema,
     from: Day,
     to: Day,
-    split: z.enum(['none', 'platform', 'country', 'build']).default('none'),
+    /** start_day / start_week group players by when they did step 1 (cohorts). */
+    split: z
+      .enum(['none', 'platform', 'country', 'build', 'start_day', 'start_week'])
+      .default('none'),
     segmentId: IdSchema.optional(),
   })
   .strict();
@@ -248,6 +251,36 @@ export const FunnelResultSchema = z.object({
   meta: z.object({ isDemo: z.boolean(), notes: z.array(z.string()) }),
 });
 export type FunnelResultDto = z.infer<typeof FunnelResultSchema>;
+
+/**
+ * Where a saved funnel stands, from its LIVE events over the last week:
+ * created (no step seen), receiving (some events, fewer than the threshold or a step never seen),
+ * active (step 1 reached the threshold and every step has been seen).
+ */
+export const FUNNEL_STATES = ['created', 'receiving', 'active'] as const;
+export const FunnelStateSchema = z.enum(FUNNEL_STATES);
+export type FunnelState = z.infer<typeof FunnelStateSchema>;
+/** Step 1 events in the window that make a funnel active. */
+export const FUNNEL_ACTIVE_THRESHOLD = 50;
+export const FUNNEL_STATUS_DAYS = 7;
+
+export const FunnelStatusSchema = z.object({
+  analysisId: IdSchema,
+  state: FunnelStateSchema,
+  /** Events per step in the window, counted up to FUNNEL_ACTIVE_THRESHOLD. */
+  stepEvents: z.array(z.number().int()),
+  lastEventAt: z.iso.datetime().nullable(),
+});
+export type FunnelStatusDto = z.infer<typeof FunnelStatusSchema>;
+
+/** Pure rule behind FunnelStatusDto.state, shared by the API and tests. */
+export function funnelState(stepEvents: readonly number[]): FunnelState {
+  if (stepEvents.every((n) => n === 0)) return 'created';
+  const first = stepEvents[0] ?? 0;
+  return first >= FUNNEL_ACTIVE_THRESHOLD && stepEvents.every((n) => n > 0)
+    ? 'active'
+    : 'receiving';
+}
 
 // ───────────── Retention and cohorts ─────────────
 
@@ -462,6 +495,12 @@ export const AnomalySchema = z.object({
   impact: z.enum(['good', 'bad', 'neutral']),
   status: z.enum(['OPEN', 'ACKNOWLEDGED', 'RESOLVED']),
   detectedAt: z.iso.datetime(),
+  /**
+   * `day`: one unusual day against the trailing 28 (score is a robust z-score). `decline`: the
+   * last 7 days' average against the 7 before (value and expected are averages, score is the
+   * relative change, e.g. -0.27).
+   */
+  kind: z.enum(['day', 'decline']),
 });
 export type AnomalyDto = z.infer<typeof AnomalySchema>;
 
@@ -511,3 +550,74 @@ export function chartQuery(chart: ShowChart, drawnAt: Date): AnalyticsQuery {
     environment: 'LIVE',
   };
 }
+
+// ───────────── First 10 minutes ─────────────
+
+export const FirstMinutesQuerySchema = z.object({ from: Day, to: Day }).strict();
+export type FirstMinutesQuery = z.infer<typeof FirstMinutesQuerySchema>;
+
+export const FirstMinutesStepSchema = z.object({
+  label: z.string(),
+  /** New players who reached this step on the most common path. */
+  players: z.number().int(),
+  /** Of those, how many did nothing tracked after it in their first 10 minutes. */
+  leftHere: z.number().int(),
+});
+
+export const FirstMinutesResultSchema = z.object({
+  /** New players (first seen in the range) whose first 10 minutes were read. */
+  players: z.number().int(),
+  /** True when only the first players were read, to keep the query fast. */
+  sampled: z.boolean(),
+  /** The most common path, step by step, with the drop at each step. */
+  steps: z.array(FirstMinutesStepSchema),
+  /** The top full paths and how many players took each. */
+  paths: z.array(z.object({ steps: z.array(z.string()), players: z.number().int() })),
+  /** Median distinct steps a new player's first 10 minutes shows. */
+  medianSteps: z.number(),
+  /** Too few tracked events to read paths well: suggest events to add. */
+  tooFewEvents: z.boolean(),
+});
+export type FirstMinutesResultDto = z.infer<typeof FirstMinutesResultSchema>;
+
+// ───────────── Price simulator ─────────────
+
+export const PriceSimQuerySchema = z.object({ from: Day, to: Day }).strict();
+export type PriceSimQuery = z.infer<typeof PriceSimQuerySchema>;
+
+/** Lifetime Robux a buyer has spent in this game: under 500, 500 to 4,999, 5,000 and up. */
+export const SpenderTierSchema = z.enum(['light', 'regular', 'big']);
+export type SpenderTier = z.infer<typeof SpenderTierSchema>;
+export const PricePlatformSchema = z.enum(['desktop', 'mobile', 'console', 'other']);
+export const PriceRegionSchema = z.enum(['na', 'europe', 'latam', 'apac', 'other']);
+
+/** Buyers of one product who share a tier, platform, region and highest single purchase. */
+export const PriceBuyerGroupSchema = z.object({
+  tier: SpenderTierSchema,
+  platform: PricePlatformSchema,
+  region: PriceRegionSchema,
+  /** The most Robux this buyer paid for any single purchase in the game, rounded. */
+  maxPaid: z.number().int(),
+  buyers: z.number().int(),
+});
+export type PriceBuyerGroupDto = z.infer<typeof PriceBuyerGroupSchema>;
+
+export const PriceSimProductSchema = z.object({
+  name: z.string(),
+  productType: z.enum(['gamepass', 'devproduct', 'subscription', 'other']),
+  productId: z.string().nullable(),
+  /** The price most buyers paid in the range, in Robux. */
+  price: z.number().int(),
+  purchases: z.number().int(),
+  buyers: z.number().int(),
+  groups: z.array(PriceBuyerGroupSchema),
+});
+export type PriceSimProductDto = z.infer<typeof PriceSimProductSchema>;
+
+export const PriceSimResultSchema = z.object({
+  /** Distinct players who bought anything in the range (SDK purchase events). */
+  payers: z.number().int(),
+  /** The top products by Robux, each with its buyers grouped. */
+  products: z.array(PriceSimProductSchema),
+});
+export type PriceSimResultDto = z.infer<typeof PriceSimResultSchema>;

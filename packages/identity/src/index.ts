@@ -10,8 +10,20 @@ export {
   type PendingMfa,
   type SignupGate,
 } from './identity.service.js';
+export {
+  LoginGate,
+  revokeTrustedDevices,
+  type HumanCheck,
+  type IssuedDevice,
+  type LoginGateOptions,
+} from './login-gate.js';
 export { toUserDto } from './mappers.js';
 export type { Clock } from './clock.js';
+export {
+  PolicyService,
+  type PolicyServiceOptions,
+  type PolicyAcceptanceVersions,
+} from './policy.service.js';
 export {
   AccountEmailService,
   type AccountEmailOptions,
@@ -39,3 +51,8 @@ export {
   type OidcClientOptions,
 } from './oidc.js';
 export { PasskeyService, type PasskeyOptions } from './passkey.service.js';
+export {
+  AccountChangeService,
+  type AccountChangeNotifier,
+  type AccountChangeOptions,
+} from './account-change.service.js';

@@ -15,7 +15,7 @@ import {
   segmentQueryFilter,
 } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService, ReferralService, StaffAccess } from '@luaflow/billing';
+import { CreditsService, FeatureLimits, ReferralService, StaffAccess } from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -27,7 +27,7 @@ import {
 } from '@luaflow/health';
 import { FixService, ReviewService, createReviewModel } from '@luaflow/review';
 import { AppError } from '@luaflow/contracts';
-import { assertRestrictedDatabaseRole, createPrismaClient } from '@luaflow/db';
+import { assertRestrictedDatabaseRole, createPrismaClient, withTenant } from '@luaflow/db';
 import {
   BullMqTransport,
   JOBS,
@@ -58,7 +58,7 @@ import { EnvelopeEncryptor, LocalDevKms, SecretKeyKms, uuidv7 } from '@luaflow/s
 import { WorkService } from '@luaflow/work';
 import { Worker } from 'bullmq';
 import { handlers } from './handlers.js';
-import { sweep } from './sweep.js';
+import { resendLostJobs, sweep } from './sweep.js';
 import { createSystemQueue } from './system-queue.js';
 
 const SYSTEM_QUEUE = 'system';
@@ -70,6 +70,8 @@ const workerCannotActForUsers = {
     Promise.reject(new AppError('forbidden', 'Not available in the worker.')),
 };
 const SWEEP_EVERY_MS = 15 * 60_000;
+/** How often lost queue messages are re-sent; people wait on these, so it is short. */
+const RESEND_EVERY_MS = 2 * 60_000;
 /** How often scheduled agents are checked; a period is never started twice. */
 const AGENT_TICK_MS = 5 * 60_000;
 /** How often stored Roblox metrics are checked for staleness; each metric has its own refresh age. */
@@ -218,6 +220,8 @@ async function main() {
   const agents = new AgentsService(db, new AuditLogService(db), policy, {
     model: agentModel,
     roster: createModelRoster(agentSettings, config.nodeEnv, agentModel),
+    modelAccessForOrg: (orgId) =>
+      withTenant(db, orgId, (tx) => credits.hostedModelAccess(tx, orgId)),
     tools: buildTools(
       {
         work,
@@ -230,7 +234,12 @@ async function main() {
         analytics: analyticsAgentTools({
           query: new AnalyticsQueryService(db, policy, { segments: segmentQueryFilter() }),
           anomalies: new AnomaliesService(db, policy),
-          experiments: new ExperimentsService(db, policy, new AuditLogService(db)),
+          experiments: new ExperimentsService(
+            db,
+            policy,
+            new AuditLogService(db),
+            new FeatureLimits({ overrides: config.billing.featureLimits }),
+          ),
           sdk: new SdkService(db, policy, new AuditLogService(db)),
           feedback: new GameFeedbackService(db, policy, new AuditLogService(db)),
         }),
@@ -267,6 +276,11 @@ async function main() {
   // Housekeeping runs on one schedule shared by every worker replica.
   const system = createSystemQueue(connection);
   await system.upsertJobScheduler('sweep', { every: SWEEP_EVERY_MS }, { name: 'sweep' });
+  await system.upsertJobScheduler(
+    'jobs-resend',
+    { every: RESEND_EVERY_MS },
+    { name: 'jobs-resend' },
+  );
   await system.upsertJobScheduler('agents-tick', { every: AGENT_TICK_MS }, { name: 'agents-tick' });
   await system.upsertJobScheduler(
     'insights-tick',
@@ -339,15 +353,26 @@ async function main() {
         if (queued > 0) logger.info({ queued }, 'insights refreshes queued');
         return;
       }
+      if (job.name === 'jobs-resend') {
+        const resent = await resendLostJobs(db, jobRuns);
+        if (resent > 0) logger.info({ resent }, 'lost jobs re-sent');
+        return;
+      }
       if (job.name === 'agents-tick') {
         const started = await agents.runDueSchedules();
         if (started > 0) logger.info({ started }, 'scheduled agent runs started');
         return;
       }
-      const result = await sweep(db, jobRuns, {
-        eraseExpired: async (orgId, now) =>
-          (await review.eraseExpired(orgId, now)) + (await fixes.eraseExpired(orgId, now)),
-      });
+      const result = await sweep(
+        db,
+        jobRuns,
+        {
+          eraseExpired: async (orgId, now) =>
+            (await review.eraseExpired(orgId, now)) + (await fixes.eraseExpired(orgId, now)),
+        },
+        new Date(),
+        agents,
+      );
       const creditHoldsReturned = await credits.sweepExpiredHolds();
       const referralsPaid = await referrals.payDue();
       const analytics = await analyticsUpkeep.run();

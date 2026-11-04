@@ -85,6 +85,64 @@ export function passwordResetEmail(input: {
   );
 }
 
+export function emailChangeEmail(input: {
+  to: string;
+  name: string;
+  url: string;
+  validForMs: number;
+}) {
+  const minutes = Math.round(input.validForMs / 60_000);
+  return message(
+    'email_change',
+    input.to,
+    'Confirm your new email for shipLua',
+    `Confirm your new email, ${input.name}`,
+    [
+      `Someone asked to move a shipLua account to ${input.to}. If it was you, confirm below. The link works once and expires in ${minutes} minutes.`,
+      'If you did not ask for this, ignore this email; nothing changes.',
+    ],
+    { label: 'Confirm new email', url: input.url },
+  );
+}
+
+/** Sent to the old address after a password or email change, so a takeover is noticed. */
+export function accountChangedEmail(input: {
+  to: string;
+  name: string;
+  change: 'password' | 'email' | 'email_requested';
+  newEmail?: string;
+  url: string;
+}) {
+  const address = input.newEmail ?? 'a new address';
+  const copy = {
+    password: {
+      subject: 'Your shipLua password was changed',
+      what: 'The password for your shipLua account was changed. Other devices were signed out.',
+    },
+    email: {
+      subject: 'Your shipLua email was changed',
+      what: `The email for your shipLua account was changed to ${address}. Emails will go there from now on.`,
+    },
+    email_requested: {
+      subject: 'Someone asked to change your shipLua email',
+      what: `Someone signed in to your shipLua account asked to change its email to ${address}. It changes only if the link sent there is opened within an hour.`,
+    },
+  }[input.change];
+  return message(
+    'account_change',
+    input.to,
+    copy.subject,
+    `Account change, ${input.name}`,
+    [
+      copy.what,
+      input.change === 'email_requested'
+        ? 'If this was not you, reset your password now. That cancels the change. Then email support@shiplua.com so we can secure the account.'
+        : 'If this was not you, reset your password now and email support@shiplua.com so we can secure the account.',
+    ],
+    { label: 'Reset password', url: input.url },
+  );
+}
+
 export function newSignInEmail(input: {
   to: string;
   name: string;
@@ -184,6 +242,39 @@ const day = (date: Date) =>
     timeZone: 'UTC',
   });
 
+/**
+ * The lasting copy of the "start now" request a buyer ticks at a plan or credits checkout
+ * (EU/UK consumer law asks for confirmation on a durable medium). Keep in step with the
+ * checkbox in apps/web/components/billing/start-now-consent.tsx and the refund policy.
+ */
+export function purchaseConfirmationEmail(input: {
+  to: string;
+  orgName: string;
+  /** "the Pro plan" or "1,000 credits". */
+  what: string;
+  amountUsd: number;
+  trial: boolean;
+  purchasedAt: Date;
+  consentVersion: string;
+  url: string;
+}) {
+  const charged = input.trial
+    ? 'Your free trial has started. Nothing was charged today; the plan price is charged when the trial ends unless you cancel first.'
+    : `You paid $${input.amountUsd.toFixed(2)} on ${day(input.purchasedAt)}.`;
+  return message(
+    'billing',
+    input.to,
+    `Your shipLua purchase: ${input.what}`,
+    `Thanks for buying ${input.what}`,
+    [
+      `${input.orgName} now has ${input.what}. ${charged}`,
+      'At checkout you asked us to start straight away. If you are a consumer in the EU or UK, you can still withdraw within 14 days of the purchase. Because it started straight away, a refund then covers only the part you have not used: credits left from the purchase, or the days left in the plan period.',
+      `To withdraw or ask about a refund, email billing@shiplua.com. Keep this email as your record of the request (reference ${input.consentVersion}).`,
+    ],
+    { label: 'Open billing', url: input.url },
+  );
+}
+
 export function paymentFailedEmail(input: {
   to: string;
   orgName: string;
@@ -269,5 +360,20 @@ export function lowCreditsEmail(input: {
       'Tasks, releases and connected AI tools keep working without credits; only hosted AI jobs need them.',
     ],
     { label: 'See usage', url: input.url },
+  );
+}
+
+/** The shipLua team approved a waitlist request: an invite only this address can use. */
+export function betaInviteEmail(input: { to: string; name: string; url: string; expiresAt: Date }) {
+  return message(
+    'invitation',
+    input.to,
+    'You’re invited to the shipLua beta',
+    `You’re in, ${input.name}`,
+    [
+      'Thanks for asking to join shipLua. Your invite is ready.',
+      `Create your account with this email address. The invite works once and expires on ${input.expiresAt.toUTCString()}.`,
+    ],
+    { label: 'Create your account', url: input.url },
   );
 }

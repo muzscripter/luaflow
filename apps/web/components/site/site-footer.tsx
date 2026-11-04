@@ -6,13 +6,11 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { href: '/features', label: 'Features' },
-      { href: '/#brain', label: 'Brain demo' },
       { href: '/research', label: 'Intelligence Lab' },
-      { href: '/#market', label: 'Market' },
-      { href: '/#benchmark', label: 'RobloxBench' },
+      { href: '/market', label: 'Market' },
       { href: '/roadmap', label: 'Roadmap' },
       { href: '/docs/ai-tools', label: 'Coding agents' },
-      { href: '/experiences', label: 'Experiences' },
+      { href: '/experiences', label: 'Games' },
       { href: '/pricing', label: 'Pricing' },
     ],
   },
@@ -20,9 +18,8 @@ const COLUMNS = [
     title: 'Developers',
     links: [
       { href: '/docs', label: 'Documentation' },
-      { href: '/docs/exporting-your-place', label: 'Exporting a place' },
+      { href: '/docs/first-audit', label: 'Code reviews' },
       { href: '/docs/rules', label: 'Rule reference' },
-      { href: '/research/robloxbench', label: 'RobloxBench' },
     ],
   },
   {
@@ -31,7 +28,10 @@ const COLUMNS = [
       { href: '/security', label: 'Security model' },
       { href: '/docs/data-handling', label: 'Data handling' },
       { href: '/privacy', label: 'Privacy policy' },
+      { href: '/data-use', label: 'Data use' },
       { href: '/terms', label: 'Terms of service' },
+      { href: '/refunds', label: 'Refunds' },
+      { href: '/cookies', label: 'Cookies' },
       { href: '/status', label: 'Status' },
       { href: '/changelog', label: 'Changelog' },
       { href: '/contact', label: 'Contact' },
@@ -54,12 +54,12 @@ export function SiteFooter() {
         {COLUMNS.map((column) => (
           <div key={column.title}>
             <p className="text-sm text-fg-3">{column.title}</p>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-3">
               {column.links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm font-medium text-fg-2 transition-colors hover:text-fg"
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-fg-2 transition-colors hover:text-fg"
                   >
                     {link.label}
                   </Link>
@@ -70,7 +70,7 @@ export function SiteFooter() {
         ))}
       </div>
       <div className="site-rule mx-auto max-w-[1200px]" />
-      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-fg-3 sm:px-6">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs text-fg-2 sm:px-6">
         <span>© {new Date().getFullYear()} shipLua</span>
         <span className="text-fg-4">Early access</span>
         <p className="w-full text-fg-4">

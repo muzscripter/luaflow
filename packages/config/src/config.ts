@@ -21,6 +21,11 @@ const AiTermsEntrySchema = z
     cliChat: z.boolean().optional(),
     setupCredits: z.number().int().min(0).max(100_000).optional(),
     hardSpendCap: z.number().int().min(0).max(10_000_000).nullable().optional(),
+    cliMessages: z.number().int().min(0).max(1_000_000).optional(),
+    hostedTiers: z
+      .array(z.enum(['lite', 'plus', 'max']))
+      .max(3)
+      .optional(),
   })
   .strict();
 const AiPlanTermsSchema = z
@@ -63,8 +68,28 @@ const EnvSchema = z.object({
     .min(1)
     .max(24 * 30)
     .default(24 * 7),
+  // Optional pepper mixed into SHA-256 of client IPs on policy-acceptance proof rows.
+  POLICY_IP_HASH_PEPPER: z.string().max(128).optional(),
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
   GLOBAL_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100_000).default(300),
+  // Login flood protection: Cloudflare Turnstile keys (both or neither) and when to ask for it.
+  TURNSTILE_SITE_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  TURNSTILE_SECRET_KEY: z
+    .string()
+    .optional()
+    .transform((value) => value?.trim() || undefined),
+  /** Failed sign-ins across all accounts per window that turn the human check on for everyone. */
+  LOGIN_CHALLENGE_GLOBAL_FAILURES: z.coerce.number().int().min(1).max(1_000_000).default(50),
+  /** Failed sign-ins for one email per window before that email needs the human check. */
+  LOGIN_CHALLENGE_EMAIL_FAILURES: z.coerce.number().int().min(1).max(100).default(3),
+  LOGIN_CHALLENGE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  TRUSTED_DEVICE_DAYS: z.coerce.number().int().min(1).max(400).default(90),
+  /** Argon2 hashes at once per API process, and callers allowed to wait for one. */
+  PASSWORD_HASH_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
+  PASSWORD_HASH_QUEUE: z.coerce.number().int().min(0).max(1000).default(16),
   /** BullMQ jobs each worker process runs at once, across every queue. Keep low on Starter. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
   // Error reporting (Sentry). Off when unset. Only errors are sent, stripped of request data.
@@ -216,7 +241,7 @@ const EnvSchema = z.object({
       }
     }),
   // Hosted-AI terms per plan, replacing the defaults in packages/billing/src/ai-access.ts:
-  // {"FREE":{"setupCredits":50,"hardSpendCap":500},"CREATOR":{"monthlyCredits":1000,"cliChat":true}}
+  // {"FREE":{"setupCredits":50,"hardSpendCap":500,"cliMessages":30},"CREATOR":{"monthlyCredits":1000}}
   AI_PLAN_TERMS: z
     .string()
     .optional()
@@ -228,6 +253,56 @@ const EnvSchema = z.object({
         ctx.addIssue({
           code: 'custom',
           message: 'AI_PLAN_TERMS must be JSON like {"FREE":{"setupCredits":50,"cliChat":false}}',
+        });
+        return z.NEVER;
+      }
+    }),
+  // Which shipLua tier (lite | plus | max) each hosted model id sits in, e.g.
+  // {"claude-haiku-5-5":"lite"}. Unlisted models follow their family (Haiku Lite, Sonnet Plus,
+  // Opus/Fable Max), so a new provider's model can join a tier without a code change.
+  AI_MODEL_TIERS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      try {
+        return z
+          .record(z.string().min(1).max(100), z.enum(['lite', 'plus', 'max']))
+          .parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'AI_MODEL_TIERS must be JSON like {"claude-haiku-5-5":"lite"}',
+        });
+        return z.NEVER;
+      }
+    }),
+  // Count limits per plan on things that cost to run, e.g.
+  // {"FREE":{"funnels":{"max":1,"per":"studio"}},"CREATOR":{"experiments":{"max":5,"per":"game"}}}.
+  PLAN_FEATURE_LIMITS: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (!value?.trim()) return {};
+      const cap = z
+        .object({ max: z.number().int().min(0).max(10_000), per: z.enum(['studio', 'game']) })
+        .strict();
+      const entry = z.object({ funnels: cap.optional(), experiments: cap.optional() }).strict();
+      try {
+        return z
+          .object({
+            FREE: entry.optional(),
+            CREATOR: entry.optional(),
+            STUDIO: entry.optional(),
+            STUDIO_PRO: entry.optional(),
+          })
+          .strict()
+          .parse(JSON.parse(value));
+      } catch {
+        ctx.addIssue({
+          code: 'custom',
+          message:
+            'PLAN_FEATURE_LIMITS must be JSON like {"FREE":{"funnels":{"max":1,"per":"studio"}}}',
         });
         return z.NEVER;
       }
@@ -256,6 +331,11 @@ const EnvSchema = z.object({
 
   // Platform administrators (the shipLua team), by verified email. Empty means no /admin access.
   PLATFORM_ADMIN_EMAILS: commaList.pipe(z.array(z.email())).default([]),
+
+  // Who may create an account when the admin "invite-only" switch has never been set:
+  // "invite" (default) needs an invite code, "open" lets anyone sign up. The admin switch
+  // overrides it once set. Platform admins can always create their own account.
+  REGISTRATION: z.enum(['invite', 'open']).default('invite'),
 });
 
 type Env = z.infer<typeof EnvSchema>;
@@ -268,7 +348,19 @@ export interface AppConfig {
   redisUrl: string | undefined;
   webOrigins: readonly string[];
   session: { cookieSecure: boolean; ttlDays: number; idleTimeoutHours: number };
+  /** Pepper for hashing client IPs on policy-acceptance rows (never log this). */
+  policyIpHashPepper: string | undefined;
   rateLimits: { loginPerMinute: number; globalPerMinute: number };
+  /** Human check and Argon2 limits for sign-in. No Turnstile keys = rate limits only. */
+  loginGate: {
+    turnstile: { siteKey: string; secretKey: string } | null;
+    globalFailures: number;
+    emailFailures: number;
+    windowMinutes: number;
+    trustedDeviceDays: number;
+    hashConcurrency: number;
+    hashQueue: number;
+  };
   /** Max concurrent BullMQ jobs per worker process (each queue shares this cap). */
   workerConcurrency: number;
   logLevel: Env['LOG_LEVEL'];
@@ -303,6 +395,8 @@ export interface AppConfig {
     model: string;
     /** Models a member may pick per conversation, the default first. */
     models: string[];
+    /** shipLua tier per model id (AI_MODEL_TIERS); unlisted models follow their family. */
+    modelTiers: Record<string, 'lite' | 'plus' | 'max'>;
   };
   site: {
     contactInbox: string | undefined;
@@ -322,6 +416,13 @@ export interface AppConfig {
     >;
     /** Per-plan hosted-AI terms: allowance, CLI chat, setup credit, hard spend cap. */
     aiTerms: z.infer<typeof AiPlanTermsSchema>;
+    /** Per-plan count limits (PLAN_FEATURE_LIMITS); unset plans use the defaults in billing. */
+    featureLimits: Partial<
+      Record<
+        'FREE' | 'CREATOR' | 'STUDIO' | 'STUDIO_PRO',
+        Partial<Record<'funnels' | 'experiments', { max: number; per: 'studio' | 'game' }>>
+      >
+    >;
     metering: boolean;
     emails: boolean;
     creditMarkup: number;
@@ -352,6 +453,8 @@ export interface AppConfig {
   };
   /** Lower-cased emails allowed into /admin (with a verified email and MFA). */
   platformAdmins: readonly string[];
+  /** Sign-up default until an admin sets the invite-only switch. */
+  registration: 'invite' | 'open';
 }
 
 export class ConfigError extends Error {
@@ -524,9 +627,22 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       ttlDays: env.SESSION_TTL_DAYS,
       idleTimeoutHours: env.SESSION_IDLE_TIMEOUT_HOURS,
     },
+    policyIpHashPepper: env.POLICY_IP_HASH_PEPPER,
     rateLimits: {
       loginPerMinute: env.LOGIN_RATE_LIMIT_PER_MINUTE,
       globalPerMinute: env.GLOBAL_RATE_LIMIT_PER_MINUTE,
+    },
+    loginGate: {
+      turnstile:
+        env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY
+          ? { siteKey: env.TURNSTILE_SITE_KEY, secretKey: env.TURNSTILE_SECRET_KEY }
+          : null,
+      globalFailures: env.LOGIN_CHALLENGE_GLOBAL_FAILURES,
+      emailFailures: env.LOGIN_CHALLENGE_EMAIL_FAILURES,
+      windowMinutes: env.LOGIN_CHALLENGE_WINDOW_MINUTES,
+      trustedDeviceDays: env.TRUSTED_DEVICE_DAYS,
+      hashConcurrency: env.PASSWORD_HASH_CONCURRENCY,
+      hashQueue: env.PASSWORD_HASH_QUEUE,
     },
     workerConcurrency: env.WORKER_CONCURRENCY,
     logLevel: env.LOG_LEVEL,
@@ -557,6 +673,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.ASSISTANT_MODEL,
       models: [...new Set([env.ASSISTANT_MODEL, ...env.ASSISTANT_MODELS])],
+      modelTiers: env.AI_MODEL_TIERS,
     },
     site: {
       contactInbox: env.CONTACT_INBOX,
@@ -573,6 +690,7 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
       aiTerms: env.AI_PLAN_TERMS,
+      featureLimits: env.PLAN_FEATURE_LIMITS,
       metering: env.AI_METERING,
       emails: env.BILLING_EMAILS,
       creditMarkup: env.AI_CREDIT_MARKUP,
@@ -595,5 +713,6 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         : null,
     },
     platformAdmins: Object.freeze(env.PLATFORM_ADMIN_EMAILS.map((email) => email.toLowerCase())),
+    registration: env.REGISTRATION,
   };
 }

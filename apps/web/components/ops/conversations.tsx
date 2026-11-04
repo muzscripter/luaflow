@@ -49,6 +49,7 @@ import { combineStarter, starterReserve } from '@/lib/message-limit';
 import { PromptInput } from '@/components/ai/prompt-input';
 import { ContextUsage } from '@/components/ai/context';
 import { Message } from '@/components/ai/message';
+import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { ModelSelector } from '@/components/ai/model-selector';
 import { ThinkingSelector } from '@/components/ai/thinking-selector';
 import { Suggestion, SuggestionCard, Suggestions } from '@/components/ai/suggestion';
@@ -622,6 +623,7 @@ function NewConversation({
                 </>
               }
             />
+            <ModelPlanNotice orgId={org.id} />
             <FormError message={errorText(start.error)} />
             <OrchestratorStrip
               selectedId={specialist?.id ?? null}
@@ -974,6 +976,7 @@ function Thread({
 
       <div className="space-y-2 border-t border-line px-3 py-3 sm:px-6">
         <div className="mx-auto max-w-2xl space-y-2">
+          <ModelPlanNotice orgId={org.id} />
           {can('agent.run.create') ? (
             <Composer
               attach
@@ -1021,6 +1024,7 @@ function Thread({
 export function LiveSteps({ message }: { message: MessageDto }) {
   const recorded = message.run?.steps ?? [];
   const queued = message.run?.status === 'QUEUED';
+  const waitedMs = useElapsed(Date.parse(message.createdAt), queued);
   const steps = recorded
     .map((step) => traceStep(step, true))
     .filter((step): step is TraceStep => step !== null);
@@ -1038,7 +1042,13 @@ export function LiveSteps({ message }: { message: MessageDto }) {
       <p className="mb-2 flex flex-wrap items-center gap-x-2 text-2xs font-medium tracking-wide text-fg-3 uppercase">
         <span role="status">{statusLabel}</span>
         {message.run?.model ? (
-          <span className="font-mono font-normal normal-case text-fg-4">{message.run.model}</span>
+          <span
+            className="font-mono font-normal normal-case text-fg-4"
+            title={message.run.routeReason ? `Auto: ${message.run.routeReason}` : undefined}
+          >
+            {message.run.model}
+            {message.run.routeReason ? ' · auto' : ''}
+          </span>
         ) : null}
       </p>
       <ThinkingTrace
@@ -1047,12 +1057,33 @@ export function LiveSteps({ message }: { message: MessageDto }) {
         label={label}
         steps={steps}
       />
+      {queued && waitedMs >= SLOW_QUEUE_MS ? (
+        <p role="status" className="mt-2.5 text-2xs text-warn">
+          Taking longer than usual. The worker may be restarting after an update; the queue is
+          checked every two minutes, and after 20 minutes this message is marked failed so you can
+          send it again.
+        </p>
+      ) : null}
       <p className="mt-2.5 text-2xs text-fg-3">
         Acting with your role. Up to 12 reads, then an answer. No fake progress — status reflects
         the real queue and steps.
       </p>
     </div>
   );
+}
+
+/** A queued run older than this is unusual: a healthy worker claims one within seconds. */
+const SLOW_QUEUE_MS = 90_000;
+
+function useElapsed(since: number, on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return Number.isFinite(since) ? now - since : 0;
 }
 
 /** What shipLua keeps from the conversation, shown on request. Separate from the allowance. */

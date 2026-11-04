@@ -3,6 +3,7 @@ import {
   flushErrorReporting,
   initErrorReporting,
   reportError,
+  safeErrorCode,
   scrubEvent,
 } from './error-reporting.js';
 
@@ -30,9 +31,59 @@ describe('error reporting', () => {
       },
     });
     expect(event).toEqual({
-      message: 'boom',
       request: { method: 'POST', url: 'https://api.shiplua.com/v1/auth/login' },
     });
     expect(JSON.stringify(event)).not.toMatch(/SECRET|hunter2|lf_session|shiplua_x|example\.com/);
+  });
+
+  it('drops exception messages, chained causes and the event message, keeping types and frames', () => {
+    const event = scrubEvent({
+      message: 'login failed for a@example.com',
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'Bearer shiplua_secret rejected',
+            stacktrace: {
+              frames: [
+                {
+                  filename: 'cause.ts',
+                  lineno: 3,
+                  context_line: "const token = 'shiplua_secret';",
+                  pre_context: ['// a@example.com'],
+                  vars: { password: 'hunter2' },
+                },
+              ],
+            },
+          },
+          {
+            type: 'PrismaClientInitializationError',
+            value: 'postgresql://app:hunter2@db/luaflow unreachable',
+            stacktrace: { frames: [{ filename: 'db.ts', lineno: 9 }] },
+          },
+        ],
+      },
+      extra: { requestId: 'req-1', errorCode: 'P1001' },
+    });
+    expect(event).toEqual({
+      exception: {
+        values: [
+          { type: 'Error', stacktrace: { frames: [{ filename: 'cause.ts', lineno: 3 }] } },
+          {
+            type: 'PrismaClientInitializationError',
+            stacktrace: { frames: [{ filename: 'db.ts', lineno: 9 }] },
+          },
+        ],
+      },
+      extra: { requestId: 'req-1', errorCode: 'P1001' },
+    });
+    expect(JSON.stringify(event)).not.toMatch(/hunter2|shiplua_secret|example\.com/);
+  });
+
+  it('reports only fixed error codes', () => {
+    expect(safeErrorCode({ code: 'P2002' })).toBe('P2002');
+    expect(safeErrorCode({ code: 'plan_limit_reached' })).toBe('plan_limit_reached');
+    expect(safeErrorCode({ code: 'user a@example.com not found' })).toBeUndefined();
+    expect(safeErrorCode(new Error('x'))).toBeUndefined();
   });
 });

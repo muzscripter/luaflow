@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { anomalyImpact, detectDay, robustZ, type DailyPoint } from './anomaly-math.js';
+import {
+  anomalyImpact,
+  detectDay,
+  detectDecline,
+  robustZ,
+  type DailyPoint,
+} from './anomaly-math.js';
 import { addDays } from './time.js';
 
 function series(values: number[], start = '2026-09-01'): DailyPoint[] {
@@ -54,5 +60,36 @@ describe('daily anomaly detection', () => {
     expect(anomalyImpact('lower', 'up')).toBe('bad');
     expect(anomalyImpact('lower', 'down')).toBe('good');
     expect(anomalyImpact('neutral', 'up')).toBe('neutral');
+  });
+});
+
+describe('week-over-week decline', () => {
+  const week = (v: number) => Array.from({ length: 7 }, () => v);
+
+  it('flags a week whose average is 20% or more below the week before', () => {
+    const points = series([...week(100), 80, 78, 82, 75, 70, 72, 74]);
+    const found = detectDecline(points, points.at(-1)!.day);
+    expect(found?.direction).toBe('down');
+    expect(found?.expected).toBe(100);
+    expect(found?.value).toBeCloseTo(75.857, 2);
+    expect(found?.score).toBeCloseTo(-0.2414, 3);
+  });
+
+  it('ignores a small dip, one bad day, a rise and tiny games', () => {
+    const dip = series([...week(100), ...week(85)]);
+    expect(detectDecline(dip, dip.at(-1)!.day)).toBeNull();
+    const oneDay = series([...week(100), 100, 100, 100, 100, 100, 100, 10]);
+    expect(detectDecline(oneDay, oneDay.at(-1)!.day)).toBeNull();
+    const rise = series([...week(100), ...week(150)]);
+    expect(detectDecline(rise, rise.at(-1)!.day)).toBeNull();
+    const tiny = series([...week(4), ...week(1)]);
+    expect(detectDecline(tiny, tiny.at(-1)!.day)).toBeNull();
+  });
+
+  it('gives no verdict when a day is missing from either week', () => {
+    const points = series([...week(100), ...week(50)]);
+    const gap = points.filter((_, i) => i !== 3);
+    expect(detectDecline(gap, points.at(-1)!.day)).toBeNull();
+    expect(detectDecline(points.slice(1), points.at(-1)!.day)).toBeNull();
   });
 });

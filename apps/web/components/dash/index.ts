@@ -9,8 +9,7 @@ export { Skeleton } from './skeleton';
 export { Hint } from './hint';
 
 export { CardSeparator, DashCard } from './card';
-export { Kpi, KpiRow, TENTATIVE_HINT, type KpiProps } from './kpi';
-export { MetricCard, type MetricCardProps, type MetricPercentile } from './metric-card';
+export { Kpi, KpiRow, TENTATIVE_HINT, type KpiPercentile, type KpiProps } from './kpi';
 export { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 export {
   type Better,
@@ -140,3 +139,6 @@ export { TabsNav, type TabsNavItem } from './tabs-nav';
 export { ToggleGroup, type ToggleOption } from './toggle-group';
 export { safeStorage } from './storage';
 export { useMediaQuery } from './use-media-query';
+export { VerdictChip } from './verdict-chip';
+export { MoreFold } from './more-fold';
+export { AnimatedNumber } from './animated-number';

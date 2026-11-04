@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { SoftGlow } from '@/components/ui/soft-glow';
 
 export type EmptyReason = NonNullable<QueryResultDto['meta']['emptyReason']>;
 
@@ -32,11 +33,54 @@ export function AnalyticsEmpty({
     <ReasonEmpty reason={reason} projectId={projectId} variant={variant} className={className} />
   );
   return variant === 'inline' && height ? (
-    <div style={{ minHeight: height }} className="flex items-center">
+    <div style={{ minHeight: height }} className="relative isolate flex items-center">
+      <SoftGlow at="center" />
       {body}
     </div>
   ) : (
     body
+  );
+}
+
+const SHORT: Record<EmptyReason, { text: string; link?: { label: string; path: string } }> = {
+  no_sdk: { text: 'Needs the shipLua SDK.', link: { label: 'Set up', path: '/integration' } },
+  no_events: { text: 'No events in this range.' },
+  no_roblox_connection: {
+    text: 'Roblox isn’t connected.',
+    link: { label: 'Connect', path: '/integration' },
+  },
+  not_fetched: { text: 'Not read from Roblox yet.' },
+  insufficient_data: { text: 'Not enough players yet.' },
+};
+
+/**
+ * The one-line version for a small number tile, so a row of tiles with the same cause shows the
+ * cause once per tile in a line instead of the full explanation four times over.
+ */
+export function AnalyticsEmptyLine({
+  reason,
+  projectId,
+}: {
+  reason: EmptyReason | null;
+  projectId: string;
+}) {
+  const { href } = useOrg();
+  const short = reason ? SHORT[reason] : undefined;
+  return (
+    <p className="mt-1 text-2xs text-fg-3">
+      {short?.text ?? 'No data for this range.'}
+      {short?.link ? (
+        <>
+          {' '}
+          <Link
+            href={href(`/experiences/${projectId}${short.link.path}`)}
+            className="text-fg-2 underline underline-offset-4 hover:text-fg"
+          >
+            {short.link.label}
+          </Link>
+        </>
+      ) : null}
+    </p>
   );
 }
 

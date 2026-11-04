@@ -31,7 +31,7 @@ export function ToggleGroup<T extends string>({
   onChange: (value: T) => void;
   /** Accessible name for the group. */
   label: string;
-  size?: 'xs' | 'sm';
+  size?: 'xs' | 'sm' | 'md';
   /** Show only icons; labels stay as accessible names. */
   iconOnly?: boolean;
   className?: string;
@@ -66,7 +66,11 @@ export function ToggleGroup<T extends string>({
               'inline-flex items-center justify-center gap-1 rounded-[5px] font-medium text-fg-3 transition-colors outline-none',
               'hover:text-fg focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40',
               'data-[state=on]:bg-surface-3 data-[state=on]:text-fg data-[state=on]:shadow-panel',
-              size === 'xs' ? 'h-5 px-1.5 text-2xs' : 'h-6 px-2 text-xs',
+              size === 'xs'
+                ? 'h-5 px-1.5 text-2xs'
+                : size === 'md'
+                  ? 'h-8 px-3 text-sm'
+                  : 'h-6 px-2 text-xs',
             )}
           >
             {Icon ? <Icon aria-hidden className="size-3.5" /> : null}

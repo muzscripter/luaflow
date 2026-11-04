@@ -14,11 +14,13 @@ import { DialogShell } from '@/components/ui/dialog';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { StudioConnectPanel } from '@/components/app/add-from-studio';
 import { AddableExperiences } from '@/components/app/addable-experiences';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/field';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { formText } from '@/lib/form';
 import { cn } from '@/lib/cn';
 import { keys, useProjects } from '@/lib/queries';
@@ -207,7 +209,8 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
   const { org, csrfToken, href } = useOrg();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
 
@@ -229,6 +232,7 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
       });
       await queryClient.invalidateQueries({ queryKey: keys.projects(org.id) });
       onDone();
+      toast.success('Game added', project.name);
       router.push(href(`/experiences/${project.id}`));
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -236,9 +240,9 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('Something went wrong. Try again.');
+        setError(friendlyError(caught));
       }
     } finally {
       setPending(false);
@@ -247,7 +251,7 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} className="space-y-3">
-      <FormError message={error} />
+      <FormError error={error} />
       <Field label="Name" htmlFor="wizard-name" error={fieldErrors.name}>
         <Input id="wizard-name" name="name" required maxLength={100} placeholder="Harbor Tycoon" />
       </Field>
@@ -265,8 +269,8 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
           className="font-mono"
         />
       </Field>
-      <Button type="submit" variant="primary" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Plus aria-hidden />}
+      <Button type="submit" variant="primary" loading={pending}>
+        {pending ? null : <Plus aria-hidden />}
         Create
       </Button>
     </form>
@@ -276,6 +280,7 @@ function UniverseStep({ onDone }: { onDone: () => void }) {
 function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
   const { org, csrfToken } = useOrg();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [added, setAdded] = useState<string | null>(null);
   const [key, setKey] = useState('');
   const local = key ? apiKeyPasteProblem(key) : null;
@@ -304,6 +309,7 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
       }),
     onSuccess: async ({ connection }) => {
       setAdded(connection.label);
+      toast.success('Key added', connection.label);
       setKey('');
       await queryClient.invalidateQueries({ queryKey: keys.connections(org.id) });
     },
@@ -378,18 +384,16 @@ function ApiKeyStep({ projects }: { projects: ProjectDto[] }) {
             ))}
         </Select>
       </Field>
-      <FormError message={error && Object.keys(fieldErrors).length === 0 ? error.message : null} />
+      <FormError
+        error={add.error && Object.keys(fieldErrors).length === 0 ? friendlyError(add.error) : null}
+      />
       {added ? (
         <p role="status" className="text-xs text-ok">
           {added} added. shipLua is checking what it can read.
         </p>
       ) : null}
-      <Button type="submit" disabled={add.isPending || !check.isSuccess}>
-        {add.isPending ? (
-          <Loader2 className="animate-spin" aria-hidden />
-        ) : (
-          <KeyRound aria-hidden />
-        )}
+      <Button type="submit" loading={add.isPending} disabled={!check.isSuccess}>
+        {add.isPending ? null : <KeyRound aria-hidden />}
         Add key
       </Button>
     </form>
@@ -419,7 +423,7 @@ function KeyCheckResult({ result }: { result: CheckApiKeyResponse }) {
         </p>
       ) : null}
       {result.missingScopes.length > 0 ? (
-        <p className="flex items-start gap-1.5 text-warn">
+        <p className="flex items-start gap-1.5 text-status-warn">
           <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           <span>
             It can’t read{' '}

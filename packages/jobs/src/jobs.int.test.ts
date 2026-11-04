@@ -1,13 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { AppError } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { BullMqTransport, startQueueWorkers } from './bullmq.js';
 import { defineJobs } from './definitions.js';
 import { JobRunner, PermanentJobError, RetryableJobError } from './job-runner.js';
 import { JobRunsService } from './job-runs.service.js';
 import { MemoryTransport } from './transport.js';
+
+// Errors the runner hands to error reporting (Sentry in production; off without SENTRY_DSN).
+const reported = vi.hoisted(() => [] as { error: unknown; context: unknown }[]);
+vi.mock('@luaflow/observability', () => ({
+  reportError: (error: unknown, context: unknown) => reported.push({ error, context }),
+}));
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -117,6 +123,17 @@ describe('job runs', () => {
     const failed = await service.get(orgId, always.jobRun.id);
     expect(failed).toMatchObject({ status: 'FAILED', attempts: 3, errorCode: 'job_error' });
     expect(failed?.errorMessage).not.toContain('10.0.0.5');
+    // Reported once, when the last attempt fails; earlier attempts and the success are not.
+    const forRun = reported.filter(
+      (entry) => (entry.context as { jobRunId?: string }).jobRunId === always.jobRun.id,
+    );
+    expect(forRun).toHaveLength(1);
+    expect(forRun[0]?.context).toMatchObject({ jobType: 'test.echo', attempt: 3 });
+    expect(
+      reported.some(
+        (entry) => (entry.context as { jobRunId?: string }).jobRunId === once.jobRun.id,
+      ),
+    ).toBe(false);
   });
 
   it('fails permanently without retrying', async () => {
@@ -135,6 +152,10 @@ describe('job runs', () => {
       errorCode: 'bad_input',
       errorMessage: 'This input cannot be processed.',
     });
+    // An expected, permanent outcome is not an incident.
+    expect(
+      reported.some((entry) => (entry.context as { jobRunId?: string }).jobRunId === run.jobRun.id),
+    ).toBe(false);
   });
 
   it('rejects invalid payloads and keeps tenants apart', async () => {

@@ -7,13 +7,16 @@ const PAGES = [
   '/features',
   '/pricing',
   '/experiences',
+  '/market',
   '/security',
   '/changelog',
   '/contact',
   '/privacy',
+  '/data-use',
   '/terms',
+  '/refunds',
+  '/cookies',
   '/status',
-  '/research/robloxbench',
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

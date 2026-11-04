@@ -130,9 +130,9 @@ export function ResultsView({
         {data.srm.mismatch ? (
           <div
             role="alert"
-            className="flex gap-3 rounded-md border border-warn/30 bg-warn/[0.06] px-3 py-2.5 text-sm"
+            className="flex gap-3 rounded-md border border-status-warn/30 bg-status-warn/[0.06] px-3 py-2.5 text-sm"
           >
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-warn" aria-hidden />
             <p className="text-fg">
               Players are not split the way you planned
               {data.srm.pValue !== null ? ` (p = ${formatPValue(data.srm.pValue)})` : ''}. Something

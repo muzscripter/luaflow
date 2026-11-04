@@ -1,13 +1,14 @@
 'use client';
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
-import { FormError } from '@/components/app/form-error';
+import { FormError, type FormErrorValue } from '@/components/app/form-error';
 import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/field';
-import { errorMessage } from '@/lib/api-errors';
+import { useToast } from '@/components/ui/toaster';
+import { errorMessage, friendlyError } from '@/lib/api-errors';
 import { formText } from '@/lib/form';
 
-/** The app's dialog frame (as in New experience), for analytics forms. */
+/** The app's dialog frame (as in Add a game), for analytics forms. */
 export function AnalyticsDialog({
   open,
   onOpenChange,
@@ -51,18 +52,21 @@ export function SaveDialog({
   description,
   trigger,
   defaultName = '',
+  defaultVisibility = 'STUDIO',
   onSave,
 }: {
   title: string;
   description: string;
   trigger: ReactNode;
   defaultName?: string;
+  defaultVisibility?: 'PRIVATE' | 'STUDIO';
   onSave: (input: { name: string; visibility: 'PRIVATE' | 'STUDIO' }) => Promise<unknown>;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const [error, setError] = useState<FormErrorValue | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,8 +79,9 @@ export function SaveDialog({
         visibility: form.get('visibility') === 'PRIVATE' ? 'PRIVATE' : 'STUDIO',
       });
       setOpen(false);
+      toast.success('Saved');
     } catch (caught) {
-      setError(errorText(caught));
+      setError(friendlyError(caught));
     } finally {
       setPending(false);
     }
@@ -91,7 +96,7 @@ export function SaveDialog({
       description={description}
     >
       <form onSubmit={(event) => void submit(event)} className="mt-6 space-y-4">
-        <FormError message={error} />
+        <FormError error={error} />
         <Field label="Name" htmlFor={`${id}-name`}>
           <Input
             id={`${id}-name`}
@@ -103,7 +108,7 @@ export function SaveDialog({
           />
         </Field>
         <Field label="Who can see it" htmlFor={`${id}-visibility`}>
-          <Select id={`${id}-visibility`} name="visibility" defaultValue="STUDIO">
+          <Select id={`${id}-visibility`} name="visibility" defaultValue={defaultVisibility}>
             <option value="STUDIO">Everyone in the studio</option>
             <option value="PRIVATE">Only me</option>
           </Select>

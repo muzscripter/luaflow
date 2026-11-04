@@ -1,6 +1,6 @@
 'use client';
 
-import type { AiModelOptionDto } from '@luaflow/contracts';
+import { HOSTED_TIER_NAMES, type AiModelOptionDto } from '@luaflow/contracts';
 import { Check, ChevronDown } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { cn } from '@/lib/cn';
@@ -23,6 +23,13 @@ const TIER: Record<AiModelOptionDto['tier'], { label: string; tone: string }> = 
   fast: { label: 'Fastest', tone: 'bg-ok' },
   demo: { label: 'Demo answers', tone: 'bg-fg-3' },
 };
+
+/** "shipLua Lite · Claude Haiku 5.5" for hosted models; the model alone for demo output. */
+export function modelTitle(model: AiModelOptionDto): string {
+  return model.provider === 'mock' || !model.hostedTier
+    ? model.label
+    : `${HOSTED_TIER_NAMES[model.hostedTier]} · ${model.label}`;
+}
 
 export function ModelSelector({
   models,
@@ -59,7 +66,7 @@ export function ModelSelector({
           aria-hidden
           className={cn('size-1.5 shrink-0 rounded-full', TIER[current.tier].tone)}
         />
-        <span className="truncate">{current.label}</span>
+        <span className="truncate">{modelTitle(current)}</span>
         {only ? null : <ChevronDown aria-hidden className="size-3 text-fg-3" />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -87,7 +94,7 @@ export function ModelSelector({
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2 text-sm text-fg">
-                        {model.label}
+                        {modelTitle(model)}
                         {model.isDefault ? (
                           <span className="text-2xs text-fg-3">Default</span>
                         ) : null}

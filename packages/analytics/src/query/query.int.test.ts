@@ -4,7 +4,9 @@ import {
   AnalyticsQuerySchema,
   AppError,
   DistributionQuerySchema,
+  FirstMinutesQuerySchema,
   FunnelQuerySchema,
+  PriceSimQuerySchema,
   RetentionQuerySchema,
   type AnalyticsQuery,
 } from '@luaflow/contracts';
@@ -29,7 +31,8 @@ const request = { ipAddress: '198.51.100.9', userAgent: 'vitest', requestId: 'an
 const NOW = new Date('2026-10-20T12:00:00.000Z');
 const clock = () => NOW;
 const service = new AnalyticsQueryService(db, orgs, { clock });
-const saved = new SavedAnalysesService(db, orgs);
+// Plan limits are covered in plan-limits e2e; here every funnel may be added.
+const saved = new SavedAnalysesService(db, orgs, { assertCanAdd: () => Promise.resolve() });
 const dashboards = new DashboardsService(db, orgs, { clock });
 const anomalies = new AnomaliesService(db, orgs, { clock });
 
@@ -425,6 +428,64 @@ describe('analytics queries', () => {
       }),
     );
     expect(prefix.groups[0]?.steps.map((s) => s.users)).toEqual([3, 3]);
+
+    // Cohorts by the day step 1 happened: two players on the 10th, one on the 11th.
+    const cohorts = await service.funnel(
+      ctx,
+      projectId,
+      FunnelQuerySchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-12',
+        split: 'start_day',
+        definition: {
+          steps: [
+            { category: 'funnel', name: 'Tutorial:Start' },
+            { category: 'funnel', name: 'Tutorial:Step1' },
+          ],
+        },
+      }),
+    );
+    expect(cohorts.groups.map((g) => [g.key, g.steps.map((s) => s.users)])).toEqual([
+      ['all', [3, 2]],
+      ['2026-10-10', [2, 2]],
+      ['2026-10-11', [1, 0]],
+    ]);
+    const weeks = await service.funnel(
+      ctx,
+      projectId,
+      FunnelQuerySchema.parse({
+        from: '2026-10-10',
+        to: '2026-10-12',
+        split: 'start_week',
+        definition: {
+          steps: [
+            { category: 'funnel', name: 'Tutorial:Start' },
+            { category: 'funnel', name: 'Tutorial:Step1' },
+          ],
+        },
+      }),
+    );
+    // The 10th is a Saturday (week of the 5th); the 11th a Sunday, same week.
+    expect(weeks.groups.map((g) => g.label)).toEqual(['All players', 'Week of 2026-10-05']);
+  });
+
+  it('reads new players’ first 10 minutes as a path with drop-offs', async () => {
+    const { ctx, projectId } = main;
+    const result = await service.firstMinutes(
+      ctx,
+      projectId,
+      FirstMinutesQuerySchema.parse({ from: '2026-10-10', to: '2026-10-11' }),
+    );
+    expect(result.players).toBe(3);
+    expect(result.sampled).toBe(false);
+    // Each window starts at the player's first event: p1 reached Step1 by 10:05; p2's Step1 came
+    // 11 minutes in (outside); p3's purchase came after 30 minutes.
+    expect(result.steps).toEqual([
+      { label: 'Joined', players: 3, leftHere: 0 },
+      { label: 'Tutorial: Start', players: 3, leftHere: 2 },
+      { label: 'Tutorial: Step1', players: 1, leftHere: 1 },
+    ]);
+    expect(result.tooFewEvents).toBe(true);
   });
 
   it('computes retention cohorts and attaches Roblox retention', async () => {
@@ -476,6 +537,23 @@ describe('analytics queries', () => {
     // The non-numeric level is left out.
     expect(level.population).toBe(2);
     expect(level.mean).toBe(3.5);
+  });
+
+  it('groups real buyers for the price simulator without player keys', async () => {
+    const { ctx, projectId } = main;
+    const sim = await service.priceSim(
+      ctx,
+      projectId,
+      PriceSimQuerySchema.parse({ from: '2026-10-10', to: '2026-10-12' }),
+    );
+    expect(sim.payers).toBe(2);
+    expect(sim.products.map((p) => [p.name, p.price, p.buyers])).toEqual([
+      ['GamePass:1', 100, 1],
+      ['DevProduct:5', 25, 1],
+    ]);
+    // One buyer each: under 5, so no group is shown that could point at one player.
+    expect(sim.products.map((p) => p.groups)).toEqual([[], []]);
+    expect(JSON.stringify(sim)).not.toContain(p1);
   });
 
   it('reports product performance from purchase events', async () => {
@@ -584,6 +662,70 @@ describe('saved analyses and dashboards', () => {
     expect((await saved.list(analyst, projectId)).map((s) => s.id)).not.toContain(mine.id);
   });
 
+  it('reports created, receiving and active states for saved funnels', async () => {
+    const { ctx, projectId } = await workspace();
+    const orgId = ctx.org.id;
+    const funnel = (a: string, b: string) => ({
+      steps: [
+        { category: 'funnel' as const, name: a },
+        { category: 'funnel' as const, name: b },
+      ],
+      windowHours: 24,
+      ordered: true,
+    });
+    const make = (name: string, a: string, b: string) =>
+      saved.create(ctx, projectId, {
+        kind: 'FUNNEL',
+        name,
+        definition: funnel(a, b),
+        visibility: 'STUDIO',
+      });
+    const created = await make('Nothing yet', 'Quest:Start', 'Quest:Done');
+    const receiving = await make('Some', 'Shop:Open', 'Shop:Buy');
+    const active = await make('Busy', 'Obby:Start', 'Obby:*');
+    const recent = new Date(Date.now() - 60 * 60_000);
+    const live = (name: string, n: number) =>
+      Array.from({ length: n }, () => ({
+        id: uuidv7(),
+        orgId,
+        projectId,
+        environment: 'LIVE' as const,
+        eventKey: randomUUID(),
+        category: 'funnel',
+        name,
+        playerKey: key(),
+        occurredAt: recent,
+      }));
+    await withTenant(db, orgId, (tx) =>
+      tx.analyticsEvent.createMany({
+        data: [
+          ...live('Shop:Open', 3),
+          ...live('Obby:Start', 60),
+          ...live('Obby:End', 2),
+          // TEST traffic and events older than a week never count.
+          ...live('Quest:Start', 5).map((e) => ({ ...e, environment: 'TEST' as const })),
+          ...live('Quest:Done', 5).map((e) => ({
+            ...e,
+            occurredAt: new Date(Date.now() - 9 * 86_400_000),
+          })),
+        ],
+      }),
+    );
+    const states = new Map(
+      (await saved.funnelStatuses(ctx, projectId)).map((s) => [s.analysisId, s]),
+    );
+    expect(states.get(created.id)).toMatchObject({
+      state: 'created',
+      stepEvents: [0, 0],
+      lastEventAt: null,
+    });
+    expect(states.get(receiving.id)).toMatchObject({ state: 'receiving', stepEvents: [3, 0] });
+    expect(states.get(active.id)).toMatchObject({ state: 'active', stepEvents: [50, 50] });
+    expect(states.get(active.id)?.lastEventAt).toBe(recent.toISOString());
+    // Another studio never sees these funnels.
+    expect(await code(saved.funnelStatuses(other.ctx, projectId))).toBe('not_found');
+  });
+
   it('lists read-only built-in dashboards next to custom ones', async () => {
     const { ctx, projectId } = main;
     const created = await dashboards.create(ctx, projectId, {
@@ -668,5 +810,66 @@ describe('anomaly detection', () => {
     });
     expect(queued).toContain(main.projectId);
     expect(queued).not.toContain(other.projectId);
+  });
+});
+
+describe('peak player decline', () => {
+  it('raises one decline when a week of peak players is 20% below the week before', async () => {
+    const { ctx, projectId } = other;
+    await withTenant(db, ctx.org.id, (tx) =>
+      tx.metricObservation.createMany({
+        data: Array.from({ length: 15 }, (_, i) => {
+          const d = addDays('2026-10-06', i);
+          return {
+            id: uuidv7(),
+            orgId: ctx.org.id,
+            projectId,
+            metric: 'PeakConcurrentPlayers',
+            granularity: 'OneDay',
+            breakdown: '',
+            bucketTime: new Date(`${d}T00:00:00Z`),
+            value: i < 7 ? 200 : 120,
+            // The newest day is Roblox's estimate: never part of the verdict.
+            status: d === '2026-10-20' ? 'Projected' : 'Valid',
+            isMock: true,
+            fetchedAt: NOW,
+          };
+        }),
+      }),
+    );
+    await anomalies.detect(ctx.org.id, projectId);
+    await anomalies.detect(ctx.org.id, projectId);
+    const declines = (await anomalies.list(ctx, projectId)).filter(
+      (a) => a.metric === 'PeakConcurrentPlayers',
+    );
+    expect(declines).toHaveLength(1);
+    expect(declines[0]).toMatchObject({
+      kind: 'decline',
+      day: '2026-10-19',
+      value: 120,
+      expected: 200,
+      direction: 'down',
+      impact: 'bad',
+    });
+
+    // The next morning the decline is still on, but it was already raised: no second alert.
+    await withTenant(db, ctx.org.id, (tx) =>
+      tx.metricObservation.updateMany({
+        where: {
+          orgId: ctx.org.id,
+          projectId,
+          metric: 'PeakConcurrentPlayers',
+          status: 'Projected',
+        },
+        data: { status: 'Valid' },
+      }),
+    );
+    const tomorrow = new AnomaliesService(db, orgs, {
+      clock: () => new Date(NOW.getTime() + 86_400_000),
+    });
+    await tomorrow.detect(ctx.org.id, projectId);
+    expect(
+      (await anomalies.list(ctx, projectId)).filter((a) => a.metric === 'PeakConcurrentPlayers'),
+    ).toHaveLength(1);
   });
 });

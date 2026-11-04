@@ -60,7 +60,7 @@ export function Provenance({
           <span>No data received yet</span>
         ) : null}
         {tentative ? (
-          <span className="text-warn">Projected: Roblox may still revise recent days</span>
+          <span className="text-status-warn">Projected: Roblox may still revise recent days</span>
         ) : null}
       </p>
       {definition ? <p className="max-w-2xl">{definition}</p> : null}

@@ -67,8 +67,9 @@ export class ReferralService {
     return this.mine(userId);
   }
 
+  /** Hash fragment only — invite codes must not appear in query strings (logs, Referer). */
   linkFor(code: string): string {
-    return `${this.options.appUrl}/signup?invite=${encodeURIComponent(code)}`;
+    return `${this.options.appUrl}/signup#invite=${encodeURIComponent(code)}`;
   }
 
   /**

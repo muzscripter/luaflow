@@ -9,11 +9,12 @@ import {
   type MarketThemeDto,
   type MarketWindow,
 } from '@luaflow/contracts';
-import { ChevronLeft, ChevronRight, Flame, Info, Search, Sparkles, TrendingUp } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Search, Sparkles, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
+import { InfoTip } from '@/components/dash/hint';
 import { ToggleGroup } from '@/components/dash/toggle-group';
 import { EmptyState } from '@/components/states';
 import { Input, Select } from '@/components/ui/field';
@@ -84,7 +85,12 @@ export function DiscoverPage() {
       description="Find Roblox games that are taking off, see why, and follow them. Built from shipLua's own readings of Roblox's public numbers."
       meta={
         data ? (
-          <MarketMeta isDemo={data.isDemo} tracked={data.tracked} observedAt={data.observedAt} />
+          <MarketMeta
+            isDemo={data.isDemo}
+            tracked={data.tracked}
+            observedAt={data.observedAt}
+            cadence={data.cadence}
+          />
         ) : null
       }
       filters={
@@ -102,12 +108,12 @@ export function DiscoverPage() {
               className="pl-8"
             />
           </form>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex h-9 items-center gap-2">
             <Select
               aria-label="Genre"
               value={genre ?? ''}
               onChange={(e) => go({ genre: e.target.value || null })}
-              className="w-44"
+              className="min-w-0 flex-1 sm:w-44 sm:flex-none"
             >
               <option value="">All genres</option>
               {(facets.data?.genres ?? []).map((g) => (
@@ -118,6 +124,7 @@ export function DiscoverPage() {
             </Select>
             <ToggleGroup
               label="Growth window"
+              size="md"
               value={window}
               onChange={(w) => go({ window: w })}
               options={MARKET_WINDOWS.map((w) => ({
@@ -175,9 +182,9 @@ function DiscoverBody({
       {data.tracked > 0 && data.scored < data.tracked * 0.5 ? (
         <p className="flex items-start gap-2 rounded-lg bg-surface px-3 py-2.5 text-xs text-fg-2 hairline">
           <Info className="mt-px size-3.5 shrink-0 text-fg-3" aria-hidden />
-          Growth needs a comparable week of readings. {data.scored.toLocaleString('en')} of{' '}
-          {data.tracked.toLocaleString('en')} tracked games have one so far; the rest show up in
-          growth lists as their history fills in. Nothing is estimated.
+          {data.scored.toLocaleString('en')} of {data.tracked.toLocaleString('en')} tracked games
+          have a comparable week of readings. Until a game has one, the week lists rank it on its
+          last 24 hours against the day before, at half weight. Nothing is estimated.
         </p>
       ) : null}
       {found && found.games.length > 0 ? (
@@ -205,6 +212,7 @@ function DiscoverBody({
         ] as const
       ).map((key) => {
         const s = byKey.get(key);
+        if (s && s.games.length === 0) return null;
         return s ? (
           <Row
             key={key}
@@ -248,7 +256,6 @@ function Row({
 }) {
   const { href } = useOrg();
   const info = SECTION_INFO[sectionKey];
-  const [expanded, setExpanded] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) =>
     scroller.current?.scrollBy({
@@ -272,50 +279,39 @@ function Row({
             {featured ? <Sparkles className="size-4 text-brand" aria-hidden /> : null}
             {info.title}
             <span className="font-mono text-xs font-normal text-fg-3 tabular-nums">{total}</span>
+            <InfoTip title={info.title}>
+              {info.about}
+              {fallback ? (
+                <>
+                  {' '}
+                  Topped up from Roblox&apos;s{' '}
+                  {fallback === 'roblox-trending' ? 'Trending' : 'Up-and-coming'} chart while our
+                  own history builds.
+                </>
+              ) : null}
+            </InfoTip>
           </h2>
-          <p className="mt-0.5 max-w-2xl text-xs text-fg-3">
-            {info.about}
-            {fallback ? (
-              <span className="text-fg-2">
-                {' '}
-                Topped up from Roblox&apos;s{' '}
-                {fallback === 'roblox-trending' ? 'Trending' : 'Up-and-coming'} chart while our own
-                history builds.
-              </span>
-            ) : null}
-          </p>
+          <p className="mt-0.5 truncate text-xs text-fg-3">{info.summary}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {games.length > 0 ? (
             <>
               <button
                 type="button"
-                onClick={() => setExpanded((v) => !v)}
-                className="h-7 rounded-md px-2 text-xs text-fg-2 hover:bg-surface-2 hover:text-fg"
-                aria-expanded={expanded}
+                onClick={() => scroll(-1)}
+                className="hidden size-7 items-center justify-center rounded-md text-fg-2 hover:bg-surface-2 sm:inline-flex"
+                aria-label={`Scroll ${info.title} left`}
               >
-                {expanded ? 'Collapse' : 'Expand'}
+                <ChevronLeft className="size-4" aria-hidden />
               </button>
-              {!expanded ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => scroll(-1)}
-                    className="hidden size-7 items-center justify-center rounded-md text-fg-2 hover:bg-surface-2 sm:inline-flex"
-                    aria-label={`Scroll ${info.title} left`}
-                  >
-                    <ChevronLeft className="size-4" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => scroll(1)}
-                    className="hidden size-7 items-center justify-center rounded-md text-fg-2 hover:bg-surface-2 sm:inline-flex"
-                    aria-label={`Scroll ${info.title} right`}
-                  >
-                    <ChevronRight className="size-4" aria-hidden />
-                  </button>
-                </>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => scroll(1)}
+                className="hidden size-7 items-center justify-center rounded-md text-fg-2 hover:bg-surface-2 sm:inline-flex"
+                aria-label={`Scroll ${info.title} right`}
+              >
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
             </>
           ) : null}
           <Link
@@ -330,17 +326,8 @@ function Row({
         <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-fg-3">
           No games here yet for this window. Lists fill in as readings build up.
         </p>
-      ) : expanded ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
-          {games.map((g, i) => (
-            <GameCard key={g.universeId} game={g} window={window} rank={i + 1} />
-          ))}
-        </div>
       ) : (
-        <div
-          ref={scroller}
-          className="scrollbar-thin -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2"
-        >
+        <ScrollRow scrollerRef={scroller}>
           {games.map((g, i) => (
             <GameCard
               key={g.universeId}
@@ -350,9 +337,43 @@ function Row({
               className="w-[220px] shrink-0 snap-start sm:w-[250px]"
             />
           ))}
-        </div>
+        </ScrollRow>
       )}
     </section>
+  );
+}
+
+/** A horizontal snap row that fades out at the right edge while more is off-screen. */
+function ScrollRow({
+  children,
+  scrollerRef,
+}: {
+  children: ReactNode;
+  scrollerRef?: React.RefObject<HTMLDivElement | null>;
+}) {
+  const own = useRef<HTMLDivElement>(null);
+  const ref = scrollerRef ?? own;
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, [ref]);
+  useEffect(() => {
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [check]);
+  return (
+    <div
+      ref={ref}
+      onScroll={check}
+      className={cn(
+        'scrollbar-thin -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2',
+        more && '[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]',
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -368,20 +389,21 @@ function Themes() {
           id="market-themes"
           className="flex items-center gap-1.5 text-base font-semibold tracking-[-0.01em]"
         >
-          <Flame className="size-4 text-brand" aria-hidden />
+          <TrendingUp className="size-4 text-brand" aria-hidden />
           Trending themes
+          <InfoTip title="Trending themes">
+            Words and Roblox subgenres shared by three or more tracked games, ranked by their
+            combined week-over-week players and how many are on Roblox&apos;s Trending and
+            Up-and-coming charts.
+          </InfoTip>
         </h2>
-        <p className="mt-0.5 max-w-2xl text-xs text-fg-3">
-          Words and Roblox subgenres shared by three or more tracked games, ranked by their combined
-          week-over-week players and how many are on Roblox&apos;s Trending and Up-and-coming
-          charts.
-        </p>
+        <p className="mt-0.5 text-xs text-fg-3">Themes gaining players across several games.</p>
       </div>
-      <div className="scrollbar-thin -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+      <ScrollRow>
         {list.map((t) => (
           <ThemeCard key={`${t.kind}:${t.theme}`} theme={t} />
         ))}
-      </div>
+      </ScrollRow>
     </section>
   );
 }
@@ -402,13 +424,15 @@ function ThemeCard({ theme }: { theme: MarketThemeDto }) {
         <p className="truncate text-sm font-medium capitalize">
           {theme.kind === 'subgenre' ? theme.theme : `${theme.theme} games`}
         </p>
-        <Growth value={theme.change7} className="shrink-0 text-xs" />
+        {theme.change7 !== null ? (
+          <Growth value={theme.change7} className="shrink-0 text-xs" />
+        ) : null}
       </div>
       <p className="mt-0.5 text-2xs text-fg-3">
         {theme.games} games
         {theme.onCharts > 0 ? ` · ${theme.onCharts} on Roblox charts` : ''}
-        {theme.change7 === null ? ' · growth once a week is read' : ''}
       </p>
+      {theme.change7 === null ? <Growth value={null} needsData className="mt-1 block" /> : null}
       <div className="mt-2 flex -space-x-1.5">
         {theme.top.map((g) => (
           <GameImage

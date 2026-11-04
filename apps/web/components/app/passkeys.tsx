@@ -12,9 +12,10 @@ import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
-import { ApiError, apiFetch } from '@/lib/api';
+import { apiFetch } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { keys } from '@/lib/queries';
+import { errorMessage } from '@/lib/api-errors';
 
 /** Settings panel: add passkeys for this account, or remove them. */
 export function PasskeysPanel() {
@@ -62,7 +63,7 @@ export function PasskeysPanel() {
     <section id="passkeys" className="scroll-mt-16">
       <Panel
         title="Passkeys"
-        description="Sign in with your fingerprint, face or device PIN instead of a password. A passkey also counts as two-step sign-in."
+        description="Sign in with your fingerprint, face or device PIN instead of a password. A passkey also counts as two-step sign-in. Lost a device? Sign in with your email and password (or reset it by email) and remove its passkey here."
       >
         <FormError message={error} />
         <QueryState query={passkeys} loading={<LoadingState />}>
@@ -120,5 +121,5 @@ export function PasskeysPanel() {
 }
 
 function message(caught: unknown) {
-  return caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.';
+  return errorMessage(caught);
 }

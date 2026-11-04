@@ -1,3 +1,4 @@
+import { WINDOWS_SECURITY_HELP_TEXT } from '@luaflow/contracts';
 import { z } from 'zod';
 import type { Tool } from './tools.js';
 
@@ -26,8 +27,7 @@ export function pluginInstall(appUrl: string) {
   const download = `${appUrl}/studio/ShipLua.rbxmx`;
   return {
     download,
-    windowsTroubleshooting:
-      'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+    windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
     windows: `irm ${appUrl}/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1`,
     mac: `curl -fsSL ${appUrl}/studio/install.sh | sh`,
     folders: PLUGIN_FOLDERS,
@@ -78,7 +78,7 @@ export function setupHelpTool(appUrl: string): Tool {
           steps: [
             'Open the right place in Studio with the shipLua plugin connected. The panel says which experience its checks go to; if it is another game, press Connect again, or turn on "Auto-connect to the game I open" in Settings › Studio.',
             'Press "Check this place" in the shipLua panel. shipLua checks the scripts with Guardian and notes what the code shows for the playbook questions (selling items, random rewards, saved progression).',
-            'Without Studio: upload an exported .rbxlx or a Rojo project on the game’s Reviews page.',
+            'Code checks need Studio: shipLua does not take uploaded place files. Rojo users sync into Studio and check from there.',
           ],
           reviews: `${game}${projectId ? '/reviews' : ''}`,
           playbook: projectId ? `${game}/playbook` : null,
@@ -107,14 +107,13 @@ export function setupHelpTool(appUrl: string): Tool {
           title: 'Install the shipLua CLI',
           docs: `${appUrl}/docs/ai-setup`,
           commands: {
-            windowsTroubleshooting:
-              'Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.',
+            windowsTroubleshooting: WINDOWS_SECURITY_HELP_TEXT,
             windows: `irm ${appUrl}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
             mac: `curl -fsSL ${appUrl}/cli/install.sh | sh`,
           },
           steps: [
             'Install it (Node.js 20 or newer), then add shiplua-mcp to the AI tool, e.g. "claude mcp add shiplua-studio -- shiplua-mcp" or "codex mcp add shiplua-studio -- shiplua-mcp".',
-            'In Studio: shipLua panel › Agent › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',
+            'In Studio: shipLua panel › Agents › Connect AI tools, and enter the code the CLI shows. Every change waits for approval in the panel unless the member picks another mode.',
             'In a Rojo or Argon project folder, "shiplua setup funnel" sets up funnel tracking in the files; "shiplua update" updates the SDK and the CLI.',
           ],
         },

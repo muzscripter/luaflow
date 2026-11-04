@@ -1,5 +1,5 @@
 import { toUserDto } from '@luaflow/identity';
-import type { LibraryService, ProfileService } from '@luaflow/library';
+import type { LibraryService, MemberLayoutService, ProfileService } from '@luaflow/library';
 import {
   LibraryProjectParamsSchema,
   MemberUserParamsSchema,
@@ -22,13 +22,16 @@ import {
   type SearchResponseDto,
   type UpdateLibraryProjectRequest,
   type UpdateMemberPreferencesRequest,
+  UpdateMemberLayoutRequestSchema,
+  type MemberLayoutDto,
+  type UpdateMemberLayoutRequest,
 } from '@luaflow/contracts';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Get, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { LIBRARY, ORGS, PROFILE } from '../../common/tokens.js';
+import { LIBRARY, MEMBER_LAYOUT, ORGS, PROFILE } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 
 const orgParams = new ZodValidationPipe(OrgParamsSchema);
@@ -42,7 +45,28 @@ export class LibraryController {
     @Inject(ORGS) private readonly orgs: OrgsService,
     @Inject(LIBRARY) private readonly library: LibraryService,
     @Inject(PROFILE) private readonly profile: ProfileService,
+    @Inject(MEMBER_LAYOUT) private readonly layout: MemberLayoutService,
   ) {}
+
+  /** The member's own layout here: Home pins, familiarity, density and default range. */
+  @Get('orgs/:orgId/me/layout')
+  async getLayout(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+  ): Promise<{ layout: MemberLayoutDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { layout: await this.layout.get(ctx) };
+  }
+
+  @Patch('orgs/:orgId/me/layout')
+  async updateLayout(
+    @Auth() auth: RequestAuth,
+    @Param(orgParams) params: { orgId: string },
+    @Body(new ZodValidationPipe(UpdateMemberLayoutRequestSchema)) body: UpdateMemberLayoutRequest,
+  ): Promise<{ layout: MemberLayoutDto }> {
+    const ctx = await this.orgs.getMembershipContext(params.orgId, auth.user.id);
+    return { layout: await this.layout.update(ctx, body) };
+  }
 
   @Get('orgs/:orgId/members/:userId/contributions')
   async contributions(

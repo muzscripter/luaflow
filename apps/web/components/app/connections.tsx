@@ -10,19 +10,20 @@ import { StatusDot } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
 import { LINK_LABEL } from '@/lib/connection-wording';
 
+/** What Roblox allows, one plain row per item. Labels name what the person gets, not the API. */
 export const CAPABILITIES: { capability: CapabilityDto; label: string; description: string }[] = [
-  { capability: 'UNIVERSE_READ', label: 'Experience details', description: 'Name and settings.' },
+  {
+    capability: 'ANALYTICS_READ',
+    label: 'Players and revenue',
+    description: 'Daily players, retention, Robux earned and crashes.',
+  },
   {
     capability: 'DEVELOPER_PRODUCT_READ',
-    label: 'Developer products',
-    description: 'Prices and names, read-only.',
+    label: 'Products',
+    description: 'Developer product names and prices.',
   },
-  {
-    capability: 'GAME_PASS_READ',
-    label: 'Game passes',
-    description: 'Prices and names, read-only.',
-  },
-  { capability: 'ANALYTICS_READ', label: 'Analytics', description: 'Engagement and revenue data.' },
+  { capability: 'GAME_PASS_READ', label: 'Passes', description: 'Game pass names and prices.' },
+  { capability: 'UNIVERSE_READ', label: 'Game details', description: 'Name and settings.' },
   {
     capability: 'INSTANCE_READ',
     label: 'Place contents',
@@ -34,8 +35,8 @@ const STATE: Record<
   CapabilityStateDto,
   { label: string; tone: 'ok' | 'warn' | 'danger' | 'idle' }
 > = {
-  AVAILABLE: { label: 'Available', tone: 'ok' },
-  MISSING_SCOPE: { label: 'Not granted', tone: 'warn' },
+  AVAILABLE: { label: 'Allowed', tone: 'ok' },
+  MISSING_SCOPE: { label: 'Needs re-approve', tone: 'warn' },
   UNSUPPORTED: { label: 'Not offered by Roblox', tone: 'idle' },
   ERROR: { label: 'Check failed', tone: 'danger' },
   UNKNOWN: { label: 'Not checked yet', tone: 'idle' },
@@ -83,20 +84,27 @@ export function CapabilityList({ statuses }: { statuses: CapabilityStatusDto[] }
           .sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state))[0];
         const state = STATE[best?.state ?? 'UNKNOWN'];
         return (
-          <li key={capability} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-start">
+          <li key={capability} className="flex items-start gap-3 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm text-fg">{label}</p>
-              <p className="text-xs text-fg-3">{best?.detail ?? description}</p>
+              {best?.state === 'AVAILABLE' ? null : (
+                <p className="text-xs text-fg-3">
+                  {best?.state === 'MISSING_SCOPE' ? 'Not ticked on Roblox. ' : ''}
+                  {description}
+                </p>
+              )}
             </div>
-            <div className="shrink-0 sm:text-right">
-              <span className="inline-flex items-center gap-1.5 text-xs text-fg-2">
-                <StatusDot tone={state.tone} />
-                {state.label}
-              </span>
-              {best ? (
-                <p className="text-2xs text-fg-3">checked {timeAgo(best.checkedAt)}</p>
-              ) : null}
-            </div>
+            <span
+              className="inline-flex shrink-0 items-center gap-1.5 text-xs text-fg-2"
+              title={
+                best
+                  ? `${best.detail ?? state.label} · checked ${timeAgo(best.checkedAt)}`
+                  : undefined
+              }
+            >
+              <StatusDot tone={state.tone} />
+              {state.label}
+            </span>
           </li>
         );
       })}

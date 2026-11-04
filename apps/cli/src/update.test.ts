@@ -4,7 +4,14 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { CliConfig } from './config.js';
 import type { Remote, Versions } from './remote.js';
-import { findSdkFolders, pluginLine, updateCli, updateSdk, updateWally } from './update.js';
+import {
+  findSdkFolders,
+  pluginLine,
+  sdkSearchSkipped,
+  updateCli,
+  updateSdk,
+  updateWally,
+} from './update.js';
 import { CLI_VERSION } from './version.js';
 
 const versions: Versions = {
@@ -61,11 +68,32 @@ describe('shiplua update', () => {
     expect(lines).toEqual([expect.objectContaining({ status: 'not_found' })]);
   });
 
+  it('does not search the home folder or a drive root, and stops a big search early', () => {
+    const home = mkdtempSync(join(tmpdir(), 'shiplua-homedir-'));
+    expect(sdkSearchSkipped(home, home)).toBe('your home folder');
+    expect(sdkSearchSkipped('/', home)).toBe('a drive root');
+    expect(sdkSearchSkipped(join(home, 'MyGame'), home)).toBeNull();
+
+    const root = mkdtempSync(join(tmpdir(), 'shiplua-big-'));
+    for (let i = 0; i < 20; i += 1) mkdirSync(join(root, `folder${i}`));
+    const late = join(root, 'folder19', 'ShipLua');
+    mkdirSync(late);
+    writeFileSync(join(late, 'Config.luau'), 'local SDK_VERSION = "0.2.0"');
+    expect(findSdkFolders(root, 0, { left: 5 })).toEqual([]);
+    expect(findSdkFolders(root)).toHaveLength(1);
+    // AppData is never walked.
+    const appData = join(root, 'AppData', 'ShipLua');
+    mkdirSync(appData, { recursive: true });
+    writeFileSync(join(appData, 'Config.luau'), 'local SDK_VERSION = "0.2.0"');
+    expect(findSdkFolders(root)).toHaveLength(1);
+  });
+
   it('only replaces the installed CLI copy, and reports the plugin with its link', async () => {
     const home = mkdtempSync(join(tmpdir(), 'shiplua-home-'));
     const config: CliConfig = {
       site: 'https://shiplua.com',
       token: null,
+      tokenSource: null,
       projectId: null,
       bridgePort: 47615,
       anthropicKey: null,
@@ -95,6 +123,6 @@ describe('shiplua update', () => {
     expect(pluginLine(versions, '0.7.0').message).toContain('restart Roblox Studio');
     expect(pluginLine(versions, '0.8.0').status).toBe('current');
     // Unknown version (Studio never connected): no "reinstall", just how to compare.
-    expect(pluginLine(versions, null).message).toContain('bottom of the shipLua panel');
+    expect(pluginLine(versions, null).message).toContain("shipLua panel's title");
   });
 });

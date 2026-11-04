@@ -1,11 +1,11 @@
 # shipLua design system (analytics pages)
 
-The visual language stays the one in `apps/web/app/globals.css` (Tailwind 4 tokens) and
-`docs/architecture/` design notes. This document sets the page grammar the analytics,
+**The design system lives in `/DESIGN.md`** (tokens, type and spacing scales, components, states,
+dialogs, Classic blue variant). This document only sets the page grammar the analytics,
 experimentation and setup pages share, modelled on the calm structure of GameAnalytics without
 copying its look.
 
-## Tokens (existing, reuse only)
+## Tokens (summary; see DESIGN.md)
 
 | Role                       | Token                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------- |

@@ -198,6 +198,45 @@ function handoffFor(input: {
   ].join('\n');
 }
 
+/**
+ * Whether TrackFunnelStep(funnel, n, stepName) sends exactly this name: the SDK joins the two
+ * parts with ':', so the name needs a non-empty part before the first colon, and a prefix match
+ * (`Shop:*`) is not one event name.
+ */
+function sendsUnchanged(name: string): boolean {
+  const colon = name.indexOf(':');
+  return colon > 0 && colon < name.length - 1 && !name.endsWith('*');
+}
+
+/**
+ * Luau that sends a saved funnel's steps with ShipLua:TrackFunnelStep. Only funnel-category
+ * steps named `Funnel:Step` are sent that way unchanged; any other funnel has no template (null),
+ * so the suggested calls never send names the saved definition does not query.
+ */
+export function funnelTrackingLuau(title: string, definition: FunnelDefinition): string | null {
+  if (!definition.steps.every((step) => step.category === 'funnel' && sendsUnchanged(step.name))) {
+    return null;
+  }
+  return luauFor(title.trim().slice(0, 60) || 'Funnel', definition);
+}
+
+/** The coding-agent prompt for placing a saved funnel's calls; null when there is no template. */
+export function funnelTrackingPrompt(
+  title: string,
+  projectId: string,
+  definition: FunnelDefinition,
+): string | null {
+  const luau = funnelTrackingLuau(title, definition);
+  if (!luau) return null;
+  return handoffFor({
+    description: `Send the events of the saved funnel "${title.slice(0, 100)}".`,
+    projectId,
+    summary: `Steps: ${definition.steps.map((step) => step.name).join(', ')}.`,
+    definition,
+    luau,
+  });
+}
+
 /** Turns a description into a funnel definition, matching Luau, and a prompt for a coding agent. */
 export function draftFunnel(description: string, projectId: string): FunnelDraftDto {
   const text = description.trim().slice(0, 2000);

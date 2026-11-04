@@ -1,6 +1,6 @@
 'use client';
 
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
@@ -148,8 +148,7 @@ export function DialogFooter({
       )}
       {children}
       {submitLabel ? (
-        <Button type="submit" variant={tone} disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+        <Button type="submit" variant={tone} loading={pending}>
           {submitLabel}
         </Button>
       ) : null}

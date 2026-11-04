@@ -10,10 +10,12 @@ const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
 
 const MODULES = [
   'Config',
+  'Markdown',
   'Api',
   'Snapshot',
   'Ui',
   'Changes',
+  'Highlight',
   'Bridge',
   'Sdk',
   'PlaceTools',
@@ -23,6 +25,8 @@ const MODULES = [
   'Guide',
   'Assistant',
   'Tour',
+  'AgentTeam',
+  'Help',
 ];
 
 function item(className, name, source, referent, children = '') {

@@ -30,11 +30,50 @@ interface RequestPart {
   url?: unknown;
 }
 
-/** Keeps the method and the path; drops everything a request can carry that may be private. */
+interface ExceptionPart {
+  value?: unknown;
+  [key: string]: unknown;
+}
+
+/**
+ * Keeps an error's type, stack frames and our own context; drops everything that may be private:
+ * exception messages (of the error and every chained cause), source lines and local variables
+ * around stack frames, the event message, user data,
+ * breadcrumbs, and all of a request but its method and path. Same rule as the logger, which logs
+ * an error's type and Prisma code only, because messages can carry credentials or personal data.
+ */
 export function scrubEvent<T extends object>(event: T): T {
   const scrubbed = { ...event } as Record<string, unknown>;
   delete scrubbed['user'];
   delete scrubbed['breadcrumbs'];
+  delete scrubbed['message'];
+  delete scrubbed['logentry'];
+  const exception = scrubbed['exception'] as { values?: ExceptionPart[] } | undefined;
+  if (exception?.values) {
+    scrubbed['exception'] = {
+      ...exception,
+      values: exception.values.map((value) => {
+        const copy = { ...value };
+        delete copy.value;
+        // Frames keep file, function and line; source lines around them stay on our servers.
+        const stacktrace = copy['stacktrace'] as { frames?: Record<string, unknown>[] } | undefined;
+        if (stacktrace?.frames) {
+          copy['stacktrace'] = {
+            ...stacktrace,
+            frames: stacktrace.frames.map((frame) => {
+              const kept = { ...frame };
+              delete kept['pre_context'];
+              delete kept['context_line'];
+              delete kept['post_context'];
+              delete kept['vars'];
+              return kept;
+            }),
+          };
+        }
+        return copy;
+      }),
+    };
+  }
   const request = scrubbed['request'] as RequestPart | undefined;
   if (request) {
     const path = typeof request.url === 'string' ? request.url.split(/[?#]/)[0] : undefined;
@@ -78,10 +117,19 @@ export async function initErrorReporting(options: ErrorReportingOptions): Promis
   return true;
 }
 
+/** A fixed identifier safe to report: an AppError-style code or a Prisma `Pxxxx` code. */
+export function safeErrorCode(error: unknown): string | undefined {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && /^(P[0-9]{4}|[a-z][a-z0-9_]{1,63})$/.test(code)
+    ? code
+    : undefined;
+}
+
 /** Sends one unexpected error. A no-op when reporting is off. Never throws. */
 export function reportError(error: unknown, context?: ErrorContext): void {
   try {
-    reporter.capture(error, context);
+    const code = safeErrorCode(error);
+    reporter.capture(error, code ? { ...context, errorCode: code } : context);
   } catch {
     // Reporting must never take the request or job down with it.
   }

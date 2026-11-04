@@ -26,9 +26,27 @@ export const AnswerFeedbackTranscriptSchema = z
   .strict();
 export type AnswerFeedbackTranscriptDto = z.infer<typeof AnswerFeedbackTranscriptSchema>;
 
+/** The four chips a thumbs-down offers ("What was wrong?"). They feed the AI-quality evals. */
+export const ANSWER_DOWN_REASONS = [
+  'wrong_game',
+  'too_long',
+  'wrong_numbers',
+  'not_useful',
+] as const;
+export const AnswerDownReasonSchema = z.enum(ANSWER_DOWN_REASONS);
+export type AnswerDownReason = z.infer<typeof AnswerDownReasonSchema>;
+export const ANSWER_DOWN_REASON_LABELS: Record<AnswerDownReason, string> = {
+  wrong_game: 'Doesn’t fit my game',
+  too_long: 'Too long',
+  wrong_numbers: 'Wrong numbers',
+  not_useful: 'Not useful',
+};
+
 export const RateAnswerRequestSchema = z
   .object({
     rating: z.union([z.literal(1), z.literal(-1)]).nullable(),
+    /** Only with a thumbs-down. */
+    reason: AnswerDownReasonSchema.nullable().optional(),
     comment: z.string().trim().max(2000).nullable().optional(),
   })
   .strict();
@@ -40,6 +58,7 @@ export const AnswerFeedbackSchema = z.object({
   conversationId: IdSchema.nullable(),
   messageId: IdSchema.nullable(),
   rating: z.union([z.literal(1), z.literal(-1)]),
+  reason: AnswerDownReasonSchema.nullable(),
   comment: z.string().nullable(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -54,6 +73,7 @@ export const AdminAnswerFeedbackSchema = z.object({
   runId: IdSchema,
   conversationId: IdSchema.nullable(),
   rating: z.union([z.literal(1), z.literal(-1)]),
+  reason: AnswerDownReasonSchema.nullable(),
   comment: z.string().nullable(),
   model: z.string().nullable(),
   member: z.string(),

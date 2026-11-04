@@ -35,7 +35,7 @@ const robux = (value: number) =>
 
 const alertTone: Record<FundingBudgetDto['alert']['level'], string> = {
   ok: 'text-ok',
-  warning: 'text-warn',
+  warning: 'text-status-warn',
   over: 'text-danger',
 };
 
@@ -47,10 +47,10 @@ export function FundingPage() {
 
   return (
     <SectionPage
-      title="Funding"
+      title="Campaigns"
       description="Budget allocated to this game for updates and LiveOps, compared with recorded spend and Roblox revenue signals. Not payouts."
     >
-      <QueryState query={overview} permission="read funding">
+      <QueryState query={overview} permission="read campaigns">
         {(data) => <FundingBody data={data} canEdit={canEdit} />}
       </QueryState>
     </SectionPage>
@@ -90,7 +90,7 @@ function FundingBody({ data, canEdit }: { data: FundingOverviewDto; canEdit: boo
         ) : null}
         {data.budgets.length === 0 ? (
           budgetForm ? null : (
-            <EmptyState icon={Wallet} title="No funding budgets">
+            <EmptyState icon={Wallet} title="No campaign budgets">
               Add an allocation for an update, season, or LiveOps window, then record spend against
               it.
             </EmptyState>
@@ -217,7 +217,7 @@ function Stat({
         className={cn(
           'mt-1 text-lg font-semibold tabular-nums tracking-tight',
           tone === 'danger' && 'text-danger',
-          tone === 'warn' && 'text-warn',
+          tone === 'warn' && 'text-status-warn',
         )}
       >
         {value}

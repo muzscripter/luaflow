@@ -1,11 +1,15 @@
 import type { AuditLogService } from '@luaflow/audit-log';
 import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import { checkVariantValues } from './experimentation/experiments.service.js';
+import { refreshStaleSegmentSizes } from './experimentation/segment-size.js';
 
 const DAY_MS = 86_400_000;
 const PURGE_BATCH = 5_000;
 /** Per experience per sweep, so one huge backlog cannot hold the worker for long. */
 const PURGE_MAX_BATCHES = 20;
+/** Segment recounts per studio per sweep, and per sweep overall, so counting stays bounded. */
+const SEGMENT_RECOUNTS_PER_ORG = 10;
+const SEGMENT_RECOUNTS_PER_SWEEP = 200;
 
 export interface MaintenanceResult {
   experimentsStarted: number;
@@ -13,6 +17,7 @@ export interface MaintenanceResult {
   experimentsCompleted: number;
   eventsPurged: number;
   feedbackPurged: number;
+  segmentsRecounted: number;
 }
 
 /**
@@ -25,6 +30,7 @@ export interface MaintenanceResult {
  *   Rollups (players, player days) are kept.
  * - deletes in-game player feedback older than the experience's feedback retention (30 days
  *   unless a member changed it), whatever its status.
+ * - recounts the cached member counts of active segments that went stale, stalest first.
  */
 export class AnalyticsMaintenance {
   private readonly clock: () => Date;
@@ -45,6 +51,7 @@ export class AnalyticsMaintenance {
       experimentsCompleted: 0,
       eventsPurged: 0,
       feedbackPurged: 0,
+      segmentsRecounted: 0,
     };
     const orgIds = options.orgIds ?? this.orgIds();
     for await (const orgId of orgIds) {
@@ -55,6 +62,15 @@ export class AnalyticsMaintenance {
       });
       result.eventsPurged += await this.purge(orgId, now);
       result.feedbackPurged += await this.purgeFeedback(orgId, now);
+      const room = SEGMENT_RECOUNTS_PER_SWEEP - result.segmentsRecounted;
+      if (room > 0) {
+        result.segmentsRecounted += await refreshStaleSegmentSizes(
+          this.db,
+          orgId,
+          now,
+          Math.min(SEGMENT_RECOUNTS_PER_ORG, room),
+        );
+      }
     }
     return result;
   }

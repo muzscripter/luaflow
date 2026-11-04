@@ -5,6 +5,7 @@ import {
   SegmentsService,
 } from '@luaflow/analytics';
 import type { AuditLogService } from '@luaflow/audit-log';
+import type { FeatureLimits } from '@luaflow/billing';
 import type { DatabaseClient } from '@luaflow/db';
 import type { OrgsService } from '@luaflow/orgs';
 import { Module } from '@nestjs/common';
@@ -16,6 +17,7 @@ import {
   ORGS,
   REMOTE_CONFIGS,
   SEGMENTS,
+  FEATURE_LIMITS,
 } from '../../common/tokens.js';
 import { RemoteConfigsController } from './configs.controller.js';
 import { ExperimentsController } from './experiments.controller.js';
@@ -38,9 +40,13 @@ const deps = [DATABASE, ORGS, AUDIT_LOG];
     },
     {
       provide: EXPERIMENTS,
-      inject: deps,
-      useFactory: (db: DatabaseClient, orgs: OrgsService, audit: AuditLogService) =>
-        new ExperimentsService(db, orgs, audit),
+      inject: [...deps, FEATURE_LIMITS],
+      useFactory: (
+        db: DatabaseClient,
+        orgs: OrgsService,
+        audit: AuditLogService,
+        limits: FeatureLimits,
+      ) => new ExperimentsService(db, orgs, audit, limits),
     },
     {
       provide: REMOTE_CONFIGS,

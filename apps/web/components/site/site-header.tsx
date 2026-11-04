@@ -13,8 +13,8 @@ import { useSessionName } from './use-session-name';
 /** Primary links shown in the centred bar (~5). */
 const PRIMARY = [
   { href: '/features', label: 'Features' },
-  { href: '/#market', label: 'Market' },
-  { href: '/experiences', label: 'Experiences' },
+  { href: '/market', label: 'Market' },
+  { href: '/experiences', label: 'Games' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
 ] as const;
@@ -23,7 +23,6 @@ const PRIMARY = [
 const MORE = [
   { href: '/security', label: 'Security' },
   { href: '/research', label: 'Intelligence Lab' },
-  { href: '/research/robloxbench', label: 'RobloxBench' },
   { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
   { href: '/roadmap', label: 'Roadmap' },
   { href: '/contact', label: 'Contact' },
@@ -31,14 +30,20 @@ const MORE = [
 
 const ALL = [...PRIMARY, ...MORE];
 
-function linkActive(pathname: string, href: string): boolean {
+function matches(pathname: string, href: string): boolean {
   if (href.includes('#')) return false;
   return pathname === href || pathname.startsWith(href + '/');
 }
 
+/** Only the most specific matching item is active, so /docs/ai-tools never lights up Docs too. */
+function linkActive(pathname: string, href: string): boolean {
+  if (!matches(pathname, href)) return false;
+  return !ALL.some((item) => item.href.length > href.length && matches(pathname, item.href));
+}
+
 /** One box for every desktop nav item, link or the More trigger, so labels share a baseline. */
 const NAV_ITEM =
-  'group relative inline-flex h-8 items-center rounded-md px-2.5 text-[13px] leading-none text-fg-2 transition-colors hover:text-fg';
+  'group relative inline-flex min-h-11 items-center rounded-md px-2.5 text-[13px] leading-none text-fg-2 transition-colors hover:text-fg';
 
 /** The hover/active underline under a nav label. */
 function NavUnderline({ active }: { active: boolean }) {
@@ -133,7 +138,7 @@ export function SiteHeader() {
                         <Link
                           href={item.href}
                           className={cn(
-                            'block rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
+                            'flex min-h-11 items-center rounded-lg px-3 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
                             linkActive(pathname, item.href) && 'bg-white/[0.04] text-fg',
                           )}
                         >
@@ -165,7 +170,11 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="md">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="md">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="md"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </>
@@ -175,7 +184,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="size-11 justify-self-end lg:hidden"
+          className="col-start-3 size-11 justify-self-end lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -196,21 +205,26 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               onClick={() => setOpen(false)}
-              className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
+              className="flex min-h-11 items-center rounded-md px-2 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {item.label}
             </Link>
           ))}
           {signedIn ? (
-            <Button asChild variant="primary" size="lg" className="mt-3 w-full">
+            <Button asChild variant="primary" size="lg" className="mt-3 min-h-11 w-full">
               <Link href="/app">Continue to dashboard</Link>
             </Button>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button asChild variant="secondary" size="lg">
+              <Button asChild variant="secondary" size="lg" className="min-h-11">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="lg">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="lg"
+                className="min-h-11"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </div>

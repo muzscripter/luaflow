@@ -1,7 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
-  BarChart3,
   CalendarClock,
   Cable,
   Compass,
@@ -13,7 +11,8 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Repeat,
-  Coins,
+  Rocket,
+  Scale,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -21,6 +20,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { RobuxIcon } from '@/components/app/robux-icon';
 import { ANALYTICS_ROUTES } from '@/lib/analytics-routes';
 
 export interface ExperienceNavItem {
@@ -36,10 +36,8 @@ const ICONS: Record<string, LucideIcon> = {
   explore: Compass,
   funnels: Filter,
   engagement: Repeat,
-  distributions: BarChart3,
-  monetization: Coins,
+  monetization: RobuxIcon,
   health: HeartPulse,
-  anomalies: AlertTriangle,
   segments: Users,
   experiments: FlaskConical,
   configs: SlidersHorizontal,
@@ -64,8 +62,15 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
       { slug: '', label: 'Game home', icon: House },
       ...analytics('Overview'),
       { slug: 'playbook', label: 'Playbook', icon: Lightbulb },
-      { slug: 'updates', label: 'Update planner', icon: CalendarClock },
-      { slug: 'funding', label: 'Funding', icon: Wallet },
+      { slug: 'launch', label: 'Launch prep', icon: Rocket },
+    ],
+  },
+  {
+    label: 'Grow',
+    items: [
+      { slug: 'updates', label: 'Update plans', icon: CalendarClock },
+      { slug: 'funding', label: 'Campaigns', icon: Wallet },
+      { slug: 'valuation', label: 'Valuation', icon: Scale },
     ],
   },
   { label: 'Analytics', items: analytics('Analytics') },
@@ -89,14 +94,25 @@ export const EXPERIENCE_NAV: { label: string; items: ExperienceNavItem[] }[] = [
 /** Extra words for command search. The visible label stays the menu name. */
 export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   funnels: ['funnel', 'funnels', 'conversion', 'drop-off', 'drop off'],
-  explore: ['query', 'metric', 'chart'],
+  explore: [
+    'query',
+    'metric',
+    'chart',
+    'distribution',
+    'distributions',
+    'percentile',
+    'histogram',
+    'player spread',
+  ],
   realtime: ['live', 'events', 'debugger'],
   engagement: ['retention', 'session'],
-  distributions: ['distribution', 'distributions', 'percentile', 'histogram'],
   monetization: ['revenue', 'robux', 'purchase'],
-  health: ['crash', 'memory', 'fps'],
-  anomalies: ['alert', 'spike'],
+  health: ['crash', 'memory', 'fps', 'anomalies', 'anomaly', 'alert', 'spike'],
   integration: ['sdk', 'ingest', 'connect'],
+  funding: ['funding', 'budget', 'spend', 'campaign'],
+  updates: ['update planner', 'planner', 'release'],
+  valuation: ['value', 'worth', 'sell', 'devex', 'projection'],
+  launch: ['launch', 'readiness', 'checklist', 'go live', 'release checklist'],
 };
 
 /** The label of the section a path is on, for the breadcrumb. */

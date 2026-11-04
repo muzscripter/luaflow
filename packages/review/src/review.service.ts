@@ -4,6 +4,9 @@ import {
   type AiReviewDto,
   type AiReviewFindingDto,
   type AiReviewOverviewDto,
+  hasHostedAi,
+  NO_HOSTED_AI_MESSAGE,
+  type HostedAiAccess,
 } from '@luaflow/contracts';
 import {
   withTenant,
@@ -65,6 +68,8 @@ export interface ReviewServiceOptions {
   meter?: ReviewMeter | null;
   /** Free acquisition allowance; tried before the AI credit hold. */
   freeAudit?: FreeAuditMeter | null;
+  /** The studio's hosted-AI tiers; a plan with none (Individual) gets no AI review, free runs included. */
+  hostedAi?: ((orgId: string) => Promise<HostedAiAccess>) | null;
 }
 
 /** The slice of the billing meter AI reviews use; calls join the caller's transaction. */
@@ -127,6 +132,13 @@ export class ReviewService {
     this.monthlyLimit = options.monthlyLimit ?? DEFAULT_MONTHLY_REVIEWS;
   }
 
+  private async assertPlanHasAi(orgId: string): Promise<void> {
+    const access = this.options.hostedAi;
+    if (access && !hasHostedAi(await access(orgId))) {
+      throw new AppError('plan_limit_reached', NO_HOSTED_AI_MESSAGE);
+    }
+  }
+
   get available(): boolean {
     return this.options.model !== null && this.options.encryptor !== null;
   }
@@ -137,6 +149,7 @@ export class ReviewService {
     if (!this.available) {
       throw new AppError('conflict', 'AI review is not set up on this server.');
     }
+    await this.assertPlanHasAi(ctx.org.id);
     const used = await withTenant(this.db, ctx.org.id, (tx) =>
       tx.aiReview.count({ where: { orgId: ctx.org.id, createdAt: { gte: this.monthStart() } } }),
     );
@@ -164,7 +177,16 @@ export class ReviewService {
         : { remaining: 0, granted: 0 };
       return { used: count, freeAudit: balance };
     });
-    return { available: this.available, used, limit: this.monthlyLimit, freeAudit };
+    // A plan with no shipLua AI (Individual) sees no review offer at all, free runs included.
+    const onPlan = this.options.hostedAi
+      ? hasHostedAi(await this.options.hostedAi(ctx.org.id))
+      : true;
+    return {
+      available: this.available && onPlan,
+      used,
+      limit: this.monthlyLimit,
+      freeAudit: onPlan ? freeAudit : { remaining: 0, granted: freeAudit.granted },
+    };
   }
 
   /** Seals the selected scripts and queues the review. Call after `assertCanRequest`. */
@@ -178,6 +200,7 @@ export class ReviewService {
     if (!encryptor || !this.options.model) {
       throw new AppError('conflict', 'AI review is not set up on this server.');
     }
+    await this.assertPlanHasAi(ctx.org.id);
     const orgId = ctx.org.id;
     const selection = selectScripts(input.scripts, input.findings);
     const id = uuidv7();

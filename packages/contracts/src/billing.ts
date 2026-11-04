@@ -35,6 +35,10 @@ export interface PlanDto {
   monthlyCredits: number;
   summary: string;
   highlights: string[];
+  /** Games/studios, AI credits and Market opportunities, worded alike on every plan. Absent from older APIs. */
+  keyLimits?: string[];
+  /** Card rows this plan lacks but a higher plan has. Absent from older APIs. */
+  notIncluded?: string[];
   limits: PlanLimitsDto;
   /** False when the server has no Stripe price for it, so it cannot be bought here yet. */
   purchasable: boolean;
@@ -68,11 +72,19 @@ export interface BillingCatalogDto {
   holdEstimates: Record<MeterPurposeDto, number>;
   /** The AI table on the pricing page, one row per benefit; built from server config. */
   aiBenefits: AiBenefitRowDto[];
+  /** The pricing page's compare table, grouped; built from the plan config. Absent from older APIs. */
+  comparison?: PlanComparisonSectionDto[];
   /** Server default for free AI-review runs on Individual; may override plan.limits. */
   freeAuditAllowance: number;
   /** Limited demo is available as a separate experience from Early Access. */
   demoEnabled: boolean;
   earlyAccess: true;
+}
+
+/** One group of the compare table. A value is text, or true / false for included / not included. */
+export interface PlanComparisonSectionDto {
+  title: string;
+  rows: { key: string; label: string; values: Record<BillingPlanId, string | boolean> }[];
 }
 
 export interface AiBenefitRowDto {
@@ -222,9 +234,25 @@ export interface LedgerEntryDto {
   createdAt: string;
 }
 
+/**
+ * Version of the "start now" wording the buyer ticks at checkout. EU/UK consumers have 14 days to
+ * withdraw; by asking us to start straight away they agree a refund then covers only what they
+ * have not used. Change this when the checkbox wording changes.
+ */
+export const START_NOW_CONSENT_VERSION = 'start-now-2026-11-01';
+
+/** The ticked checkbox, required on every checkout. */
+const StartNowSchema = z.literal(true, {
+  error: 'Tick the box to confirm your plan or credits start straight away.',
+});
+
 export const CheckoutRequestSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('plan'), plan: z.enum(PAID_BILLING_PLANS) }).strict(),
-  z.object({ kind: z.literal('credits'), pack: z.enum(CREDIT_PACKS) }).strict(),
+  z
+    .object({ kind: z.literal('plan'), plan: z.enum(PAID_BILLING_PLANS), startNow: StartNowSchema })
+    .strict(),
+  z
+    .object({ kind: z.literal('credits'), pack: z.enum(CREDIT_PACKS), startNow: StartNowSchema })
+    .strict(),
 ]);
 export type CheckoutRequest = z.infer<typeof CheckoutRequestSchema>;
 

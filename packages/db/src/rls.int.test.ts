@@ -40,6 +40,7 @@ const RLS_EXEMPT = new Set([
   'oauth_flows',
   'org_icons',
   'studio_pairings',
+  'cli_pairings',
   'stripe_events',
   'studio_tokens',
 ]);

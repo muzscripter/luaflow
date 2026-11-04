@@ -8,9 +8,11 @@ import { DialogFooter, DialogShell } from '@/components/ui/dialog';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/field';
+import { useToast } from '@/components/ui/toaster';
 import { ApiError, apiFetch } from '@/lib/api';
+import { friendlyError } from '@/lib/api-errors';
 import { keys } from '@/lib/queries';
-import { FormError } from './form-error';
+import { FormError, type FormErrorValue } from './form-error';
 import { useOrg } from './org-context';
 import { formText } from '@/lib/form';
 
@@ -20,7 +22,8 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
+  const [error, setError] = useState<FormErrorValue | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   if (!can('project.create')) {
@@ -45,6 +48,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
       });
       await queryClient.invalidateQueries({ queryKey: keys.projects(org.id) });
       setOpen(false);
+      toast.success('Game added', project.name);
       router.push(href(`/experiences/${project.id}`));
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -52,9 +56,9 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
           (caught.body.details ?? []).map((d) => [d.path, d.message]),
         );
         setFieldErrors(details);
-        setError(Object.keys(details).length ? null : caught.body.message);
+        setError(Object.keys(details).length ? null : friendlyError(caught));
       } else {
-        setError('Something went wrong. Try again.');
+        setError(friendlyError(caught));
       }
     } finally {
       setPending(false);
@@ -69,15 +73,15 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
         trigger ?? (
           <Button variant="primary">
             <Plus aria-hidden />
-            New experience
+            Add a game
           </Button>
         )
       }
-      title="New experience"
-      description="An experience holds the audits and findings for one Roblox game."
+      title="Add a game"
+      description="One Roblox game: its numbers, code reviews and findings live here."
     >
       <form onSubmit={(event) => void onSubmit(event)} className="mt-5 space-y-4">
-        <FormError message={error} />
+        <FormError error={error} />
         <Field label="Name" htmlFor="exp-name" error={fieldErrors.name}>
           <Input
             id="exp-name"
@@ -91,7 +95,7 @@ export function NewExperienceDialog({ trigger }: { trigger?: ReactNode }) {
         <Field
           label="Universe ID (optional)"
           htmlFor="exp-universe"
-          hint="Found in Creator Hub under the experience’s settings. Used later for Roblox connections."
+          hint="Found in Creator Hub under the game’s settings. Used later for Roblox connections."
           error={fieldErrors.robloxUniverseId}
         >
           <Input

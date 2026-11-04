@@ -1,10 +1,11 @@
 'use client';
 
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { DialogFooter, DialogOverlay, DialogShell } from '@/components/ui/dialog';
 import type { ReactNode } from 'react';
 import { FormError } from '@/components/app/form-error';
+import type { FeatureHelpInfo } from '@/components/app/feature-help';
 import { PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
@@ -20,6 +21,7 @@ export function ExpHeader({
   actions,
   meta,
   crumbs = [],
+  help,
 }: {
   projectId: string;
   title: ReactNode;
@@ -27,11 +29,15 @@ export function ExpHeader({
   actions?: ReactNode;
   meta?: ReactNode;
   crumbs?: { label: string; href: string }[];
+  help?: FeatureHelpInfo;
 }) {
+  const parent = crumbs.at(-1);
   return (
     <PageHeader
       width="wide"
       {...(crumbs.length > 0 ? { crumbs } : {})}
+      {...(parent ? { back: { label: `Back to ${parent.label}`, href: parent.href } } : {})}
+      {...(help ? { help } : {})}
       title={title}
       description={description}
       actions={actions}
@@ -42,7 +48,7 @@ export function ExpHeader({
 
 const TONE_TEXT: Record<Tone, string> = {
   ok: 'text-ok',
-  warn: 'text-warn',
+  warn: 'text-status-warn',
   danger: 'text-danger',
   idle: 'text-fg-2',
   accent: 'text-fg',
@@ -124,8 +130,7 @@ export function ConfirmDialog({
         </div>
       ) : null}
       <DialogFooter cancelLabel="Keep as is">
-        <Button variant={danger ? 'danger' : 'primary'} disabled={pending} onClick={onConfirm}>
-          {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
+        <Button variant={danger ? 'danger' : 'primary'} loading={pending} onClick={onConfirm}>
           {confirmLabel}
         </Button>
       </DialogFooter>

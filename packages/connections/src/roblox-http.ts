@@ -14,6 +14,8 @@ import {
   type RobloxCredential,
   type RobloxIdentity,
   type RobloxPort,
+  type StoreItem,
+  type StoreItemPage,
   type UniverseInfo,
 } from './roblox-port.js';
 
@@ -33,6 +35,9 @@ export interface RobloxHttpOptions {
 }
 
 const ANALYTICS_POLLS = 6;
+/** Pages of 50 read per store list: 500 items, far more than any game sells. */
+const STORE_PAGES = 10;
+const STORE_PAGE_SIZE = 50;
 
 const DEFAULT_BASE = 'https://apis.roblox.com';
 
@@ -223,6 +228,51 @@ export class RobloxHttpAdapter implements RobloxPort {
     return parseBenchmark(body);
   }
 
+  listGamePasses(credential: RobloxCredential, universeId: string): Promise<StoreItemPage> {
+    return this.storeList(
+      credential,
+      `/game-passes/v1/universes/${encodeURIComponent(universeId)}/game-passes/creator`,
+      'gamePasses',
+      'gamePassId',
+      'iconAssetId',
+    );
+  }
+
+  listDeveloperProducts(credential: RobloxCredential, universeId: string): Promise<StoreItemPage> {
+    return this.storeList(
+      credential,
+      `/developer-products/v2/universes/${encodeURIComponent(universeId)}/developer-products/creator`,
+      'developerProducts',
+      'productId',
+      'iconImageAssetId',
+    );
+  }
+
+  /** Follows `nextPageToken` up to STORE_PAGES pages. */
+  private async storeList(
+    credential: RobloxCredential,
+    path: string,
+    listKey: string,
+    idKey: string,
+    iconKey: string,
+  ): Promise<StoreItemPage> {
+    const items: StoreItem[] = [];
+    let pageToken: string | null = null;
+    for (let page = 0; page < STORE_PAGES; page++) {
+      const query = new URLSearchParams({ pageSize: String(STORE_PAGE_SIZE) });
+      if (pageToken) query.set('pageToken', pageToken);
+      const body = await this.request(`${path}?${query.toString()}`, {
+        method: 'GET',
+        headers: credentialHeaders(credential),
+      });
+      const parsed = parseStorePage(body, listKey, idKey, iconKey);
+      items.push(...parsed.items);
+      pageToken = parsed.nextPageToken;
+      if (!pageToken) return { items, truncated: false };
+    }
+    return { items, truncated: true };
+  }
+
   private async tokenRequest(fields: Record<string, string>): Promise<OAuthTokens> {
     const body = (await this.form('/oauth/v1/token', fields)) as Record<string, unknown>;
     const accessToken = body['access_token'];
@@ -374,6 +424,54 @@ export function parseBenchmark(body: unknown): BenchmarkResult {
         .map((p) => ({ time: String(p.time).slice(0, 40), value: p.value as number }));
       return { percentile: label.slice(0, 40), points };
     }),
+  };
+}
+
+const asId = (value: unknown): string | null =>
+  (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) ||
+  (typeof value === 'string' && /^\d{1,19}$/.test(value))
+    ? String(value)
+    : null;
+
+/**
+ * Reads one page of a creator store list defensively: the APIs are in beta and the content
+ * (names especially) is untrusted, so only known fields are kept, trimmed, and typed.
+ */
+export function parseStorePage(
+  body: unknown,
+  listKey: string,
+  idKey: string,
+  iconKey: string,
+): { items: StoreItem[]; nextPageToken: string | null } {
+  const record = (body ?? {}) as Record<string, unknown>;
+  const list = Array.isArray(record[listKey]) ? (record[listKey] as unknown[]) : [];
+  const items: StoreItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const row = raw as Record<string, unknown>;
+    const id = asId(row[idKey]);
+    if (!id) continue;
+    const price = (row['priceInformation'] as { defaultPriceInRobux?: unknown } | null)
+      ?.defaultPriceInRobux;
+    const updated = row['updatedTimestamp'];
+    items.push({
+      id,
+      name: typeof row['name'] === 'string' ? row['name'].slice(0, 100) : '',
+      priceInRobux:
+        typeof price === 'number' && Number.isSafeInteger(price) && price >= 0 ? price : null,
+      isForSale: row['isForSale'] === true,
+      managedPricing: row['isManagedPricingEnabled'] === true,
+      iconAssetId: asId(row[iconKey]),
+      updatedAt:
+        typeof updated === 'string' && !Number.isNaN(Date.parse(updated))
+          ? new Date(updated).toISOString()
+          : null,
+    });
+  }
+  const next = record['nextPageToken'];
+  return {
+    items,
+    nextPageToken: typeof next === 'string' && next.length > 0 && next.length <= 512 ? next : null,
   };
 }
 

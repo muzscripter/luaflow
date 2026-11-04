@@ -29,10 +29,31 @@ export interface InboxAlertSource {
   forStudio(orgId: string, games: ReadonlySet<string> | null): Promise<InboxAlert[]>;
 }
 
+/** Brain's newest Today / Tomorrow plan per game (built in @luaflow/agents). */
+export interface InboxBrief {
+  projectId: string;
+  projectName: string;
+  plan: {
+    day: string;
+    summary: string | null;
+    today: { agentName: string; step: string }[];
+    tomorrow: { agentName: string; step: string }[];
+  };
+  at: Date;
+}
+
+export interface InboxBriefSource {
+  latestPlans(orgId: string, games: ReadonlySet<string> | null, since: Date): Promise<InboxBrief[]>;
+}
+
 export interface InboxOptions {
   clock?: () => Date;
   alerts?: InboxAlertSource;
+  briefs?: InboxBriefSource;
 }
+
+/** Morning summaries stay in the inbox this long; each game's newest one is shown. */
+const BRIEF_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** The person the inbox belongs to. */
 export interface InboxUser {
@@ -79,6 +100,7 @@ const REPORT_STATUS_WORD: Record<string, string> = {
 export class InboxService {
   private readonly clock: () => Date;
   private readonly alerts: InboxAlertSource | undefined;
+  private readonly briefs: InboxBriefSource | undefined;
 
   constructor(
     private readonly db: DatabaseClient,
@@ -86,6 +108,7 @@ export class InboxService {
   ) {
     this.clock = options.clock ?? (() => new Date());
     this.alerts = options.alerts;
+    this.briefs = options.briefs;
   }
 
   async list(user: InboxUser): Promise<InboxResponse> {
@@ -246,6 +269,10 @@ export class InboxService {
           createdAt: alert.createdAt.toISOString(),
         })),
       );
+      const briefs = this.briefs
+        ? await this.briefs.latestPlans(org.id, games, new Date(now.getTime() - BRIEF_MS))
+        : [];
+      drafts.push(...briefs.map((brief) => briefDraft(brief, org)));
     }
     return drafts;
   }
@@ -291,7 +318,7 @@ export class InboxService {
       title: 'Welcome to shipLua',
       preview: 'Four steps to get your studio set up.',
       body: [
-        'shipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, Guardian code reviews, and an AI that can read all of it.',
+        'shipLua keeps your Roblox studio’s work in one place: tasks and releases, game numbers from Roblox, security checks from the Studio plugin, and an AI that can read all of it.',
         'These steps take a few minutes each. Replies, invitations and messages from the shipLua team land in this inbox. Product updates are under What’s new.',
       ],
       bullets: [],
@@ -303,7 +330,7 @@ export class InboxService {
         },
         {
           label: 'Install the Studio plugin',
-          description: 'Run Guardian on your place from inside Roblox Studio.',
+          description: 'Check your place for bugs and connect your game from inside Roblox Studio.',
           target: 'settings',
         },
         {
@@ -510,4 +537,34 @@ function discoveredDraft(project: Project, org: { name: string; slug: string }):
       createdAt: discovery.at,
     },
   ];
+}
+
+const planLines = (steps: { agentName: string; step: string }[]) =>
+  steps.length > 0 ? steps.map((step) => `${step.agentName}: ${step.step}`) : ['Nothing planned.'];
+
+/** One morning summary: what changed, then today and tomorrow, one line per Agent. */
+export function briefDraft(brief: InboxBrief, org: { name: string; slug: string }): Draft {
+  const summary = brief.plan.summary ?? 'Brain planned the day.';
+  return {
+    key: `brief:${brief.projectId}:${brief.plan.day}`,
+    kind: 'BRIEF',
+    title: `${brief.projectName}: day summary`,
+    preview: summary,
+    body: [
+      summary,
+      'Found today',
+      ...planLines(brief.plan.today),
+      'What needs to change next',
+      ...planLines(brief.plan.tomorrow),
+      'Code changes, launches and anything with money stay drafts until a person approves them.',
+    ],
+    bullets: [],
+    actions: [],
+    link: null,
+    level: null,
+    from: org.name,
+    path: `/app/${org.slug}/agents?board=${brief.projectId}`,
+    ask: null,
+    createdAt: brief.at.toISOString(),
+  };
 }

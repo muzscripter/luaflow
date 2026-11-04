@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   anthropicBackend,
+  creditsBackend,
   ownBackend,
   remoteTools,
   runAgent,
@@ -66,7 +67,14 @@ describe('runAgent', () => {
     const run = await runAgent(backend, tools, messages, (text) => said.push(text));
 
     expect(said).toEqual(['Checking the SDK.', 'The SDK is current.']);
-    expect(run).toEqual({ tokens: 240, model: 'claude-opus-5-5', creditsLeft: 80 });
+    expect(run).toEqual({
+      tokens: 240,
+      model: 'claude-opus-5-5',
+      creditsLeft: 80,
+      messagesLeft: null,
+      tierLabel: null,
+      counted: true,
+    });
     const results = backend.seen[1]!.at(-1)!.content;
     expect(results).toEqual([
       { type: 'tool_result', tool_use_id: 't1', content: '{"version":"0.2.0"}' },
@@ -99,6 +107,25 @@ describe('statusLine', () => {
     expect(statusLine({ label: 'your key', model: 'm', tokens: 5, creditsLeft: null })).toBe(
       '[your key · m · 5 tokens · no credits used]',
     );
+    expect(
+      statusLine({
+        label: 'shipLua credits',
+        model: 'm',
+        tokens: 5,
+        creditsLeft: 90,
+        messagesLeft: 1,
+      }),
+    ).toBe('[shipLua credits · m · 5 tokens · 1 message left this month · 90 credits left]');
+    expect(
+      statusLine({
+        label: 'shipLua credits',
+        model: 'm',
+        tokens: 5,
+        creditsLeft: 200,
+        messagesLeft: 0,
+        counted: false,
+      }),
+    ).toBe('[shipLua credits · m · 5 tokens · not counted]');
   });
 });
 
@@ -225,5 +252,82 @@ describe('chatCommand', () => {
     expect(printed).toContain('shiplua ai use own');
     out.mockRestore();
     err.mockRestore();
+  });
+});
+
+describe('creditsBackend', () => {
+  it('turns a hosted reply into the footer: plan and tier, messages and credits left', async () => {
+    const remote = {
+      chatTurn: () =>
+        Promise.resolve({
+          content: [{ type: 'text', text: 'Done.' }],
+          stopReason: 'end_turn',
+          model: 'claude-haiku-5-5',
+          usage: { inputTokens: 10, outputTokens: 5 },
+          credits: { used: 1, available: 186 },
+          tier: { id: 'lite', name: 'shipLua Lite' },
+          plan: 'Individual',
+          messages: { used: 28, limit: 30, resetsAt: '2026-12-01T00:00:00Z' },
+        }),
+    } as unknown as Remote;
+    const turn = await creditsBackend(remote).turn([], []);
+    expect(turn).toMatchObject({
+      tierLabel: 'Individual · shipLua Lite',
+      messagesLeft: 2,
+      creditsLeft: 186,
+      counted: true,
+    });
+  });
+
+  it('shows staff as not counted, with no messages left', async () => {
+    const remote = {
+      chatTurn: () =>
+        Promise.resolve({
+          content: [{ type: 'text', text: 'Done.' }],
+          stopReason: 'end_turn',
+          model: 'claude-haiku-5-5',
+          usage: { inputTokens: 10, outputTokens: 5 },
+          credits: { used: 0, available: 200 },
+          tier: { id: 'lite', name: 'shipLua Lite' },
+          plan: 'Individual',
+          messages: { used: 0, limit: 0, resetsAt: '2026-12-01T00:00:00Z', counted: false },
+        }),
+    } as unknown as Remote;
+    const turn = await creditsBackend(remote).turn([], []);
+    expect(turn).toMatchObject({
+      tierLabel: 'Staff · shipLua Lite',
+      messagesLeft: null,
+      counted: false,
+    });
+  });
+});
+
+describe('creditsBackend continuation', () => {
+  it('sends the server token back with tool results only', async () => {
+    const sent: (string | null | undefined)[] = [];
+    const reply = (continuation: string | null) => ({
+      content: [],
+      stopReason: 'end_turn',
+      model: 'm',
+      usage: { inputTokens: 0, outputTokens: 0 },
+      credits: { used: 0, available: 10 },
+      messages: { used: 1, limit: 30, resetsAt: '2026-12-01T00:00:00Z' },
+      continuation,
+    });
+    const replies = [reply('tok-1'), reply(null), reply(null)];
+    const remote = {
+      chatTurn: (_m: unknown, _t: unknown, _s: unknown, continuation?: string | null) => {
+        sent.push(continuation);
+        return Promise.resolve(replies.shift());
+      },
+    } as unknown as Remote;
+    const backend = creditsBackend(remote);
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'hi' }] }], []);
+    await backend.turn(
+      [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] }],
+      [],
+    );
+    await backend.turn([{ role: 'user', content: [{ type: 'text', text: 'next' }] }], []);
+    expect(sent).toEqual([null, 'tok-1', null]);
   });
 });

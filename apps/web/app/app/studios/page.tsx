@@ -5,7 +5,6 @@ import { ArrowRight, ArrowUpRight, Gamepad2, Plus, Users } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { LogoMark } from '@/components/brand';
-import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
@@ -13,6 +12,7 @@ import { ThemeToggleButton } from '@/components/app/theme-switch';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
+import { SoftGlow } from '@/components/ui/soft-glow';
 import { useOrgs, useProjects } from '@/lib/queries';
 import { roleLabel } from '@/lib/roles';
 
@@ -26,7 +26,7 @@ export default function StudiosPage() {
   const orgs = useOrgs();
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-bg">
-      <AppWaves className="h-[560px]" />
+      <SoftGlow className="h-[560px]" strength={12} />
       <header className="flex items-center justify-between px-4 py-5 sm:px-8">
         <Link
           href="/"
@@ -36,7 +36,10 @@ export default function StudiosPage() {
           <LogoMark className="size-6" />
         </Link>
         <div className="flex items-center gap-1">
-          <ThemeToggleButton className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg" />
+          <ThemeToggleButton
+            title="Theme"
+            className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-surface-2 hover:text-fg"
+          />
           <Button asChild size="sm" variant="secondary">
             <Link href="/app/new">
               <Plus aria-hidden />
@@ -109,7 +112,7 @@ function StudioCard({ org, role }: OrgWithRole) {
     <div className="h-full overflow-hidden rounded-xl bg-surface shadow-panel hairline transition-transform duration-300 ease-out hover:-translate-y-0.5">
       <Link
         href={`/app/${org.slug}`}
-        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:outline-none"
+        className="relative z-20 flex h-full min-h-48 flex-col p-5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
       >
         <div className="flex items-start gap-3">
           <StudioIcon org={org} className="size-11 rounded-xl text-sm" />

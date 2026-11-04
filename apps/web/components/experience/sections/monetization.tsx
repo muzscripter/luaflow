@@ -1,25 +1,26 @@
 'use client';
 
 import type { InsightMetricId } from '@luaflow/contracts';
+import { Coins } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { MonetizationTable } from '@/components/app/monetization-table';
+import { GameStoreList, GameStoreStatus } from '../game-store-list';
+import {
+  MoneyAtAGlance,
+  MoneyIdeas,
+  PriceLadderCard,
+  PurchaseCodeRow,
+} from '../monetization-summary';
 import {
   ChartFrame,
   ComposedChart,
   formatShortDate,
-  Kpi,
-  KpiRow,
+  DashCard,
+  MoreFold,
   ToggleGroup,
 } from '@/components/dash';
-import {
-  joinByDate,
-  lastDays,
-  rangeDays,
-  revenuePerDailyUser,
-  summarize,
-  summarizes,
-} from '@/lib/game-metrics';
-import { MetricMeaningTip } from '@/components/learn/metric-meaning';
+import { EmptyState } from '@/components/states';
+import { joinByDate, lastDays, rangeDays } from '@/lib/game-metrics';
 import { chartValue, formatMetric } from '@/lib/insights';
 import { useExperience } from '../experience-context';
 import {
@@ -31,10 +32,12 @@ import {
   useGameInsights,
   useMetricWindow,
 } from '../game-metrics';
-import { SectionPage } from '../section';
+import { PriceSimulator } from '../price-simulator';
+import { ConnectAnalyticsButton, SectionPage, useAnalyticsRow } from '../section';
 
 const TABS = [
-  { value: 'revenue', label: 'Revenue' },
+  { value: 'revenue', label: 'Overview' },
+  { value: 'products', label: 'Products' },
   { value: 'code', label: 'Purchase code' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
@@ -53,16 +56,26 @@ function Monetization() {
   const { project, href } = useExperience();
   const params = useSearchParams();
   const router = useRouter();
-  const { data } = useGameInsights();
+  const { data, insights, ready } = useGameInsights();
+  // Not loading, not failed, just not readable yet: one card with the one way forward.
+  const notConnected = !insights.isPending && !insights.isError && !ready;
   // "store" is the old name of the code tab, kept so earlier links still land there.
-  const tab: Tab = ['code', 'store'].includes(params.get('tab') ?? '') ? 'code' : 'revenue';
+  const requested = params.get('tab') ?? '';
+  const tab: Tab = ['code', 'store'].includes(requested)
+    ? 'code'
+    : requested === 'products'
+      ? 'products'
+      : 'revenue';
   return (
     <SectionPage
       title="Monetization"
+      analyticsGated={tab === 'revenue'}
       description={
         tab === 'revenue'
-          ? 'Robux earned and the share of players who pay, as Roblox reports them.'
-          : 'How this game’s scripts handle purchases, from its latest code review.'
+          ? 'How this game earns Robux, what to fix first, and ideas worth testing.'
+          : tab === 'products'
+            ? 'This game’s game passes and developer products on Roblox, with their prices.'
+            : 'How this game’s scripts handle purchases, from its latest code review.'
       }
       tabs={
         <ToggleGroup
@@ -71,56 +84,74 @@ function Monetization() {
           value={tab}
           onChange={(value) =>
             router.replace(
-              value === 'revenue' ? href('monetization') : `${href('monetization')}?tab=code`,
+              value === 'revenue' ? href('monetization') : `${href('monetization')}?tab=${value}`,
               { scroll: false },
             )
           }
         />
       }
       filters={
-        tab === 'revenue' ? <GameFilterBar right={<InsightsStatus data={data} />} /> : undefined
+        tab === 'revenue' ? (
+          <GameFilterBar right={<InsightsStatus data={data} />} />
+        ) : tab === 'products' ? (
+          <div className="flex justify-end">
+            <GameStoreStatus />
+          </div>
+        ) : undefined
       }
     >
       {tab === 'code' ? (
         <MonetizationTable projects={[project]} />
+      ) : tab === 'products' ? (
+        <GameStoreList />
+      ) : notConnected ? (
+        <ConnectForSales />
       ) : (
-        <AnalyticsGate>
+        <>
+          <AnalyticsGate>
+            <MoneyAtAGlance />
+          </AnalyticsGate>
+          <PurchaseCodeRow />
+          <div className="grid gap-4 xl:grid-cols-2">
+            <PriceLadderCard />
+            <MoneyIdeas />
+          </div>
+          <PriceSimulator />
           <Revenue />
-        </AnalyticsGate>
+        </>
       )}
     </SectionPage>
   );
 }
 
+/**
+ * While Roblox can't be read for this game, the overview is one card with one action instead of
+ * a page of empty panels.
+ */
+function ConnectForSales() {
+  const { row } = useAnalyticsRow();
+  return (
+    <DashCard padding="none">
+      <EmptyState
+        icon={Coins}
+        title="Connect Roblox to see sales"
+        action={<ConnectAnalyticsButton row={row} />}
+      >
+        Robux earned, who buys, your price ladder and money ideas all fill in from Roblox.
+      </EmptyState>
+    </DashCard>
+  );
+}
+
+/** The daily chart and table, below the summary; nothing while analytics can't be read. */
 function Revenue() {
-  const { metric } = useGameInsights();
-  const { range, compare } = useMetricWindow();
+  const { metric, ready, hasData } = useGameInsights();
+  const { range } = useMetricWindow();
   const revenue = metric('DailyRevenue');
   const conversion = metric('PayingUsersCVR');
   const dau = metric('DailyActiveUsers');
-  if (!revenue || !conversion || !dau) return null;
+  if (!ready || !hasData || !revenue || !conversion || !dau) return null;
   const days = rangeDays(range);
-  const perPlayer = revenuePerDailyUser(revenue.points, dau.points);
-  const tile = (id: InsightMetricId, label?: string) => {
-    const m = metric(id)!;
-    const summary = summarize(m.points, range, summarizes(id));
-    const spark = lastDays(m.points, days);
-    return (
-      <Kpi
-        key={id}
-        label={<MetricMeaningTip metricId={id} label={label ?? m.label} />}
-        value={formatMetric(m.unit, summary.value)}
-        tentative={summary.tentative}
-        spark={spark.map((p) => chartValue(m.unit, p.value))}
-        {...(compare
-          ? { delta: { value: summary.change, better: m.better, period: `previous ${days} days` } }
-          : {})}
-        state={summary.value === null ? 'empty' : 'ready'}
-        stateText="No data"
-      />
-    );
-  };
-  const arpdau = summarize(perPlayer, range, 'average');
   const rows = joinByDate([
     { key: 'revenue', points: lastDays(revenue.points, days) },
     {
@@ -135,26 +166,9 @@ function Revenue() {
     .map((row) => ({ date: row.date, ...row.values }));
   return (
     <>
-      <KpiRow label="Revenue numbers">
-        {tile('DailyRevenue', 'Revenue, total')}
-        {tile('PayingUsersCVR')}
-        <Kpi
-          label="Revenue per daily player"
-          value={arpdau.value === null ? '—' : `R$${arpdau.value.toFixed(2)}`}
-          hint="Revenue ÷ daily active users, per day"
-          tentative={arpdau.tentative}
-          spark={lastDays(perPlayer, days).map((p) => p.value)}
-          {...(compare
-            ? { delta: { value: arpdau.change, better: 'higher', period: `previous ${days} days` } }
-            : {})}
-          state={arpdau.value === null ? 'empty' : 'ready'}
-          stateText="Needs revenue and daily players"
-        />
-        {tile('DailyActiveUsers')}
-      </KpiRow>
       <ChartFrame
         title="Revenue and payer conversion"
-        subtitle="Robux per day as bars, the share of players who paid as a line."
+        subtitle="Bars are Robux earned each day; the line is the share of players who bought something. Revenue up with a flat line means buyers spent more, not that more people bought."
         legend={[
           { label: 'Revenue' },
           { label: 'Payer conversion', color: 'var(--color-chart-3)' },
@@ -176,7 +190,13 @@ function Revenue() {
           label="Revenue and payer conversion by day"
         />
       </ChartFrame>
-      <DailyMetricsTable id="monetization-daily" metrics={TABLE} />
+      <MoreFold
+        foldKey="lf:monetization-daily"
+        label="Day by day"
+        hint="Revenue, payer conversion and players per day"
+      >
+        <DailyMetricsTable id="monetization-daily" metrics={TABLE} />
+      </MoreFold>
     </>
   );
 }

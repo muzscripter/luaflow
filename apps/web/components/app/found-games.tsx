@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import { GAME_NAME_FALLBACK, type AddableExperienceDto, type ProjectDto } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ImageIcon, Loader2, Plus, RefreshCw } from 'lucide-react';
@@ -11,7 +12,7 @@ import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { InfoTip } from '@/components/dash/hint';
 import { ConnectPreview } from '@/components/experience/previews';
-import { EmptyState, ErrorState, LoadingState, PermissionDeniedState } from '@/components/states';
+import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { StatusDot } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
@@ -60,7 +61,7 @@ export function FoundGames() {
         </div>
       ) : null}
       {!allowed ? (
-        <PermissionDeniedState action="add experiences" />
+        <AccessState reason="role" action="add experiences" />
       ) : connections.isPending || addable.isPending ? (
         <LoadingState label="Looking for your games on Roblox…" />
       ) : connections.isError || addable.isError ? (

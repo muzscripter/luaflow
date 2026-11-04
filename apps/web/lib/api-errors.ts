@@ -10,15 +10,20 @@ const CODE_FALLBACK: Record<ErrorCode, string> = {
   unauthenticated: 'Sign in again to continue.',
   csrf_failed: 'This page went stale. Refresh and try again.',
   forbidden: 'You do not have permission to do that.',
+  mfa_required: 'Turn on two-factor authentication in Settings to continue.',
   not_found: 'That item was not found.',
   conflict: 'Something changed. Refresh and try again.',
   payload_too_large: 'That file or payload is too large.',
   unsupported_format: 'That format is not supported.',
   rate_limited: 'Too many requests. Wait a moment and try again.',
+  challenge_required: 'Please confirm you are a person to continue.',
   plan_limit_reached: 'This plan’s limit is reached. Upgrade or wait for the period to reset.',
   provider_unavailable: 'A connected service is unavailable. Try again shortly.',
   internal: 'Something went wrong on our side. Try again in a moment.',
 };
+
+/** The one catch-all line; callers pass nothing and get this. */
+export const GENERIC_ERROR = 'Something went wrong. Try again.';
 
 const BAD_LITERALS = new Set(['', 'null', 'undefined', 'NaN', '[object Object]', 'Error']);
 
@@ -37,6 +42,8 @@ export interface FriendlyError {
   description: string;
   /** Optional next step the UI can offer (label + in-app path). */
   action?: { label: string; href: string };
+  /** The API's reference for support, when the error came from the API. */
+  requestId?: string;
 }
 
 /**
@@ -44,10 +51,7 @@ export interface FriendlyError {
  * Recognises common requirement failures (SDK not connected, Roblox not linked) and suggests a
  * setup path.
  */
-export function friendlyError(
-  error: unknown,
-  fallback = 'Something went wrong. Try again.',
-): FriendlyError {
+export function friendlyError(error: unknown, fallback = GENERIC_ERROR): FriendlyError {
   if (error instanceof ApiError) {
     const code = error.body.code;
     const raw = error.body.message;
@@ -57,6 +61,9 @@ export function friendlyError(
       title: titleFor(code),
       description,
       ...(action ? { action } : {}),
+      ...(isDisplayableMessage(error.body.requestId)
+        ? { requestId: error.body.requestId.trim() }
+        : {}),
     };
   }
   if (error instanceof Error && isDisplayableMessage(error.message)) {
@@ -79,10 +86,7 @@ export function friendlyError(
 }
 
 /** One-line description for forms and toast descriptions. */
-export function errorMessage(
-  error: unknown,
-  fallback = 'Something went wrong. Try again.',
-): string {
+export function errorMessage(error: unknown, fallback = GENERIC_ERROR): string {
   return friendlyError(error, fallback).description;
 }
 
@@ -93,6 +97,8 @@ function titleFor(code: ErrorCode): string {
     case 'forbidden':
     case 'csrf_failed':
       return 'Not allowed';
+    case 'mfa_required':
+      return 'Two-factor authentication needed';
     case 'not_found':
       return 'Not found';
     case 'rate_limited':
@@ -120,6 +126,9 @@ function actionForCode(code: ErrorCode): { label: string; href: string } | undef
   }
   if (code === 'unauthenticated') {
     return { label: 'Sign in', href: '/login' };
+  }
+  if (code === 'mfa_required') {
+    return { label: 'Turn on two-step sign-in', href: '/settings?tab=security' };
   }
   return undefined;
 }

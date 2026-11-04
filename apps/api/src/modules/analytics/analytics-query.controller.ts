@@ -12,6 +12,8 @@ import {
   AnomalyParamsSchema,
   DashboardParamsSchema,
   DistributionQuerySchema,
+  FirstMinutesQuerySchema,
+  PriceSimQuerySchema,
   FunnelQuerySchema,
   ProductsQuerySchema,
   ProjectParamsSchema,
@@ -24,8 +26,13 @@ import {
   type DashboardDto,
   type DistributionQuery,
   type DistributionResultDto,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
+  type PriceSimQuery,
+  type PriceSimResultDto,
   type FunnelQuery,
   type FunnelResultDto,
+  type FunnelStatusDto,
   type MetricDefinitionDto,
   type ProductsResultDto,
   type QueryResultDto,
@@ -146,6 +153,41 @@ export class AnalyticsQueryController {
     @Body(new ZodValidationPipe(FunnelQuerySchema)) body: FunnelQuery,
   ): Promise<FunnelResultDto> {
     return this.analytics.funnel(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** New players' first 10 minutes from SDK events: the common path and where players stop. */
+  @Post('first-minutes')
+  @HttpCode(200)
+  @RouteConfig(QUERY_LIMIT)
+  async firstMinutes(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(FirstMinutesQuerySchema)) body: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto> {
+    return this.analytics.firstMinutes(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** Real buyers of the top products, grouped for the price simulator (no player keys). */
+  @Post('price-sim')
+  @HttpCode(200)
+  @RouteConfig(QUERY_LIMIT)
+  async priceSim(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+    @Body(new ZodValidationPipe(PriceSimQuerySchema)) body: PriceSimQuery,
+  ): Promise<PriceSimResultDto> {
+    return this.analytics.priceSim(await this.context(auth, params), params.projectId, body);
+  }
+
+  /** Created / receiving / active for each saved funnel, from the last week of LIVE events. */
+  @Get('funnels/status')
+  @RouteConfig(QUERY_LIMIT)
+  async funnelStatus(
+    @Auth() auth: RequestAuth,
+    @Param(projectParams) params: ProjectParams,
+  ): Promise<{ items: FunnelStatusDto[] }> {
+    const ctx = await this.context(auth, params);
+    return { items: await this.saved.funnelStatuses(ctx, params.projectId) };
   }
 
   @Post('retention')

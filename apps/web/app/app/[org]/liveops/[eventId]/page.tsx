@@ -315,7 +315,7 @@ function EventView() {
                 <>
                   <span>{event.project?.name ?? 'Whole studio'}</span>
                   <span>{eventWindow(event)}</span>
-                  <span className={cn(event.phase === 'ended' && 'text-warn')}>
+                  <span className={cn(event.phase === 'ended' && 'text-status-warn')}>
                     {PHASE_LABEL[event.phase]}
                   </span>
                 </>
@@ -382,7 +382,7 @@ function EventView() {
                           ) : (
                             <CircleAlert
                               aria-label="Needs attention"
-                              className="mt-0.5 size-4 shrink-0 text-warn"
+                              className="mt-0.5 size-4 shrink-0 text-status-warn"
                             />
                           )}
                           <span className={cn(check.ok ? 'text-fg-2' : 'text-fg')}>

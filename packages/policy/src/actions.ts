@@ -38,6 +38,14 @@ const ACTION_ROLES = {
   'agent.read': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'ANALYST', 'VIEWER'],
   /** Create, change, enable, disable or delete agents. Schedules spend AI budget, so not for developers. */
   'agent.manage': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /**
+   * A coordinator adds a starter-role Agent for one game with create_agent, inside the plan's
+   * Agent slots: read tools only, at most daily, with its own daily credit cap. Acting for a
+   * manager only, so it never grants more than that member could set up by hand.
+   */
+  'agent.team.spawn': ['OWNER', 'ADMIN', 'PROJECT_MANAGER'],
+  /** Agents post findings and asks on a game's shared board. */
+  'agent.board.write': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   /** Start a run now, or ask the studio a question. */
   'agent.run.create': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],
   'agent.approval.decide.development': ['OWNER', 'ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'],

@@ -11,8 +11,17 @@ export {
 } from './alerts.js';
 export { PREDEFINED_DASHBOARD_IDS, predefinedDashboards } from './predefined-dashboards.js';
 export type { AnalyticsAuthorizer, AnalyticsSegmentFilter } from './types.js';
-export { MAX_FUNNEL_PLAYERS } from './funnel.js';
-export { DEFAULT_DETECTION, anomalyImpact, detectDay, robustZ } from './anomaly-math.js';
+export { MAX_FUNNEL_COHORTS, MAX_FUNNEL_PLAYERS } from './funnel.js';
+export { MAX_FUNNEL_STATUSES } from './funnel-status.js';
+export {
+  DECLINE_METRICS,
+  DEFAULT_DECLINE,
+  DEFAULT_DETECTION,
+  anomalyImpact,
+  detectDay,
+  detectDecline,
+  robustZ,
+} from './anomaly-math.js';
 export {
   UpdateTimingService,
   computeUpdateTiming,

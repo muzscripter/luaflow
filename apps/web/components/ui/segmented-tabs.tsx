@@ -13,7 +13,7 @@ export interface SegmentedTab<T extends string> {
 }
 
 /**
- * The pill row of tabs used across the app (Agents and approvals, audit reports). The page owns
+ * The pill row of tabs used across the app (Agents and approvals, code review reports). The page owns
  * the selected value, usually in the URL, and renders the matching panel itself.
  */
 export function SegmentedTabs<T extends string>({
@@ -74,7 +74,7 @@ export function SegmentedTabs<T extends string>({
             <motion.span
               layoutId={pill}
               transition={{ type: 'spring', bounce: 0.15, duration: 0.35 }}
-              className="absolute inset-0 -z-10 rounded-[5px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
+              className="tab-pill absolute inset-0 -z-10 rounded-[5px] bg-surface-3 shadow-[inset_0_0_0_1px_var(--color-line)]"
             />
           ) : null}
           {tab.icon}

@@ -1,12 +1,14 @@
 'use client';
 
 import type { InsightMetricDto, InsightMetricId, InsightsOverviewDto } from '@luaflow/contracts';
+import { inKpiOrder } from '@/lib/kpi-order';
 import { RefreshCw } from 'lucide-react';
 import { Suspense, useMemo, type ReactNode } from 'react';
 import { useOrg } from '@/components/app/org-context';
 import {
   ChartFrame,
   DashCard,
+  CompareToggle,
   DashboardFiltersProvider,
   DataTable,
   dataTableColumns,
@@ -14,7 +16,6 @@ import {
   FilterBar,
   Kpi,
   KpiRow,
-  MetricCard,
   PercentileBar,
   Skeleton,
   TrendChart,
@@ -22,11 +23,14 @@ import {
   useDashboardFilters,
   type TrendSeries,
 } from '@/components/dash';
+import { metricFamily } from '@/components/dash/metric-meta';
 import { DemoDataBadge } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toaster';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { friendlyError } from '@/lib/api-errors';
+import { FixItActions } from '@/components/states/fix-it';
 import { timeAgo } from '@/lib/format';
 import {
   canCompare,
@@ -43,8 +47,14 @@ import {
 } from '@/lib/game-metrics';
 import { chartValue, formatMetric, useInsights, useRefreshInsights } from '@/lib/insights';
 import { useReleases } from '@/lib/work';
+import { useEvents } from '@/lib/liveops';
+import { useExperiments } from '@/lib/experimentation';
+import { chartMarkers } from '@/lib/chart-markers';
+import { PinToHome } from '@/components/home/pin-toggle';
+import { useMemberLayout, useUpdateLayout } from '@/lib/member-layout';
 import { useExperience } from './experience-context';
 import { MetricMeaningTip } from '@/components/learn/metric-meaning';
+import { AccessDetail } from '@/components/insights/access';
 import { ConnectAnalyticsButton, useAnalyticsRow } from './section';
 
 /*
@@ -63,20 +73,27 @@ export function useGameInsights() {
   return { insights, data, metric, ready, hasData };
 }
 
-/** Release days for this game, drawn as markers on trend charts. */
+/**
+ * Markers for every trend chart of this game: updates shipped, LiveOps events starting and A/B
+ * tests starting, each named so a dashed line on a chart says what happened that day.
+ */
 export function useReleaseMarkers(): { x: string; label: string }[] {
   const { org } = useOrg();
   const { project } = useExperience();
   const releases = useReleases(org.id).data ?? [];
-  return releases
-    .filter((r) => r.releasedAt && (r.projectId === null || r.projectId === project.id))
-    .map((r) => ({ x: r.releasedAt!.slice(0, 10), label: r.name }));
+  const events = useEvents(org.id).data ?? [];
+  const tests = useExperiments(org.id, project.id, 'ALL').data ?? [];
+  return chartMarkers({ projectId: project.id, releases, events, tests });
 }
 
-/** The range a page can honestly compare, and the delta text that goes with it. */
-export function useMetricWindow(): { range: Range; compare: boolean } {
+/**
+ * The range, whether KPI changes can honestly compare with the previous period (always, when a
+ * full prior window is stored), and whether the chart overlay of that period is on.
+ */
+export function useMetricWindow(): { range: Range; compare: boolean; overlay: boolean } {
   const { range, compare } = useDashboardFilters();
-  return { range, compare: compare && canCompare(range) };
+  const comparable = canCompare(range);
+  return { range, compare: comparable, overlay: compare && comparable };
 }
 
 export function metricFormat(metric: Pick<InsightMetricDto, 'unit'>) {
@@ -155,10 +172,12 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         title="Roblox analytics"
         state="error"
         stateTitle="The numbers could not be loaded"
-        stateDetail={
-          insights.error instanceof ApiError
-            ? insights.error.body.message
-            : 'Try again in a moment.'
+        stateDetail={friendlyError(insights.error, 'Try again in a moment.').description}
+        stateAction={
+          <FixItActions
+            error={friendlyError(insights.error)}
+            onRetry={() => void insights.refetch()}
+          />
         }
       >
         {null}
@@ -173,16 +192,9 @@ export function AnalyticsGate({ children }: { children: ReactNode }) {
         stateTitle="Roblox analytics aren’t connected for this game"
         stateDetail={
           row && row.state !== 'connected' ? (
-            <span className="block space-y-2 text-left">
-              <span className="block">{row.detail}</span>
-              {row.steps.length > 0 ? (
-                <ol className="list-decimal space-y-1 pl-4">
-                  {row.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              ) : null}
-            </span>
+            <div className="text-left">
+              <AccessDetail row={row} showReconnect={false} />
+            </div>
           ) : (
             (row?.detail ?? data?.availability.detail)
           )
@@ -241,7 +253,7 @@ export function MetricKpis({
   const benchmarks = data?.benchmarks ?? [];
   return (
     <KpiRow label="Key numbers" minTileWidth={minTileWidth}>
-      {metrics.map((id) => {
+      {inKpiOrder(metrics).map((id) => {
         const m = metric(id);
         if (!m) return null;
         const summary = summarize(m.points, range, summarizes(id));
@@ -254,6 +266,7 @@ export function MetricKpis({
         const strong = bench?.percentiles.find((p) => p.percentile !== '50');
         const tile = {
           label: <MetricMeaningTip metricId={id} label={label} />,
+          family: metricFamily(id),
           value: formatMetric(m.unit, summary.value),
           tentative: summary.tentative,
           ...(how === 'max' ? { hint: 'Highest day in range' as const } : {}),
@@ -274,7 +287,7 @@ export function MetricKpis({
         };
         if (bench && median !== undefined) {
           return (
-            <MetricCard
+            <Kpi
               key={id}
               {...tile}
               own={summary.value}
@@ -391,7 +404,8 @@ export function MetricTrend({
   height?: number;
 }) {
   const { metric } = useGameInsights();
-  const { range, compare } = useMetricWindow();
+  const { project } = useExperience();
+  const { range, compare: comparable, overlay } = useMetricWindow();
   const markers = useReleaseMarkers();
   const shown = metrics.map(metric).filter((m): m is InsightMetricDto => Boolean(m));
   const first = shown[0];
@@ -404,7 +418,7 @@ export function MetricTrend({
   }));
   const single = shown.length === 1;
   const prior =
-    compare && single
+    overlay && single
       ? {
           id: 'prior',
           label: `Prior ${rangeDays(range)} days`,
@@ -421,7 +435,18 @@ export function MetricTrend({
     <ChartFrame
       title={title ?? first.label}
       subtitle={subtitle ?? (single ? first.description : undefined)}
-      toolbar={toolbar}
+      toolbar={
+        <div className="flex flex-wrap items-center gap-2">
+          {toolbar}
+          {comparable && single ? <CompareToggle /> : null}
+          {single ? (
+            <PinToHome
+              pin={{ kind: 'metric', projectId: project.id, metric: first.metric }}
+              label={first.label}
+            />
+          ) : null}
+        </div>
+      }
       legend={[
         ...series.map((s) => ({ label: s.label })),
         ...(prior ? [{ label: prior.label, dashed: true }] : []),
@@ -449,20 +474,28 @@ export function MetricTrend({
   );
 }
 
-/**
- * Range and compare for a game page, inside the page's filter provider. Compare is offered only
- * when shipLua stores a full window before the range.
- */
+/** The date range row for a game page, inside the page's filter provider. */
 export function GameFilterBar({ right }: { right?: ReactNode }) {
-  const { range } = useDashboardFilters();
-  return <FilterBar compare={canCompare(range)} right={right} />;
+  return <FilterBar right={right} />;
 }
 
 /** Filters in the URL for a game page; Suspense because they read the search params. */
 export function GameFilters({ children }: { children: ReactNode }) {
+  const { org, csrfToken } = useOrg();
+  const layout = useMemberLayout(org.id);
+  const save = useUpdateLayout(org.id, csrfToken);
+  // One range for every game page, remembered per person: set it once and every page follows.
+  const remembered = layout.data?.range ?? '28d';
   return (
     <Suspense>
-      <DashboardFiltersProvider defaultRange="28d">{children}</DashboardFiltersProvider>
+      <DashboardFiltersProvider
+        defaultRange={remembered}
+        onRangeChange={(range) => {
+          if (range !== remembered) save.mutate({ range });
+        }}
+      >
+        {children}
+      </DashboardFiltersProvider>
     </Suspense>
   );
 }

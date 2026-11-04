@@ -4,6 +4,8 @@ import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
   CREDIT_PACKS,
+  hasHostedAi,
+  START_NOW_CONSENT_VERSION,
   type BillingCatalogDto,
   type BillingOverviewDto,
   type CheckoutRequest,
@@ -42,6 +44,7 @@ import {
   planById,
   type PlanLimits,
 } from './catalog.js';
+import { notIncluded, planKeyLimits } from './plan-cards.js';
 import {
   activeComp,
   addMonths,
@@ -88,6 +91,11 @@ export interface BillingServiceOptions {
   staff?: StaffAccess | null;
   /** Emails studio owners about billing events; off unless the owner enables billing emails. */
   notify?: ((notice: BillingNotice) => Promise<void>) | null;
+  /**
+   * Emails the buyer a lasting copy of the "start now" request after a completed plan or
+   * credits checkout. Runs even when BILLING_EMAILS is off: it is the consumer-law record.
+   */
+  confirmPurchase?: ((confirmation: PurchaseConfirmation) => Promise<void>) | null;
   /** Runs in the webhook transaction after a studio's real (non-zero) payment, e.g. referrals. */
   onPaid?: ((tx: TransactionClient, orgId: string, now: Date) => Promise<void>) | null;
   /** Tells the studio's owners and admins about a gift or grant, in the same transaction. */
@@ -108,6 +116,23 @@ export type BillingNotice =
   | { kind: 'trial_ending'; orgId: string; plan: BillingPlan; endsAt: Date }
   | { kind: 'subscription_ended'; orgId: string }
   | { kind: 'ai_paused'; orgId: string };
+
+/** What the buyer asked for at checkout, repeated by email after Stripe confirms it. */
+export interface PurchaseConfirmation {
+  orgId: string;
+  /** The member who started the checkout, from its audit row; null sends to the owners. */
+  buyerUserId: string | null;
+  kind: 'plan' | 'credits';
+  /** Plan id or credit pack id. */
+  item: string;
+  /** "the Pro plan" or "1,000 credits", for the email. */
+  label: string;
+  /** Charged today, in USD; 0 when a free trial started. */
+  amountUsd: number;
+  trial: boolean;
+  consentVersion: string;
+  purchasedAt: Date;
+}
 
 /** Normalizes a typed beta code (case, spaces, dashes) and hashes it; codes are stored hashed. */
 export function hashBetaCode(code: string): string {
@@ -139,17 +164,26 @@ export class BillingService {
 
   // ───────────────────────────── Reading ─────────────────────────────
 
+  /**
+   * Whether this studio's plan includes shipLua-hosted AI (or it is staff/beta). Purchased credit
+   * left from a downgrade doesn't count: it stays spendable but doesn't reopen sales.
+   */
+  private async runsHostedAi(tx: TransactionClient, orgId: string): Promise<boolean> {
+    return hasHostedAi(await this.credits.planModelAccess(tx, orgId));
+  }
+
   async overview(ctx: BillingMemberContext): Promise<BillingOverviewDto> {
     await this.authorizer.assertAllowed(ctx, 'billing.read');
     const orgId = ctx.org.id;
     const now = this.clock();
-    const { account, balances, held, spent, staff } = await withTenant(
+    const { account, balances, held, spent, staff, hostedAi } = await withTenant(
       this.db,
       orgId,
       async (tx) => {
         const locked = await this.credits.lock(tx, orgId);
         return {
           staff: await this.credits.isStaffStudio(tx, orgId),
+          hostedAi: await this.runsHostedAi(tx, orgId),
           account: locked,
           balances: await this.credits.balances(tx, orgId),
           held: await this.credits.heldCredits(tx, orgId),
@@ -200,6 +234,8 @@ export class BillingService {
           monthlyCredits: plan.monthlyCredits,
           summary: plan.summary,
           highlights: [...plan.highlights],
+          keyLimits: planKeyLimits(plan.id, this.options.aiTerms),
+          notIncluded: notIncluded(plan.id, this.options.aiTerms),
           limits: { ...resolved.limits },
           purchasable: plan.id !== 'FREE' && stripe !== null && Boolean(prices[plan.id]),
         };
@@ -210,7 +246,8 @@ export class BillingService {
         id: pack.id,
         credits: pack.credits,
         priceUsd: pack.priceUsd,
-        purchasable: stripe !== null && Boolean(prices[pack.id]),
+        // Credits only run shipLua-hosted AI, which Individual doesn't include.
+        purchasable: hostedAi && stripe !== null && Boolean(prices[pack.id]),
       })),
       holdEstimates: { ...HOLD_CREDITS },
       terms: {
@@ -546,7 +583,16 @@ export class BillingService {
     if (!price) {
       throw new AppError('conflict', 'That option is not on sale yet.');
     }
-    const account = await withTenant(this.db, orgId, (tx) => this.credits.lock(tx, orgId));
+    const { account, hostedAi } = await withTenant(this.db, orgId, async (tx) => ({
+      account: await this.credits.lock(tx, orgId),
+      hostedAi: await this.runsHostedAi(tx, orgId),
+    }));
+    if (input.kind === 'credits' && !hostedAi) {
+      throw new AppError(
+        'plan_limit_reached',
+        'Credit packs run shipLua AI, which this plan doesn’t include. Upgrade first, or use your own AI key.',
+      );
+    }
     if (input.kind === 'plan' && hasLiveSubscription(account)) {
       throw new AppError(
         'conflict',
@@ -571,15 +617,22 @@ export class BillingService {
       successUrl: `${base}?checkout=returned`,
       cancelUrl: `${base}?checkout=canceled`,
       ...(input.kind === 'plan' && account.trialUsedAt === null ? { trialDays: TRIAL_DAYS } : {}),
+      startNowConsent: START_NOW_CONSENT_VERSION,
       idempotencyKey: `checkout-${uuidv7()}`,
     });
+    // The append-only audit row is the record of the buyer's "start now" request.
     await this.audit.record({
       orgId,
       actor: { type: 'USER', userId: ctx.membership.userId },
       action: 'billing.checkout_started',
       targetType: 'billing_account',
       targetId: orgId,
-      metadata: { item, mode: stripe.mode },
+      metadata: {
+        item,
+        mode: stripe.mode,
+        checkoutSessionId: session.id,
+        startNowConsent: START_NOW_CONSENT_VERSION,
+      },
       request,
     });
     return { url: session.url };
@@ -723,6 +776,14 @@ export class BillingService {
         await this.credits.lock(tx, orgId);
         result = { kind: 'plan', plan: gift.plan, until: until.toISOString() };
       } else if (gift.kind === 'CREDITS' && gift.credits) {
+        // Credits only run shipLua AI. Refuse before claiming, so the code stays redeemable
+        // after an upgrade or in another studio.
+        if (!(await this.runsHostedAi(tx, orgId))) {
+          throw new AppError(
+            'plan_limit_reached',
+            'Gifted credits run shipLua AI, which this plan doesn’t include. Upgrade first, or redeem the code in a studio on Pro or up. The code stays unused.',
+          );
+        }
         await this.claimGift(tx, gift.id, ctx, now, invalid);
         const expiresAt = new Date(now.getTime() + PURCHASED_CREDIT_VALIDITY_DAYS * DAY_MS);
         await this.credits.grant(tx, orgId, {
@@ -838,6 +899,7 @@ export class BillingService {
       });
       if (status === 'processed') {
         await this.sendNotice(account, event);
+        await this.sendPurchaseConfirmation(account, event);
       }
       return { status };
     } catch (error) {
@@ -1147,6 +1209,66 @@ export class BillingService {
       await notify(notice);
     } catch {
       // Logged by the notifier; the event itself is already applied.
+    }
+  }
+
+  /** Best effort, like sendNotice: the purchase is already applied. */
+  private async sendPurchaseConfirmation(
+    account: BillingAccount,
+    event: StripeEvent,
+  ): Promise<void> {
+    const confirm = this.options.confirmPurchase;
+    if (!confirm) return;
+    if (
+      event.type !== 'checkout.session.completed' &&
+      event.type !== 'checkout.session.async_payment_succeeded'
+    ) {
+      return;
+    }
+    const object = event.data.object;
+    const metadata = metadataOf(object);
+    const consentVersion = stringField(metadata, 'start_now_consent');
+    const item = stringField(metadata, 'item');
+    // Gifts have no start-now request; old checkouts without the field get nothing.
+    if (!consentVersion || !item || item.startsWith('gift:')) return;
+    // An unpaid (async) completion is confirmed later by async_payment_succeeded: send once.
+    if (object.payment_status !== 'paid' && object.payment_status !== 'no_payment_required') return;
+    const kind = object.mode === 'subscription' ? 'plan' : 'credits';
+    const plan = PLANS.find((candidate) => candidate.id === item);
+    const pack = TOP_UP_PACKS.find((candidate) => candidate.id === item);
+    const label =
+      kind === 'plan' && plan
+        ? `the ${plan.name} plan`
+        : kind === 'credits' && pack
+          ? `${pack.credits.toLocaleString('en-US')} credits`
+          : null;
+    if (!label) return;
+    const amountUsd = (numberField(object, 'amount_total') ?? 0) / 100;
+    const sessionId = String(object.id);
+    try {
+      const started = await withTenant(this.db, account.orgId, (tx) =>
+        tx.auditLog.findFirst({
+          where: {
+            orgId: account.orgId,
+            action: 'billing.checkout_started',
+            metadata: { path: ['checkoutSessionId'], equals: sessionId },
+          },
+          select: { actorUserId: true },
+        }),
+      );
+      await confirm({
+        orgId: account.orgId,
+        buyerUserId: started?.actorUserId ?? null,
+        kind,
+        item,
+        label,
+        amountUsd,
+        trial: kind === 'plan' && amountUsd === 0,
+        consentVersion,
+        purchasedAt: this.clock(),
+      });
+    } catch {
+      // Logged by the sender; the purchase itself is already applied.
     }
   }
 

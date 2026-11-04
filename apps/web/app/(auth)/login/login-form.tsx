@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { HumanCheck } from '@/components/auth/human-check';
 import { PasskeySignIn } from '@/components/auth/passkey-sign-in';
 import { oauthErrorMessage, SocialSignIn } from '@/components/auth/social-sign-in';
 import { FormError } from '@/components/app/form-error';
@@ -17,6 +18,7 @@ import { keys, useMe } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
 import { setSessionHint } from '@/lib/session-hint';
+import { errorMessage } from '@/lib/api-errors';
 
 export function LoginForm() {
   const router = useRouter();
@@ -25,6 +27,10 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(() => oauthErrorMessage(params.get('error')));
   const [challenge, setChallenge] = useState<string | null>(null);
+  // Set when the API asks this sign-in to pass a human check first.
+  const [humanCheck, setHumanCheck] = useState(false);
+  const [humanToken, setHumanToken] = useState<string | null>(null);
+  const [humanRound, setHumanRound] = useState(0);
   const me = useMe({ publicPage: true });
   const [switching, setSwitching] = useState(false);
 
@@ -36,6 +42,8 @@ export function LoginForm() {
     setChallenge(match[1]);
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
   }, []);
+
+  const onHumanToken = useCallback((token: string | null) => setHumanToken(token), []);
 
   const restart = useCallback((message?: string) => {
     setChallenge(null);
@@ -49,7 +57,16 @@ export function LoginForm() {
   }
 
   function fail(caught: unknown) {
-    setError(caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.');
+    if (caught instanceof ApiError && caught.body.code === 'challenge_required') {
+      // Each Turnstile token works once: show a fresh box for the next try.
+      setHumanCheck(true);
+      setHumanToken(null);
+      setHumanRound((round) => round + 1);
+      setError(humanCheck ? errorMessage(caught) : null);
+      setPending(false);
+      return;
+    }
+    setError(errorMessage(caught));
     setPending(false);
   }
 
@@ -61,7 +78,11 @@ export function LoginForm() {
     try {
       const result = await apiFetch<LoginResponse>('/auth/login', {
         method: 'POST',
-        body: { email: formText(form, 'email'), password: formText(form, 'password') },
+        body: {
+          email: formText(form, 'email'),
+          password: formText(form, 'password'),
+          ...(humanToken ? { humanCheckToken: humanToken } : {}),
+        },
       });
       if ('mfaRequired' in result) {
         setChallenge(result.challengeToken);
@@ -143,7 +164,14 @@ export function LoginForm() {
             required
           />
         </Field>
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+        {humanCheck ? <HumanCheck key={humanRound} onToken={onHumanToken} /> : null}
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={pending || (humanCheck && !humanToken)}
+        >
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Logging in…' : 'Log in'}
         </Button>
@@ -201,9 +229,7 @@ function SecondFactorStep({
         onRestart(caught.body.message);
         return;
       }
-      setError(
-        caught instanceof ApiError ? caught.body.message : 'Something went wrong. Try again.',
-      );
+      setError(errorMessage(caught));
       setPending(false);
     }
   }

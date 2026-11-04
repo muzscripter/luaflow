@@ -1,5 +1,6 @@
 'use client';
 
+import { AccessState } from '@/components/app/access-state';
 import type { ProjectDto } from '@luaflow/contracts';
 import { CheckCircle2, CircleDashed, Clock } from 'lucide-react';
 import Link from 'next/link';
@@ -8,7 +9,7 @@ import { CapabilityList, ConnectionStatus } from '@/components/app/connections';
 import { useOrg } from '@/components/app/org-context';
 import { LearnMore } from '@/components/dash/hint';
 import { AccessBadge, AccessDetail } from '@/components/insights/access';
-import { DemoDataBadge, LoadingState, PermissionDeniedState } from '@/components/states';
+import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/misc';
 import { timeAgo } from '@/lib/format';
@@ -17,6 +18,7 @@ import { useSdkStatus } from '@/lib/sdk-setup';
 import { SdkSetup } from '@/components/experimentation/integration-page';
 import { ConnectRobloxAction } from '../connect-roblox';
 import { useExperience } from '../experience-context';
+import { RobloxReturn } from '../roblox-return';
 import { SectionPage } from '../section';
 import { useSetupStatus } from '../setup-status';
 
@@ -33,6 +35,7 @@ export function IntegrationPage() {
         </>
       }
     >
+      <RobloxReturn />
       <DataSources />
       <RobloxConnections project={project} />
       <SdkSetup />
@@ -138,7 +141,7 @@ function SdkStage() {
   ) : stage === 'receiving_test_events' ? (
     <Plain icon={Clock} tone="text-fg-2" label="Test events only" />
   ) : stage === 'stale' ? (
-    <Plain icon={Clock} tone="text-warn" label="No events lately" />
+    <Plain icon={Clock} tone="text-status-warn" label="No events lately" />
   ) : (
     <Plain icon={CircleDashed} tone="text-fg-2" label="Not set up" />
   );
@@ -154,7 +157,7 @@ function RobloxConnections({ project }: { project: ProjectDto }) {
   const waiting = linked.some((c) => !c.lastVerifiedAt);
   const capabilities = useCapabilities(org.id, project.id, waiting);
   if (!allowed) {
-    return <PermissionDeniedState action="view Roblox connections" />;
+    return <AccessState reason="role" action="view Roblox connections" />;
   }
   if (connections.isPending) {
     return <LoadingState />;

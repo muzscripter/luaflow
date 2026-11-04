@@ -2,13 +2,16 @@
 
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { EmptyState, ErrorState, PermissionDeniedState } from '@/components/states';
+import { AccessState } from '@/components/app/access-state';
+import { useSetupGate } from '@/components/app/setup-gate';
+import { EmptyState, ErrorState } from '@/components/states';
 import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
-import { errorMessage } from '@/lib/api-errors';
+import { friendlyError } from '@/lib/api-errors';
+import { FixItActions } from '@/components/states/fix-it';
 import { cn } from '@/lib/cn';
 import { isApiError } from '@/lib/queries';
+import { isSetupGateError } from '@/lib/setup-gate';
 
 /** One place for loading, not-found, permission and error states of a query-backed view. */
 export function QueryState<T>({
@@ -24,6 +27,15 @@ export function QueryState<T>({
   permission?: string;
   loading?: ReactNode;
 }) {
+  const gate = useSetupGate();
+  // Held back by the two-step gate (see GatedQueryClient): explain instead of loading forever.
+  if (gate.blocked && query.isPending && query.fetchStatus === 'idle') {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <AccessState reason="mfa_required" />
+      </div>
+    );
+  }
   if (query.isPending) {
     return loading ?? <PageSkeleton />;
   }
@@ -33,20 +45,12 @@ export function QueryState<T>({
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         {isApiError(error, 404) ? (
           <EmptyState title="Not found">{notFound}</EmptyState>
+        ) : isSetupGateError(error) ? (
+          <AccessState reason="mfa_required" />
         ) : isApiError(error, 403) ? (
-          <PermissionDeniedState action={permission} />
+          <AccessState reason="role" action={permission} />
         ) : (
-          <ErrorState
-            title="This page could not be loaded"
-            requestId={isApiError(error) ? error.body.requestId : undefined}
-            action={
-              <Button size="sm" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            }
-          >
-            {errorMessage(error)}
-          </ErrorState>
+          <FriendlyErrorState error={error} onRetry={() => void query.refetch()} />
         )}
       </div>
     );
@@ -114,5 +118,22 @@ export function ListSkeleton({ rows = 6, className }: { rows?: number; className
         <Skeleton key={i} className="h-10 w-full rounded-md" />
       ))}
     </LoadingRegion>
+  );
+}
+
+/**
+ * An error in plain words: what happened (title), why (the API's safe message), and a "Fix it"
+ * button when shipLua knows the fix, plus "Try again".
+ */
+export function FriendlyErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const friendly = friendlyError(error);
+  return (
+    <ErrorState
+      title={friendly.title === 'That didn’t work' ? 'This could not be loaded' : friendly.title}
+      requestId={friendly.requestId}
+      action={<FixItActions error={friendly} onRetry={onRetry} />}
+    >
+      {friendly.description}
+    </ErrorState>
   );
 }

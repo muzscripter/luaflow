@@ -1,100 +1,163 @@
 'use client';
 
-import type { InboxItemDto, InboxKindDto } from '@luaflow/contracts';
-import {
-  Activity,
-  Archive,
-  ArchiveRestore,
-  ArrowLeft,
-  ArrowUpRight,
-  Bug,
-  CheckCheck,
-  CircleDot,
-  Gamepad2,
-  Gift,
-  Inbox as InboxIcon,
-  Mail,
-  MailOpen,
-  Megaphone,
-  MessageSquare,
-  Sparkles,
-  UserPlus,
-  type LucideIcon,
-} from 'lucide-react';
-import Link from 'next/link';
+import type { ApprovalItemDto, InboxItemDto } from '@luaflow/contracts';
+import { CheckCheck, Inbox as InboxIcon } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useRef } from 'react';
-import { AskAiButton } from '@/components/ai/ask-button';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { FeatureHelp } from '@/components/app/feature-help';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
+import { ApprovalDetail } from '@/components/inbox/approval-detail';
+import { ListSection, ProposalRow, UpdateRow } from '@/components/inbox/inbox-rows';
+import { ListSkeleton, Message, MessageRow } from '@/components/inbox/message-parts';
+import { RunningView } from '@/components/inbox/running-view';
+import { ScheduledPanel } from '@/components/ops/scheduled-panel';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
-import { Kbd, Skeleton } from '@/components/ui/misc';
+import { Kbd } from '@/components/ui/misc';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { isActiveRun, useAgentRuns } from '@/lib/agents';
+import { useApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
-import { formatDateTime, timeAgo } from '@/lib/format';
-import { inboxTargetHref, useInbox, useInboxMutations } from '@/lib/inbox';
+import { useInbox, useInboxMutations, useSdkUpdates } from '@/lib/inbox';
+import { groupMessages } from '@/lib/inbox-groups';
+import { inboxKeysBlocked } from '@/lib/inbox-keys';
 
-type Filter = 'all' | 'unread' | 'archived';
+type View = 'needs' | 'running' | 'scheduled' | 'done';
+const VIEWS: readonly View[] = ['needs', 'running', 'scheduled', 'done'];
 
-const KIND_ICON: Record<InboxKindDto, LucideIcon> = {
-  WELCOME: Sparkles,
-  ANNOUNCEMENT: Megaphone,
-  REPORT: Bug,
-  INVITATION: UserPlus,
-  ASSIGNED: CircleDot,
-  ALERT: Activity,
-  GIFT: Gift,
-  ADMIN: MessageSquare,
-  GAME: Gamepad2,
-};
+/** Proposals share the `item` param with messages; inbox message keys never use this prefix. */
+const PROPOSAL = 'approval:';
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'unread', label: 'Unread' },
-  { value: 'archived', label: 'Archived' },
-];
+type Entry =
+  | { type: 'proposal'; key: string; item: ApprovalItemDto }
+  | {
+      type: 'message';
+      key: string;
+      item: InboxItemDto;
+      /** On the newest alert of a game: older alerts for the same game, folded under it. */
+      grouped?: { count: number; unread: number; expanded: boolean; keys: string[] };
+      /** An older alert shown under its group's newest one. */
+      nested?: boolean;
+    };
 
-const TAG_LABEL: Record<string, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
-
-/** Linear-style inbox: the list on the left, the open message on the right. */
+/**
+ * One inbox for everything that needs a person: what agents propose (Awaiting approval) and
+ * messages, plus what agents are running, what is scheduled, and what was decided. Proposals and
+ * messages use the list on the left and the open item on the right.
+ */
 function InboxView() {
-  const { csrfToken } = useOrg();
+  const { org, csrfToken, can } = useOrg();
   const inbox = useInbox();
+  const approvals = useApprovals(org.id);
+  const runs = useAgentRuns(org.id);
+  const updates = useSdkUpdates(org.id, can('analytics.read'));
   const { mark, readAll } = useInboxMutations(csrfToken);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const filter = (params.get('filter') as Filter | null) ?? 'all';
+  const requested = params.get('view') as View | null;
+  // Old links: ?filter=archived was the archive, ?filter=unread the unread list.
+  const view: View =
+    requested && VIEWS.includes(requested)
+      ? requested
+      : params.get('filter') === 'archived'
+        ? 'done'
+        : 'needs';
   const selectedKey = params.get('item');
 
-  const setParams = (next: { filter?: Filter; item?: string | null }) => {
+  const setParams = (next: { view?: View; item?: string | null; run?: string | null }) => {
     const search = new URLSearchParams(params.toString());
-    if (next.filter) search.set('filter', next.filter);
+    search.delete('filter');
+    if (next.view) search.set('view', next.view);
+    if (search.get('view') === 'needs') search.delete('view');
     if (next.item === null) search.delete('item');
     else if (next.item) search.set('item', next.item);
-    if (search.get('filter') === 'all') search.delete('filter');
+    if (next.run === null) search.delete('run');
+    else if (next.run) search.set('run', next.run);
     const query = search.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
-  const items = inbox.data?.items ?? [];
-  const selected = items.find((item) => item.key === selectedKey) ?? null;
+  const messages = inbox.data?.items ?? [];
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggleGroup = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const awaiting = approvals.data?.awaiting ?? [];
+  const decided = approvals.data?.done ?? [];
+  const outdated = updates.data?.items ?? [];
+  const running = (runs.data ?? []).filter((run) => isActiveRun(run.status)).length;
+
+  const proposalEntries = (items: ApprovalItemDto[]): Entry[] =>
+    items.map((item) => ({ type: 'proposal', key: PROPOSAL + item.draft.id, item }));
+  const messageEntries = (items: InboxItemDto[]): Entry[] =>
+    groupMessages(items).flatMap(({ head, rest }): Entry[] => {
+      if (rest.length === 0) return [{ type: 'message', key: head.key, item: head }];
+      const open = expanded.has(head.key);
+      return [
+        {
+          type: 'message',
+          key: head.key,
+          item: head,
+          grouped: {
+            count: rest.length,
+            unread: rest.filter((r) => !r.read).length,
+            expanded: open,
+            keys: [head.key, ...rest.map((r) => r.key)],
+          },
+        },
+        ...(open
+          ? rest.map((item): Entry => ({ type: 'message', key: item.key, item, nested: true }))
+          : []),
+      ];
+    });
+  const sections: { title: string; entries: Entry[]; empty: string }[] =
+    view === 'done'
+      ? [
+          {
+            title: 'Decided',
+            entries: proposalEntries(decided),
+            empty: 'Proposals someone approved or rejected in the last 30 days show here.',
+          },
+          {
+            title: 'Archived messages',
+            entries: messageEntries(messages.filter((m) => m.archived)),
+            empty: 'Archive a message to move it here.',
+          },
+        ]
+      : [
+          {
+            title: 'Awaiting approval',
+            entries: proposalEntries(awaiting),
+            empty: 'Nothing is waiting. What agents and AI tools propose lands here first.',
+          },
+          {
+            title: 'Messages',
+            entries: messageEntries(messages.filter((m) => !m.archived)),
+            empty: 'Replies, invitations and messages from the shipLua team show up here.',
+          },
+        ];
+  const visible = sections.flatMap((section) => section.entries);
+  const selected = visible.find((entry) => entry.key === selectedKey) ?? null;
+  const selectedMessage = selected?.type === 'message' ? selected.item : null;
 
   // Opening a message reads it.
   useEffect(() => {
-    if (selected && !selected.read && !mark.isPending) {
-      mark.mutate({ keys: [selected.key], read: true });
+    if (selectedMessage && !selectedMessage.read && !mark.isPending) {
+      mark.mutate({ keys: [selectedMessage.key], read: true });
     }
     // Runs when the open message changes.
-  }, [selected?.key, selected?.read]);
+  }, [selectedMessage?.key, selectedMessage?.read]);
 
-  const visible = items.filter((item) =>
-    filter === 'archived' ? item.archived : !item.archived && (filter === 'all' || !item.read),
-  );
   const open = (key: string | null) => setParams({ item: key });
   const archive = (item: InboxItemDto) => {
-    // Like Linear: archiving moves on to the next message.
+    // Like Linear: archiving moves on to the next item.
     const index = visible.findIndex((entry) => entry.key === item.key);
     const next = visible[index + 1] ?? visible[index - 1];
     mark.mutate({ keys: [item.key], archived: !item.archived });
@@ -102,26 +165,27 @@ function InboxView() {
   };
 
   // j/k or arrows move, e archives, u toggles read, Esc closes. Not while typing.
-  const keys = useRef({ visible, selected, open, archive, mark });
-  keys.current = { visible, selected, open, archive, mark };
+  const keys = useRef({ visible, selected, open, archive, mark, view });
+  keys.current = { visible, selected, open, archive, mark, view };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
-        return;
-      }
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'));
+      if (inboxKeysBlocked(target, dialogOpen)) return;
       const state = keys.current;
-      const index = state.visible.findIndex((item) => item.key === state.selected?.key);
+      if (state.view === 'running' || state.view === 'scheduled') return;
+      const index = state.visible.findIndex((entry) => entry.key === state.selected?.key);
+      const message = state.selected?.type === 'message' ? state.selected.item : null;
       const move = (step: number) => {
         const next = state.visible[Math.max(0, Math.min(state.visible.length - 1, index + step))];
         if (next) state.open(next.key);
       };
       if (event.key === 'j' || event.key === 'ArrowDown') move(index < 0 ? 0 : 1);
       else if (event.key === 'k' || event.key === 'ArrowUp') move(index < 0 ? 0 : -1);
-      else if (event.key === 'e' && state.selected) state.archive(state.selected);
-      else if (event.key === 'u' && state.selected) {
-        state.mark.mutate({ keys: [state.selected.key], read: !state.selected.read });
+      else if (event.key === 'e' && message) state.archive(message);
+      else if (event.key === 'u' && message) {
+        state.mark.mutate({ keys: [message.key], read: !message.read });
       } else if (event.key === 'Escape' && state.selected) state.open(null);
       else return;
       event.preventDefault();
@@ -130,319 +194,214 @@ function InboxView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const tabs = [
+    {
+      value: 'needs' as const,
+      label: 'Needs you',
+      count: awaiting.length + (inbox.data?.unread ?? 0) || null,
+    },
+    { value: 'running' as const, label: 'Running', count: running || null },
+    { value: 'scheduled' as const, label: 'Scheduled' },
+    { value: 'done' as const, label: 'Done' },
+  ];
+  const list = view === 'needs' || view === 'done';
+
   return (
-    <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-      <section
-        aria-label="Inbox"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header
         className={cn(
-          'flex min-h-0 flex-col border-line lg:border-r',
-          selected && 'hidden lg:flex',
+          'flex flex-wrap items-center gap-2 border-b border-line px-3 py-2',
+          list && selected && 'hidden lg:flex',
         )}
       >
-        <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-          <h1 className="mr-1 text-[13px] font-medium">Inbox</h1>
-          <FeatureHelp
-            help={{
-              title: 'Inbox',
-              body: 'Things that need you: invites, reviews, and announcements. It is not the task list.',
-              href: '/docs/what-shiplua-does',
-            }}
-          />
-          <div
-            role="tablist"
-            aria-label="Show"
-            className="flex gap-0.5 rounded-md bg-bg-subtle p-0.5 hairline"
-          >
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="tab"
-                aria-selected={filter === option.value}
-                onClick={() => setParams({ filter: option.value, item: null })}
-                className={cn(
-                  'h-6 rounded-sm px-2.5 text-xs text-fg-3 transition-colors hover:text-fg',
-                  filter === option.value && 'bg-surface-3 text-fg hairline',
-                )}
-              >
-                {option.label}
-                {option.value === 'unread' && inbox.data?.unread ? (
-                  <span className="ml-1.5 tabular-nums text-fg-2">{inbox.data.unread}</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
+        <h1 className="mr-1 text-[13px] font-medium">Inbox</h1>
+        <FeatureHelp
+          help={{
+            title: 'Inbox',
+            body: 'Everything that needs a person. Agents only read on their own; anything they want changed waits here until someone approves or rejects it.',
+            href: '/docs/agents',
+          }}
+        />
+        <SegmentedTabs
+          label="Show"
+          tabs={tabs}
+          value={view}
+          onChange={(next) => setParams({ view: next, item: null, run: null })}
+          className="order-last w-full min-w-0 sm:order-none sm:w-auto"
+        />
+        {list ? (
           <Button
             size="sm"
             variant="ghost"
             className="ml-auto"
-            aria-label="Mark all read"
-            title="Mark all read"
+            aria-label="Mark all messages read"
+            title="Mark all messages read"
             disabled={!inbox.data?.unread || readAll.isPending}
             onClick={() => readAll.mutate()}
           >
             <CheckCheck aria-hidden />
           </Button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <QueryState query={inbox} loading={<ListSkeleton />}>
-            {() =>
-              visible.length === 0 ? (
-                <div className="p-4">
-                  <EmptyState icon={InboxIcon} title={EMPTY_TITLE[filter]}>
-                    {EMPTY_TEXT[filter]}
-                  </EmptyState>
-                </div>
-              ) : (
-                <ul aria-label="Messages">
-                  {visible.map((item) => (
-                    <ListRow
-                      key={item.key}
-                      item={item}
-                      active={item.key === selected?.key}
-                      onOpen={() => open(item.key)}
-                    />
-                  ))}
-                </ul>
-              )
-            }
-          </QueryState>
-        </div>
-      </section>
-      <div className={cn('min-h-0 overflow-y-auto', !selected && 'hidden lg:block')}>
-        {selected ? (
-          <Message
-            item={selected}
-            onBack={() => open(null)}
-            onToggleRead={() => mark.mutate({ keys: [selected.key], read: !selected.read })}
-            onToggleArchive={() => archive(selected)}
+        ) : null}
+      </header>
+
+      {view === 'running' ? (
+        <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+          <RunningView
+            runId={params.get('run') ?? undefined}
+            onOpen={(run) => setParams({ run })}
           />
-        ) : (
-          <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-            <InboxIcon className="size-10 text-fg-4" strokeWidth={1.25} aria-hidden />
-            <p className="text-[13px] text-fg-3">No message selected</p>
-            <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-2xs text-fg-4">
-              <span>
-                <Kbd>J</Kbd> <Kbd>K</Kbd> move
-              </span>
-              <span>
-                <Kbd>E</Kbd> archive
-              </span>
-              <span>
-                <Kbd>U</Kbd> read or unread
-              </span>
-            </p>
+        </div>
+      ) : view === 'scheduled' ? (
+        <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+          <ScheduledPanel />
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+          <div
+            className={cn(
+              'min-h-0 overflow-y-auto border-line lg:border-r',
+              selected && 'hidden lg:block',
+            )}
+          >
+            <QueryState query={inbox} loading={<ListSkeleton />}>
+              {() => (
+                <>
+                  {view === 'needs' && outdated.length > 0 && updates.data ? (
+                    <ListSection title="Updates">
+                      <ul>
+                        <UpdateRow
+                          latest={updates.data.latestSdkVersion}
+                          behind={outdated.length}
+                          href={PLUGIN_DOWNLOAD}
+                        />
+                      </ul>
+                    </ListSection>
+                  ) : null}
+                  {sections.map((section) => (
+                    <ListSection
+                      key={section.title}
+                      title={section.title}
+                      count={section.entries.length || undefined}
+                    >
+                      {section.entries.length === 0 ? (
+                        <p className="px-5 py-4 text-xs text-fg-3">{section.empty}</p>
+                      ) : (
+                        <ul aria-label={section.title}>
+                          {section.entries.map((entry) =>
+                            entry.type === 'proposal' ? (
+                              <ProposalRow
+                                key={entry.key}
+                                item={entry.item}
+                                active={entry.key === selected?.key}
+                                onOpen={() => open(entry.key)}
+                              />
+                            ) : (
+                              <MessageGroupRow
+                                key={entry.key}
+                                entry={entry}
+                                active={entry.key === selected?.key}
+                                onOpen={() => open(entry.key)}
+                                onToggle={() => toggleGroup(entry.key)}
+                                onReadAll={(keys) => mark.mutate({ keys, read: true })}
+                              />
+                            ),
+                          )}
+                        </ul>
+                      )}
+                    </ListSection>
+                  ))}
+                </>
+              )}
+            </QueryState>
           </div>
-        )}
-      </div>
+          <div className={cn('min-h-0 overflow-y-auto', !selected && 'hidden lg:block')}>
+            {selected?.type === 'proposal' ? (
+              <ApprovalDetail item={selected.item} onBack={() => open(null)} />
+            ) : selected ? (
+              <Message
+                item={selected.item}
+                onBack={() => open(null)}
+                onToggleRead={() =>
+                  mark.mutate({ keys: [selected.item.key], read: !selected.item.read })
+                }
+                onToggleArchive={() => archive(selected.item)}
+              />
+            ) : (
+              <div className="flex h-full min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+                <InboxIcon className="size-10 text-fg-4" strokeWidth={1.25} aria-hidden />
+                <p className="text-[13px] text-fg-3">Pick something to open it</p>
+                <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-2xs text-fg-4">
+                  <span>
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move
+                  </span>
+                  <span>
+                    <Kbd>E</Kbd> archive
+                  </span>
+                  <span>
+                    <Kbd>U</Kbd> read or unread
+                  </span>
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {approvals.isError ? (
+        <div className="p-4">
+          <EmptyState icon={InboxIcon} title="Approvals did not load">
+            Messages still work. Refresh the page to try again.
+          </EmptyState>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function ListSkeleton() {
-  return (
-    <ul aria-hidden className="divide-y divide-line">
-      {Array.from({ length: 6 }, (_, index) => (
-        <li key={index} className="flex gap-3 px-3 py-3">
-          <Skeleton className="size-6 rounded-md" />
-          <span className="flex-1 space-y-2">
-            <Skeleton className="h-3 w-3/5" />
-            <Skeleton className="h-2.5 w-4/5" />
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-const EMPTY_TITLE: Record<Filter, string> = {
-  all: 'Inbox zero',
-  unread: 'All caught up',
-  archived: 'Nothing archived',
-};
-const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'Replies, invitations and messages from the shipLua team show up here.',
-  unread: 'You have read everything. New messages will show up here.',
-  archived: 'Archive a message to move it out of your inbox. It stays here.',
-};
-
-function ListRow({
-  item,
+/** A message row; the newest alert of a game also says how many older ones sit under it. */
+function MessageGroupRow({
+  entry,
   active,
   onOpen,
+  onToggle,
+  onReadAll,
 }: {
-  item: InboxItemDto;
+  entry: Extract<Entry, { type: 'message' }>;
   active: boolean;
   onOpen: () => void;
+  onToggle: () => void;
+  onReadAll: (keys: string[]) => void;
 }) {
-  const Icon = KIND_ICON[item.kind];
+  const row = <MessageRow item={entry.item} active={active} onOpen={onOpen} />;
+  if (entry.nested) {
+    return (
+      <li className="ml-5 border-l-2 border-line">
+        <ul>{row}</ul>
+      </li>
+    );
+  }
+  const group = entry.grouped;
+  if (!group) return row;
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-current={active ? 'true' : undefined}
-        ref={(node) => {
-          if (active) node?.scrollIntoView({ block: 'nearest' });
-        }}
-        className={cn(
-          'relative flex w-full gap-2.5 py-2.5 pr-3 pl-5 text-left transition-colors hover:bg-surface-2',
-          active && 'bg-surface-2',
-        )}
-      >
-        {!item.read ? (
-          <span
-            aria-hidden
-            className="absolute top-[18px] left-2 size-1.5 rounded-full bg-accent"
-          />
+    <>
+      {row}
+      <li className="flex items-center gap-3 pr-3 pb-2 pl-[52px] text-2xs text-fg-3">
+        <button
+          type="button"
+          className="hover:text-fg"
+          aria-expanded={group.expanded}
+          onClick={onToggle}
+        >
+          {group.expanded ? 'Hide' : 'Show'} {group.count} earlier{' '}
+          {group.count === 1 ? 'alert' : 'alerts'} for this game
+          {group.unread > 0 ? ` (${group.unread} unread)` : ''}
+        </button>
+        {group.unread > 0 ? (
+          <button type="button" className="hover:text-fg" onClick={() => onReadAll(group.keys)}>
+            Mark these read
+          </button>
         ) : null}
-        <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">
-          <Icon className="size-3.5 text-fg-2" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
-            <span
-              className={cn(
-                'min-w-0 flex-1 truncate text-[13px]',
-                item.read ? 'text-fg-2' : 'font-medium text-fg',
-              )}
-            >
-              {item.title}
-            </span>
-            <time dateTime={item.createdAt} className="shrink-0 text-2xs text-fg-3">
-              {timeAgo(item.createdAt)}
-            </time>
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-fg-3">
-            {item.from}: {item.preview}
-          </span>
-          {!item.read ? <span className="sr-only">Unread</span> : null}
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function Message({
-  item,
-  onBack,
-  onToggleRead,
-  onToggleArchive,
-}: {
-  item: InboxItemDto;
-  onBack: () => void;
-  onToggleRead: () => void;
-  onToggleArchive: () => void;
-}) {
-  const { href, org } = useOrg();
-  return (
-    <article className="mx-auto max-w-2xl px-4 py-6 sm:px-8 lg:py-10">
-      <div className="mb-6 flex items-center gap-1">
-        <Button size="sm" variant="ghost" onClick={onBack} className="lg:hidden">
-          <ArrowLeft aria-hidden />
-          Inbox
-        </Button>
-        <div className="ml-auto flex gap-1">
-          <Button size="sm" variant="ghost" onClick={onToggleRead}>
-            {item.read ? <Mail aria-hidden /> : <MailOpen aria-hidden />}
-            {item.read ? 'Mark unread' : 'Mark read'}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onToggleArchive}>
-            {item.archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-            {item.archived ? 'Move to inbox' : 'Archive'}
-          </Button>
-        </div>
-      </div>
-      <p className="text-xs text-fg-3">
-        {item.from} ·{' '}
-        <time dateTime={item.createdAt} title={formatDateTime(item.createdAt)}>
-          {formatDateTime(item.createdAt)}
-        </time>
-      </p>
-      <h2 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-fg">{item.title}</h2>
-      <div className="mt-4 space-y-3 text-[15px] leading-7 text-fg-2">
-        {item.body.map((paragraph, index) => (
-          <p key={index} className="whitespace-pre-wrap">
-            {paragraph}
-          </p>
-        ))}
-      </div>
-      {item.bullets.length > 0 ? (
-        <ul className="mt-5 space-y-2 rounded-lg bg-surface p-4 hairline">
-          {item.bullets.map((bullet) => (
-            <li key={bullet.text} className="flex gap-3 text-sm leading-6 text-fg-2">
-              <span
-                className={cn(
-                  'w-16 shrink-0 text-xs leading-6 font-medium',
-                  bullet.tag === 'new'
-                    ? 'text-accent'
-                    : bullet.tag === 'fixed'
-                      ? 'text-ok'
-                      : 'text-fg-2',
-                )}
-              >
-                {TAG_LABEL[bullet.tag] ?? bullet.tag}
-              </span>
-              <span>{bullet.text}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {item.kind === 'WELCOME' ? (
-        <ol className="mt-6 grid gap-2 sm:grid-cols-2">
-          {item.actions.map((action, index) => (
-            <li key={action.target}>
-              <Link
-                href={inboxTargetHref(action.target, href)}
-                className="group flex h-full gap-3 rounded-lg bg-surface p-4 hairline transition-colors hover:bg-surface-2"
-              >
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-3 text-xs text-fg-2 tabular-nums hairline">
-                  {index + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-fg">{action.label}</span>
-                  <span className="mt-0.5 block text-xs text-fg-3">{action.description}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
-      ) : item.actions.length > 0 || item.link || item.path ? (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {item.path ? (
-            <Button asChild size="sm" variant="primary">
-              <Link href={item.path}>
-                {item.kind === 'ASSIGNED'
-                  ? 'Open task'
-                  : item.kind === 'ALERT'
-                    ? 'See the numbers'
-                    : item.kind === 'GAME'
-                      ? 'Open game'
-                      : 'Open'}
-              </Link>
-            </Button>
-          ) : null}
-          {item.ask && item.ask.orgId === org.id ? (
-            <AskAiButton question={item.ask.question} projectId={item.ask.projectId}>
-              Ask the AI why
-            </AskAiButton>
-          ) : null}
-          {item.actions.map((action) => (
-            <Button key={action.target} asChild size="sm">
-              <Link href={inboxTargetHref(action.target, href)}>{action.label}</Link>
-            </Button>
-          ))}
-          {item.link ? (
-            <Button asChild size="sm" variant="outline">
-              <a href={item.link.url} rel="noopener noreferrer">
-                {item.link.label}
-                <ArrowUpRight aria-hidden />
-              </a>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </article>
+      </li>
+    </>
   );
 }
 

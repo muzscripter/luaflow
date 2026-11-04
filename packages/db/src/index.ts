@@ -85,11 +85,14 @@ export type {
   KnownIssueAffected,
   Announcement,
   InboxState,
+  PolicyDocument,
+  PolicyAcceptance,
 } from './generated/prisma/client.js';
 export {
   OrgRole,
   ActorType,
   UserStatus,
+  PolicyKind,
   UserTokenPurpose,
   ProjectStatus,
   SourceKind,

@@ -21,17 +21,93 @@ function dummyHash(): Promise<string> {
   return dummyHashPromise;
 }
 
+/**
+ * Thrown when every Argon2 slot is busy and the short queue is full (or the wait ran out), so a
+ * flood of sign-ins fails fast instead of piling 19 MiB hashes onto the CPU. The API maps it to 429.
+ */
+export class PasswordHashBusyError extends Error {
+  constructor() {
+    super('password hashing is busy');
+    this.name = 'PasswordHashBusyError';
+  }
+}
+
+export interface PasswordHashLimits {
+  /** Hashes or verifications running at once. */
+  maxConcurrent: number;
+  /** Callers allowed to wait for a slot; more than this are refused at once. */
+  maxQueued: number;
+  /** How long a queued caller waits before it is refused. */
+  maxWaitMs: number;
+}
+
+let limits: PasswordHashLimits = { maxConcurrent: 4, maxQueued: 16, maxWaitMs: 5_000 };
+let active = 0;
+const waiting: { grant: () => void }[] = [];
+
+export function configurePasswordHashing(next: PasswordHashLimits): void {
+  limits = { ...next };
+}
+
+/** For tests and metrics: slots in use and callers waiting. */
+export function passwordHashLoad(): { active: number; queued: number } {
+  return { active, queued: waiting.length };
+}
+
+async function acquire(): Promise<void> {
+  if (active < limits.maxConcurrent) {
+    active += 1;
+    return;
+  }
+  if (waiting.length >= limits.maxQueued) throw new PasswordHashBusyError();
+  await new Promise<void>((resolve, reject) => {
+    const entry = {
+      grant: () => {
+        clearTimeout(timer);
+        resolve();
+      },
+    };
+    const timer = setTimeout(() => {
+      const index = waiting.indexOf(entry);
+      if (index >= 0) waiting.splice(index, 1);
+      reject(new PasswordHashBusyError());
+    }, limits.maxWaitMs);
+    waiting.push(entry);
+  });
+}
+
+function release(): void {
+  const next = waiting.shift();
+  if (next) {
+    // The slot passes straight to the next caller; `active` stays the same.
+    next.grant();
+    return;
+  }
+  active -= 1;
+}
+
+async function withSlot<T>(work: () => Promise<T>): Promise<T> {
+  await acquire();
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
 export async function hashPassword(password: string): Promise<string> {
-  return hash(password, ARGON2_OPTIONS);
+  return withSlot(() => hash(password, ARGON2_OPTIONS));
 }
 
 export async function verifyPassword(phcHash: string, password: string): Promise<boolean> {
-  try {
-    return await verify(phcHash, password);
-  } catch {
-    // Malformed hash: treat as a failed verification, never as success.
-    return false;
-  }
+  return withSlot(async () => {
+    try {
+      return await verify(phcHash, password);
+    } catch {
+      // Malformed hash: treat as a failed verification, never as success.
+      return false;
+    }
+  });
 }
 
 /** Verifies against `phcHash`, or against a dummy hash when there is none. */

@@ -10,8 +10,7 @@ import Link from 'next/link';
 
 /*
  * Homepage and docs: what shipLua does, in small words. Each card is a real job a Roblox studio
- * has, the plain question behind it, and what shipLua does about it. The update planner is still
- * being built, so it says "Coming soon" until it ships.
+ * has, the plain question behind it, and what shipLua does about it.
  */
 
 export const USE_CASES = [
@@ -38,7 +37,7 @@ export const USE_CASES = [
     title: 'LiveOps without a hire',
     ask: 'What should my next update be?',
     body: 'Plan events and updates in one place. The AI drafts the plan and the tasks; you say yes before anything happens.',
-    soon: 'Update planner coming soon',
+    more: { href: '/docs/update-planner', label: 'See update plans' },
   },
   {
     icon: ShieldCheck,
@@ -67,11 +66,14 @@ export function UseCaseGrid() {
           </div>
           <p className="mt-4 text-sm font-medium text-fg">&ldquo;{item.ask}&rdquo;</p>
           <p className="mt-2 flex-1 text-[15px] leading-6 text-fg-2">{item.body}</p>
-          {'soon' in item ? (
+          {'more' in item ? (
             <p className="mt-auto pt-4">
-              <span className="rounded-md bg-white/[0.05] px-2 py-0.5 text-2xs text-fg-3 hairline">
-                {item.soon}
-              </span>
+              <Link
+                href={item.more.href}
+                className="text-sm font-medium text-accent hover:underline"
+              >
+                {item.more.label}
+              </Link>
             </p>
           ) : null}
         </li>
@@ -91,8 +93,8 @@ export function UseCases() {
             the fix. Like having a LiveOps team, without hiring one.
           </p>
           <p className="mx-auto mt-3 max-w-[52ch] text-[15px] text-fg-3">
-            Easy to use, even if you have never done analytics or LiveOps. Start with a free
-            account: 200 AI credits a month, and you don&rsquo;t need to connect a game first.
+            Easy to use, even if you have never done analytics or LiveOps. Start with a free account
+            and your own AI key, and you don&rsquo;t need to connect a game first.
           </p>
         </div>
         <div className="site-reveal">

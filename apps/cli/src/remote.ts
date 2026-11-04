@@ -4,9 +4,11 @@ import type {
   CliChatBlock,
   CliChatRequest,
   CliChatResponseDto,
+  CliFeaturesDto,
 } from '@luaflow/contracts';
 import type { CliConfig } from './config.js';
 import { ToolError } from './mcp-stdio.js';
+import { readEvents } from './sse.js';
 import { CLI_VERSION } from './version.js';
 
 /** What the site says is newest; served by /cli/version. */
@@ -70,20 +72,44 @@ export class Remote {
     return this.getJson('/sdk/shiplua-sdk.json');
   }
 
-  async download(url: string): Promise<Buffer> {
+  /** Downloads a file from the shipLua site; `onProgress` hears how much has arrived. */
+  async download(
+    url: string,
+    onProgress?: (received: number, total: number | null) => void,
+  ): Promise<Buffer> {
     if (!url.startsWith(`${this.config.site}/`)) {
       throw new ToolError('Refusing to download from outside the shipLua site.');
     }
     const response = await this.fetcher(url, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new ToolError(`The download answered ${response.status}.`);
-    return Buffer.from(await response.arrayBuffer());
+    const size = Number(response.headers.get('content-length'));
+    const total = Number.isFinite(size) && size > 0 ? size : null;
+    if (!onProgress || !response.body) {
+      const file = Buffer.from(await response.arrayBuffer());
+      onProgress?.(file.length, total ?? file.length);
+      return file;
+    }
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    onProgress(0, total);
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      chunks.push(chunk.value);
+      received += chunk.value.length;
+      onProgress(received, total);
+    }
+    // The bar ends full even when the size wasn't known up front.
+    if (total === null) onProgress(received, received);
+    return Buffer.concat(chunks);
   }
 
   /** One tool on the member's shipLua MCP server; the token decides what it may do. */
   async callTool(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!this.config.token) {
       throw new ToolError(
-        'This step needs your personal shipLua token. Create one in shipLua: Settings › Studio › AI tools, then set SHIPLUA_TOKEN.',
+        'This step needs you signed in. Run shiplua login (or set SHIPLUA_TOKEN).',
       );
     }
     const response = await this.fetcher(`${this.config.site}/v1/mcp`, {
@@ -104,7 +130,9 @@ export class Remote {
     });
     if (response.status === 401) {
       throw new ToolError(
-        'shipLua did not accept SHIPLUA_TOKEN. It may be revoked; create a new one.',
+        this.config.tokenSource === 'env'
+          ? 'shipLua did not accept SHIPLUA_TOKEN. It may be revoked; create a new one.'
+          : 'Your shipLua sign-in has ended. Run shiplua login.',
       );
     }
     if (!response.ok) throw new ToolError(`shipLua answered ${response.status}.`);
@@ -125,15 +153,18 @@ export class Remote {
 
   private requireToken(): string {
     if (!this.config.token) {
-      throw new ToolError(
-        'This needs your personal shipLua token. Create one in shipLua: Settings › Studio › AI tools, then set SHIPLUA_TOKEN.',
-      );
+      throw new ToolError('This needs you signed in. Run shiplua login (or set SHIPLUA_TOKEN).');
     }
     return this.config.token;
   }
 
   /** The `/v1/cli/*` routes: bearer token, JSON, the API's error code kept for the caller. */
-  private async cli<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async cli<T>(
+    method: 'GET' | 'PUT' | 'POST',
+    path: string,
+    body?: unknown,
+    cancel?: AbortSignal,
+  ): Promise<T> {
     const response = await this.fetcher(`${this.config.site}/v1/cli/${path}`, {
       method,
       headers: {
@@ -143,7 +174,9 @@ export class Remote {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: AbortSignal.timeout(120_000),
+      signal: cancel
+        ? AbortSignal.any([AbortSignal.timeout(120_000), cancel])
+        : AbortSignal.timeout(120_000),
     });
     const json = (await response.json().catch(() => ({}))) as {
       error?: { code?: string; message?: string };
@@ -162,6 +195,11 @@ export class Remote {
     return this.cli('GET', 'ai');
   }
 
+  /** Every dashboard feature: open, locked (plan, two-step, role) or approved on the web. */
+  features(): Promise<CliFeaturesDto> {
+    return this.cli('GET', 'features');
+  }
+
   setAiMode(mode: AiModeDto): Promise<CliAiStatusDto> {
     return this.cli('PUT', 'ai', { mode });
   }
@@ -170,9 +208,79 @@ export class Remote {
   chatTurn(
     messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
     tools: CliChatRequest['tools'],
+    signal?: AbortSignal,
+    continuation?: string | null,
   ): Promise<CliChatResponseDto> {
-    return this.cli('POST', 'chat', { messages, tools });
+    return this.cli(
+      'POST',
+      'chat',
+      { messages, tools, ...(continuation ? { continuation } : {}) },
+      signal,
+    );
   }
+
+  /**
+   * The same turn with the answer text streamed to `onText` as it is written. A server without
+   * the streaming route (older deploys) gets the plain call; a turn without text comes back as
+   * plain JSON too. Refusals keep their status and code, as with chatTurn.
+   */
+  async chatTurnStream(
+    messages: { role: 'user' | 'assistant'; content: CliChatBlock[] }[],
+    tools: CliChatRequest['tools'],
+    onText: (text: string) => void,
+    signal?: AbortSignal,
+    continuation?: string | null,
+  ): Promise<CliChatResponseDto> {
+    if (this.streamMissing) return this.chatTurn(messages, tools, signal, continuation);
+    const body = { messages, tools, ...(continuation ? { continuation } : {}) };
+    const response = await this.fetcher(`${this.config.site}/v1/cli/chat/stream`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.requireToken()}`,
+        accept: 'text/event-stream, application/json',
+        'content-type': 'application/json',
+        'user-agent': `shiplua-cli/${CLI_VERSION}`,
+      },
+      body: JSON.stringify(body),
+      signal: signal
+        ? AbortSignal.any([AbortSignal.timeout(180_000), signal])
+        : AbortSignal.timeout(180_000),
+    });
+    if (response.status === 404) {
+      this.streamMissing = true;
+      return this.chatTurn(messages, tools, signal, continuation);
+    }
+    const type = response.headers.get('content-type') ?? '';
+    if (!type.includes('text/event-stream') || !response.body) {
+      const json = (await response.json().catch(() => ({}))) as {
+        error?: { code?: string; message?: string };
+      };
+      if (!response.ok) {
+        throw new RemoteError(
+          response.status,
+          json.error?.code ?? 'error',
+          json.error?.message ?? `shipLua answered ${response.status}.`,
+        );
+      }
+      return json as CliChatResponseDto;
+    }
+    for await (const { event, data } of readEvents(response.body)) {
+      const value = data as { text?: unknown; code?: unknown; message?: unknown };
+      if (event === 'text' && typeof value.text === 'string') onText(value.text);
+      else if (event === 'done') return data as CliChatResponseDto;
+      else if (event === 'error') {
+        throw new RemoteError(
+          502,
+          typeof value.code === 'string' ? value.code : 'error',
+          typeof value.message === 'string' ? value.message : 'The reply stopped. Try again.',
+        );
+      }
+    }
+    throw new RemoteError(502, 'error', 'The reply stopped before it finished. Try again.');
+  }
+
+  /** Set once the server answers 404 on the streaming route, so later turns skip the try. */
+  private streamMissing = false;
 
   /** The tools on the member's shipLua MCP server (studio data, funnels, experiments). */
   async listTools(): Promise<RemoteTool[]> {

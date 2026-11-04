@@ -14,7 +14,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src",
     "test": "vitest run --fsModuleCachePath .vitest-cache --passWithNoTests --exclude '**/*.int.test.ts' --exclude '**/node_modules/**'",
-    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts --passWithNoTests"
+    "test:int": "vitest run --fsModuleCachePath .vitest-cache --config vitest.int.config.mts --passWithNoTests",
+    "eval": "vitest run --fsModuleCachePath .vitest-cache --config vitest.eval.config.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.133.0",

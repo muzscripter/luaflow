@@ -40,7 +40,7 @@ export function stepsFor(
       key: `${project.id}:urgent`,
       kind: 'urgent',
       title: `Fix ${urgent} urgent ${urgent === 1 ? 'issue' : 'issues'} in ${project.name}`,
-      detail: 'Critical and high findings from the latest audit.',
+      detail: 'Critical and high findings from the latest code review.',
       href: page('reviews'),
       rank: 0,
     });
@@ -49,7 +49,7 @@ export function stepsFor(
     steps.push({
       key: `${project.id}:audit`,
       kind: 'audit',
-      title: `Run the first audit of ${project.name}`,
+      title: `Run the first code review of ${project.name}`,
       detail: 'Finds purchase bugs, unsafe remotes and data loss risks in your scripts.',
       href: page('reviews'),
       rank: 1,

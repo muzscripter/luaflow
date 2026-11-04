@@ -1,7 +1,11 @@
-import { AlertTriangle, Inbox, Lock, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Inbox, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AccessState } from '@/components/app/access-state';
+import { Button } from '@/components/ui/button';
+import { ErrorReference } from './error-reference';
 import { InlineEmpty } from '@/components/dash/empty';
 import { cn } from '@/lib/cn';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export { DemoDataBadge } from './demo-data-badge';
 export { InlineEmpty, Unavailable as UnavailableState } from '@/components/dash/empty';
@@ -9,7 +13,7 @@ export { Skeleton } from '@/components/ui/skeleton';
 export { LoadingRegion } from './loading-region';
 
 /**
- * The single public API for data-view states: LoadingState (full-page spinner only), Skeleton in a
+ * The single public API for data-view states: LoadingState (a generic skeleton), Skeleton in a
  * LoadingRegion (areas with a known shape), EmptyState (`page` | `inline`), ErrorState and
  * UnavailableState (neutral). Every data view renders exactly one of these or its content.
  */
@@ -21,17 +25,12 @@ export function LoadingState({
   label?: string;
   className?: string;
 }) {
+  // A skeleton rather than a spinner, so the page feels like it is filling in, not waiting.
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={cn('flex items-center gap-3 p-6 text-sm text-fg-3', className)}
-    >
-      <span
-        className="size-3.5 animate-spin rounded-full border-2 border-line-strong border-t-fg"
-        aria-hidden
-      />
-      {label}
+    <div role="status" aria-live="polite" className={cn('space-y-3 p-6', className)}>
+      <span className="sr-only">{label}</span>
+      <Skeleton className="h-4 w-40" />
+      <Skeleton lines={3} className="max-w-xl" />
     </div>
   );
 }
@@ -78,45 +77,47 @@ export function EmptyState({
   );
 }
 
+export const ERROR_DEFAULT_TITLE = 'Couldn’t load this. Try again';
+
+/**
+ * Something failed. Centered, neutral surface in every theme (only the icon is danger). With
+ * `onRetry` it shows a Retry button; `action` replaces it.
+ */
 export function ErrorState({
-  title = 'Something went wrong',
+  title = ERROR_DEFAULT_TITLE,
   children,
   requestId,
   action,
+  onRetry,
 }: {
   title?: string;
   children?: ReactNode;
   requestId?: string | undefined;
   action?: ReactNode;
+  onRetry?: () => void;
 }) {
+  const actions =
+    action ??
+    (onRetry ? (
+      <Button size="sm" variant="secondary" onClick={onRetry}>
+        Retry
+      </Button>
+    ) : null);
   return (
     <div
       role="alert"
-      className="flex gap-3 rounded-lg border border-danger/30 bg-danger/[0.06] p-5"
+      className="mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-      <div className="min-w-0">
-        <h2 className="text-sm font-medium text-fg">{title}</h2>
-        {children ? <div className="mt-1 text-sm text-fg-2">{children}</div> : null}
-        {requestId ? (
-          <p className="mt-2 font-mono text-2xs text-fg-3">Reference {requestId}</p>
-        ) : null}
-        {action ? <div className="mt-3">{action}</div> : null}
-      </div>
+      <AlertTriangle className="mb-3 size-5 text-danger" aria-hidden />
+      <h2 className="text-sm font-medium text-fg">{title}</h2>
+      {children ? <div className="mt-1.5 text-sm leading-6 text-fg-2">{children}</div> : null}
+      {requestId ? <ErrorReference requestId={requestId} /> : null}
+      {actions ? <div className="mt-5">{actions}</div> : null}
     </div>
   );
 }
 
+/** Kept for existing callers; a role denial is one reason of `AccessState`. */
 export function PermissionDeniedState({ action }: { action: string }) {
-  return (
-    <div role="alert" className="flex gap-3 rounded-lg bg-surface p-5 hairline">
-      <Lock className="mt-0.5 size-4 shrink-0 text-fg-3" aria-hidden />
-      <div>
-        <h2 className="text-sm font-medium">You don’t have access</h2>
-        <p className="mt-1 text-sm text-fg-2">
-          Your role doesn’t allow you to {action}. Ask an owner or admin.
-        </p>
-      </div>
-    </div>
-  );
+  return <AccessState reason="role" action={action} />;
 }

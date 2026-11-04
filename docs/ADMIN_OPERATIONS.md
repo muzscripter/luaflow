@@ -58,7 +58,7 @@ allowed (`STRIPE_ALLOW_LIVE`), which needs the owner's approval.
 
 When invite-only is on, a new account (email or Roblox) needs one of:
 
-1. an invite from this page (`INV-XXXX-XXXX`, link `/signup?invite=…`),
+1. an invite from this page (`INV-XXXX-XXXX`, link `/signup#invite=…`; code is posted in the body),
 2. a member's referral code (`REF-XXXXXX`), or
 3. a pending studio invitation sent to that email, so studios can still bring in their team.
 
@@ -67,6 +67,22 @@ an invite's last use can't be taken twice. Existing accounts are never affected.
 emailed: share invite links yourself. Known gap: someone joining only through a studio's
 shareable invite _link_ (not an emailed invitation) needs an invite code while invite-only is
 on.
+
+#### Revoking invites whose code was in a link
+
+Before invite links moved the code into the URL fragment (`/signup#invite=…`), links carried it
+in the query string (`/signup?invite=…`), which ends up in server and CDN logs and in Referer
+headers. To turn off every invite that could still create an account and was made before a cutoff:
+
+```bash
+DATABASE_URL=<owner url> pnpm --filter @luaflow/billing revoke-exposed-invites            # dry run
+DATABASE_URL=<owner url> pnpm --filter @luaflow/billing revoke-exposed-invites --apply    # revoke
+```
+
+Run it once fragment links are live (PR #106). `--before=<ISO date>` sets the cutoff: the default, now, fits a run straight after that deploy; later, pass the deploy time so newer invites stay on. It prints counts only, never codes, and
+writes one `admin.access_invite_revoked` audit row (actor SYSTEM) per invite. Used-up, expired
+and already revoked invites are left alone; running it again changes nothing. Send people whose
+invite was revoked a new one from this page.
 
 ## Database access
 
