@@ -5,6 +5,7 @@ import { Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useOrg } from '@/components/app/org-context';
 import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
 import { WINDOW_LABEL, changeFor } from '@/lib/market';
 import { GameImage, Growth, MomentumChip, Stat, formatDay, likePct, num } from './bits';
 import { SaveButton } from './save-button';
@@ -54,7 +55,7 @@ export function GameCard({
               <MomentumChip momentum={game.momentum} className="backdrop-blur" />
             )}
           </div>
-          <div className="pointer-events-auto opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+          <div className="pointer-events-auto opacity-100 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
             <SaveButton universeId={game.universeId} name={game.name} />
           </div>
         </div>
@@ -83,10 +84,23 @@ export function GameCard({
         <div className="grid grid-cols-3 gap-2">
           <Stat label="Visits" value={num(game.visits)} />
           <Stat label="Likes" value={likePct(game)} />
-          <Stat label={WINDOW_LABEL[window]} value={<Growth value={change} />} />
+          <Stat
+            label={WINDOW_LABEL[window]}
+            value={<Growth value={change} needsData />}
+            className={change === null ? 'col-span-3' : undefined}
+          />
         </div>
+        {game.why ? (
+          <p className="line-clamp-2 text-2xs leading-snug text-fg-2" title={game.why}>
+            {game.why}
+          </p>
+        ) : null}
         <p className="mt-auto flex items-center justify-between gap-2 text-2xs text-fg-3">
-          <span className="truncate">Created {formatDay(game.createdAt)}</span>
+          <span className="truncate">
+            {game.sampledAt
+              ? `Read ${timeAgo(game.sampledAt)}`
+              : `Created ${formatDay(game.createdAt)}`}
+          </span>
           {game.opportunity !== null ? (
             <span className="shrink-0" title="Opportunity score (0-100)">
               Score <span className="font-mono text-fg-2">{Math.round(game.opportunity)}</span>
@@ -146,8 +160,8 @@ export function GameRow({
         <p className="font-mono text-sm tabular-nums">{likePct(game)}</p>
         <p className="text-2xs text-fg-3">likes</p>
       </div>
-      <div className="w-16 text-right">
-        <Growth value={changeFor(game, window)} className="text-sm" />
+      <div className="w-20 text-right">
+        <Growth value={changeFor(game, window)} needsData className="justify-end text-sm" />
         <p className="text-2xs text-fg-3">{window}</p>
       </div>
       <div className="relative z-10 hidden w-12 justify-end sm:flex">

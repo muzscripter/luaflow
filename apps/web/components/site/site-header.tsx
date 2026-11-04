@@ -8,45 +8,42 @@ import { useEffect, useRef, useState } from 'react';
 import { LogoMark } from '@/components/brand';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
-import { BENCHMARK_HREF, BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 import { useSessionName } from './use-session-name';
 
 /** Primary links shown in the centred bar (~5). */
 const PRIMARY = [
   { href: '/features', label: 'Features' },
-  { href: '/#market', label: 'Market' },
-  { href: '/experiences', label: 'Experiences' },
+  { href: '/market', label: 'Market' },
+  { href: '/experiences', label: 'Games' },
   { href: '/pricing', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
 ] as const;
 
 /** Remaining destinations — still reachable from the More menu and mobile sheet. */
-const MORE: readonly { href: string; label: string }[] = [
+const MORE = [
   { href: '/security', label: 'Security' },
   { href: '/research', label: 'Intelligence Lab' },
-  ...(BENCHMARK_PUBLIC ? [{ href: BENCHMARK_HREF, label: BENCHMARK_LABEL }] : []),
   { href: '/docs/ai-tools', label: 'AI, MCP and editors' },
   { href: '/roadmap', label: 'Roadmap' },
   { href: '/contact', label: 'Contact' },
-];
+] as const;
 
 const ALL = [...PRIMARY, ...MORE];
 
-function linkActive(pathname: string, href: string): boolean {
+function matches(pathname: string, href: string): boolean {
   if (href.includes('#')) return false;
   return pathname === href || pathname.startsWith(href + '/');
 }
 
-/** The one More item for this page: the most specific match, so /research/x marks only x. */
-function activeMoreHref(pathname: string): string | undefined {
-  return MORE.filter((item) => linkActive(pathname, item.href))
-    .map((item) => item.href)
-    .sort((a, b) => b.length - a.length)[0];
+/** Only the most specific matching item is active, so /docs/ai-tools never lights up Docs too. */
+function linkActive(pathname: string, href: string): boolean {
+  if (!matches(pathname, href)) return false;
+  return !ALL.some((item) => item.href.length > href.length && matches(pathname, item.href));
 }
 
 /** One box for every desktop nav item, link or the More trigger, so labels share a baseline. */
 const NAV_ITEM =
-  'group relative inline-flex h-8 items-center rounded-md px-2.5 text-[13px] leading-none text-fg-2 transition-colors hover:text-fg';
+  'group relative inline-flex min-h-11 items-center rounded-md px-2.5 text-[13px] leading-none text-fg-2 transition-colors hover:text-fg';
 
 /** The hover/active underline under a nav label. */
 function NavUnderline({ active }: { active: boolean }) {
@@ -65,8 +62,7 @@ function NavUnderline({ active }: { active: boolean }) {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const moreHref = activeMoreHref(pathname);
-  const moreActive = moreHref !== undefined;
+  const moreActive = MORE.some((item) => linkActive(pathname, item.href));
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const session = useSessionName();
@@ -135,18 +131,15 @@ export function SiteHeader() {
                 <NavUnderline active={moreActive} />
               </NavigationMenu.Trigger>
               <NavigationMenu.Content className="absolute top-full left-1/2 z-50 mt-2 min-w-[220px] -translate-x-1/2">
-                <ul className="group/more overflow-hidden rounded-xl bg-bg/95 p-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl">
+                <ul className="overflow-hidden rounded-xl bg-bg/95 p-1.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.08),0_16px_40px_-16px_rgb(0_0_0/0.7)] backdrop-blur-xl">
                   {MORE.map((item) => (
                     <li key={item.href}>
-                      <NavigationMenu.Link asChild active={item.href === moreHref}>
+                      <NavigationMenu.Link asChild>
                         <Link
                           href={item.href}
                           className={cn(
-                            'block rounded-lg px-3 py-2 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
-                            // The current page stays marked until another row is hovered, so only
-                            // one row ever looks selected.
-                            item.href === moreHref &&
-                              'bg-white/[0.04] text-fg group-hover/more:not-hover:bg-transparent group-hover/more:not-hover:text-fg-2',
+                            'flex min-h-11 items-center rounded-lg px-3 text-[13px] text-fg-2 transition-colors hover:bg-white/[0.05] hover:text-fg',
+                            linkActive(pathname, item.href) && 'bg-white/[0.04] text-fg',
                           )}
                         >
                           {item.label}
@@ -177,7 +170,11 @@ export function SiteHeader() {
               <Button asChild variant="ghost" size="md">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="md">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="md"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </>
@@ -187,7 +184,7 @@ export function SiteHeader() {
         <Button
           variant="ghost"
           size="icon"
-          className="justify-self-end lg:hidden"
+          className="col-start-3 size-11 justify-self-end lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? 'Close menu' : 'Open menu'}
@@ -208,21 +205,26 @@ export function SiteHeader() {
               key={item.href}
               href={item.href}
               onClick={() => setOpen(false)}
-              className="block rounded-md px-2 py-2.5 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
+              className="flex min-h-11 items-center rounded-md px-2 text-sm text-fg-2 hover:bg-surface-2 hover:text-fg"
             >
               {item.label}
             </Link>
           ))}
           {signedIn ? (
-            <Button asChild variant="primary" size="lg" className="mt-3 w-full">
+            <Button asChild variant="primary" size="lg" className="mt-3 min-h-11 w-full">
               <Link href="/app">Continue to dashboard</Link>
             </Button>
           ) : (
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button asChild variant="secondary" size="lg">
+              <Button asChild variant="secondary" size="lg" className="min-h-11">
                 <Link href="/login">Sign in</Link>
               </Button>
-              <Button asChild variant="primary" size="lg">
+              <Button
+                asChild
+                variant={pathname === '/download' ? 'secondary' : 'primary'}
+                size="lg"
+                className="min-h-11"
+              >
                 <Link href="/signup">Start free</Link>
               </Button>
             </div>

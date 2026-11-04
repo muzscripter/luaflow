@@ -9,6 +9,7 @@ import {
   type McpExperiences,
   type McpWorkLog,
   type McpMarket,
+  type McpTeam,
   type McpMemory,
   type McpPlaybook,
   type McpAnalytics,
@@ -16,6 +17,7 @@ import {
   type McpProjects,
   type McpWork,
   type Tool,
+  type ToolCaller,
 } from './tools.js';
 
 export interface McpServerOptions {
@@ -36,6 +38,8 @@ export interface McpServerOptions {
   memory?: McpMemory;
   /** Market peers; adds compare_similar_games when present. */
   market?: McpMarket;
+  /** Lets an AI tool add starter Agents for a game (drafting tokens only). */
+  team?: McpTeam;
   /** Saves a funnel approved during funnel setup; adds save_setup_funnel when present. */
   saveSetupFunnel?: SaveSetupFunnelPort;
   /** The guided setup for a game; adds get_setup_guide when present. */
@@ -97,6 +101,7 @@ export class McpServer {
         ...(options.playbook ? { playbook: options.playbook } : {}),
         ...(options.memory ? { memory: options.memory } : {}),
         ...(options.market ? { market: options.market } : {}),
+        ...(options.team ? { team: options.team } : {}),
         ...(options.saveSetupFunnel ? { saveSetupFunnel: options.saveSetupFunnel } : {}),
         ...(options.setupGuide ? { setupGuide: options.setupGuide } : {}),
       },
@@ -219,6 +224,27 @@ export class McpServer {
       description: prompt.description,
       messages: [{ role: 'user', content: { type: 'text', text: prompt.text(args) } }],
     };
+  }
+
+  /**
+   * Runs one read-only tool for a member signed in another way (the Studio plugin's token), with
+   * the same input checks and the same per-call permission checks inside the tool. Drafting tools
+   * are never reachable this way.
+   */
+  async runRead(caller: ToolCaller, name: string, args: unknown): Promise<unknown> {
+    const tool = this.tools.find((candidate) => candidate.name === name && !candidate.draft);
+    if (!tool) throw new AppError('not_found', 'That tool is not available here.');
+    const parsed = tool.input.safeParse(args ?? {});
+    if (!parsed.success) {
+      throw new AppError(
+        'validation_failed',
+        parsed.error.issues
+          .map((issue) => `${issue.path.join('.') || 'input'}: ${issue.message}`)
+          .join('; ')
+          .slice(0, 300),
+      );
+    }
+    return tool.run(caller, parsed.data);
   }
 
   private available(principal: AgentPrincipal): Tool[] {

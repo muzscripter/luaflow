@@ -108,11 +108,10 @@ export function ConnectPaths({
           ) : (
             <ol className="list-decimal space-y-1 pl-4 text-xs text-fg-2">
               <li>
-                Install the plugin with the one-line command in{' '}
-                <Link href={href('/settings?tab=studio')} className="underline underline-offset-4">
-                  Settings › Studio
-                </Link>
-                .
+                <Link href={href('/download#download')} className="underline underline-offset-4">
+                  Download the plugin
+                </Link>{' '}
+                and put it in your Plugins folder.
               </li>
               <li>Open your place and press Connect in the shipLua panel.</li>
               <li>Approve the code it shows. This card turns green on its own.</li>
@@ -181,7 +180,7 @@ export function ConnectPaths({
               </Button>
             ) : (
               <Button asChild size="sm" variant="secondary">
-                <Link href={href('/new')}>Add an experience first</Link>
+                <Link href={href('/new')}>Add a game first</Link>
               </Button>
             )}
           </div>

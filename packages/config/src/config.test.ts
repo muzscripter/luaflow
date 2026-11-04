@@ -28,6 +28,18 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
   });
 
+  it('places hosted models in shipLua tiers from AI_MODEL_TIERS', () => {
+    expect(loadConfig(base).assistant.modelTiers).toEqual({});
+    expect(
+      loadConfig({ ...base, AI_MODEL_TIERS: '{"hf/qwen-coder":"lite"}' }).assistant.modelTiers,
+    ).toEqual({ 'hf/qwen-coder': 'lite' });
+    expect(() => loadConfig({ ...base, AI_MODEL_TIERS: '{"x":"mega"}' })).toThrow(/AI_MODEL_TIERS/);
+    expect(
+      loadConfig({ ...base, AI_PLAN_TERMS: '{"FREE":{"hostedTiers":["lite","plus"]}}' }).billing
+        .aiTerms,
+    ).toEqual({ FREE: { hostedTiers: ['lite', 'plus'] } });
+  });
+
   it('treats blank values as unset', () => {
     const config = loadConfig({
       ...base,

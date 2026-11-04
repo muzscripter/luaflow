@@ -1,3 +1,4 @@
+import { revokeTrustedDevices } from './login-gate.js';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import { AppError } from '@luaflow/contracts';
 import type { DatabaseClient, TransactionClient, User, UserTokenPurpose } from '@luaflow/db';
@@ -204,9 +205,15 @@ export class AccountEmailService {
         where: { userId: consumed.userId, revokedAt: null },
         data: { revokedAt: now, revokedReason: 'password_reset' },
       });
-      // Any other outstanding reset links stop working too.
+      await revokeTrustedDevices(tx, consumed.userId, now);
+      // Any other outstanding reset links stop working too, and so does a pending email change,
+      // which may be how someone else was taking the account.
       await tx.userToken.updateMany({
-        where: { userId: consumed.userId, purpose: 'PASSWORD_RESET', consumedAt: null },
+        where: {
+          userId: consumed.userId,
+          purpose: { in: ['PASSWORD_RESET', 'EMAIL_CHANGE'] },
+          consumedAt: null,
+        },
         data: { consumedAt: now },
       });
       await this.audit.record(

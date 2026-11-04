@@ -2,7 +2,9 @@
 
 import { Check } from 'lucide-react';
 import { FormError } from '@/components/app/form-error';
+import { modelTitle } from '@/components/ai/model-selector';
 import { useOrg } from '@/components/app/org-context';
+import { ModelPlanNotice } from '@/components/ai/model-plan-notice';
 import { DemoDataBadge, LoadingState } from '@/components/states';
 import { Panel } from '@/components/ui/misc';
 import { ApiError } from '@/lib/api';
@@ -22,7 +24,6 @@ export function AiDefaults() {
   const picked = update.isPending
     ? (update.variables.defaultModel ?? null)
     : (preferences.data?.defaultModel ?? null);
-  const serverDefault = models.data?.serverDefaultModel ?? null;
   const options = models.data?.models ?? [];
 
   return (
@@ -39,14 +40,12 @@ export function AiDefaults() {
         </p>
       ) : (
         <div className="space-y-3">
+          <ModelPlanNotice orgId={org.id} />
           <div role="radiogroup" aria-label="Default model" className="grid gap-2 sm:grid-cols-2">
             <ModelChoice
-              label="Server default"
-              detail={
-                options.find((model) => model.id === serverDefault)?.label
-                  ? `Whatever shipLua is set to, now ${options.find((model) => model.id === serverDefault)?.label}.`
-                  : 'Whatever shipLua is set to.'
-              }
+              label="Auto"
+              detail="shipLua picks per message: Haiku for quick lookups, Sonnet for analysis and plans, Opus only for hard multi-step work, within your plan’s models. Each answer says which it used and why."
+
               selected={picked === null}
               disabled={update.isPending}
               onSelect={() => update.mutate({ defaultModel: null })}
@@ -54,7 +53,7 @@ export function AiDefaults() {
             {options.map((model) => (
               <ModelChoice
                 key={model.id}
-                label={model.label}
+                label={modelTitle(model)}
                 detail={[
                   ...model.strengths,
                   model.contextWindow ? `${formatTokens(model.contextWindow)} context` : null,

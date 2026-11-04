@@ -17,6 +17,7 @@ import {
   useGameInsights,
 } from '../game-metrics';
 import { SectionPage } from '../section';
+import { FirstMinutes } from '../first-minutes';
 
 const METRICS: InsightMetricId[] = [
   'DailyActiveUsers',
@@ -43,6 +44,7 @@ function Engagement() {
   return (
     <SectionPage
       title="Engagement"
+      analyticsGated
       description="Daily and peak players, day 1, 7 and 30 retention, and time in game, as Roblox reports them."
       filters={<GameFilterBar right={<InsightsStatus data={data} />} />}
     >
@@ -64,6 +66,7 @@ function Engagement() {
             subtitle="Minutes per session, and minutes per daily player across all their sessions."
           />
         </div>
+        <FirstMinutes />
         <ChartFrame
           title="Retention by cohort"
           subtitle="Each day’s new players, followed day by day."

@@ -49,3 +49,26 @@ export {
 } from './runner.js';
 export { SCHEDULE_INTERVAL_MS, dueBefore, scheduleBucket } from './schedules.js';
 export { contextWindowFor } from './context-window.js';
+export { issueContinuation } from './cli-continuation.js';
+export {
+  DAILY_PLAN_HOUR_UTC,
+  STARTER_RUN_EVERY_MS,
+  nextRunAt,
+  scheduleDue,
+} from './agents.service.js';
+export {
+  routeModel,
+  weighJob,
+  type JobWeight,
+  type RouteChoice,
+  type RouteInput,
+} from './router.js';
+export {
+  DEFAULT_AGENT_SLOTS,
+  agentSlotsFor,
+  starterRole,
+  type StarterRoleTemplate,
+} from './starter-roles.js';
+export { boardBlock, type BoardLine } from './board.js';
+export { gameBlock, feedbackBlock, type FeedbackSummary, type GameProfileLine } from './prompt.js';
+export { AgentBoardStore } from './board.service.js';

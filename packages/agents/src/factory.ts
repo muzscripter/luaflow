@@ -1,3 +1,4 @@
+import type { HostedTier } from '@luaflow/contracts';
 import { AnthropicAgentModel } from './anthropic-model.js';
 import { MockAgentModel } from './mock-model.js';
 import type { AgentModel } from './model-port.js';
@@ -9,6 +10,8 @@ export interface AgentModelSettings {
   model: string;
   /** Other models members may pick; the default is always included. */
   models?: string[];
+  /** Places models in shipLua tiers (AI_MODEL_TIERS); others follow their family. */
+  modelTiers?: Record<string, HostedTier>;
 }
 
 /** Picks the model from configuration (the assistant's settings). The demo never runs in production. */
@@ -36,8 +39,13 @@ export function createModelRoster(
 ): ModelRoster {
   const ids = [...new Set([settings.model, ...(settings.models ?? [])])];
   const apiKey = settings.apiKey;
-  return new ModelRoster(defaultModel, ids, (id) => {
-    if (!apiKey) throw new Error('No API key for the selected model.');
-    return new AnthropicAgentModel({ apiKey, model: id });
-  });
+  return new ModelRoster(
+    defaultModel,
+    ids,
+    (id) => {
+      if (!apiKey) throw new Error('No API key for the selected model.');
+      return new AnthropicAgentModel({ apiKey, model: id });
+    },
+    settings.modelTiers ?? {},
+  );
 }

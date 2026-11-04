@@ -6,6 +6,7 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { Suspense } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { AfterRelease } from '@/components/insights/release-impact';
+import { UpdateAutopilot } from '@/components/insights/update-autopilot';
 import { LinkedDocs } from '@/components/library/linked-docs';
 import { useOrg } from '@/components/app/org-context';
 import { PageBody, PageHeader } from '@/components/app/page-header';
@@ -275,7 +276,7 @@ function ReleaseView() {
                           ) : (
                             <CircleAlert
                               aria-label="Needs attention"
-                              className="mt-0.5 size-4 shrink-0 text-warn"
+                              className="mt-0.5 size-4 shrink-0 text-status-warn"
                             />
                           )}
                           <span className={cn(check.ok ? 'text-fg-2' : 'text-fg')}>
@@ -285,6 +286,7 @@ function ReleaseView() {
                       ))}
                     </ul>
                   </section>
+                  <UpdateAutopilot release={release} />
                   <AfterRelease release={release} />
                   {release.tasks.length === 0 ? (
                     <EmptyState icon={ListChecks} title="No tasks in this update">

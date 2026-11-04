@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useStudioTokens } from '@/components/app/add-from-studio';
 import { useOrg } from '@/components/app/org-context';
-import { PLUGIN_DOWNLOAD } from '@/components/app/update-notice';
+import { PLUGIN_DOWNLOAD } from '@/lib/system-status';
 import { Button } from '@/components/ui/button';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { apiFetch } from '@/lib/api';
@@ -69,6 +69,23 @@ export function LiveConnectStep({ onConnected }: { onConnected?: (projectId: str
     );
   }
 
+  // The plan's one game is already added: say so, rather than "Your plan is full".
+  const existing = projects.data?.find((p) => p.status === 'ACTIVE');
+  if (allowance.data && !allowance.data.canAdd && existing) {
+    return (
+      <div role="status" className="rounded-lg bg-ok/[0.06] p-4 text-sm hairline">
+        <p className="flex items-center gap-2 font-medium text-fg">
+          <Check className="size-4 text-ok" aria-hidden />
+          {existing.name} is added
+        </p>
+        <p className="mt-1 text-fg-2">Open it to connect its Roblox numbers.</p>
+        <Button asChild size="sm" variant="primary" className="mt-3">
+          <Link href={href(`/experiences/${existing.id}`)}>Open {existing.name}</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (allowance.data && !allowance.data.canAdd) {
     return (
       <div className="rounded-lg bg-bg-subtle p-4 text-sm hairline">
@@ -95,7 +112,13 @@ export function LiveConnectStep({ onConnected }: { onConnected?: (projectId: str
           </a>
         </Button>
         <p className="mt-1.5 text-xs text-fg-3">
-          Put it in your Studio Plugins folder, then restart Studio.
+          Put it in your Studio Plugins folder, then restart Studio.{' '}
+          <Link
+            href={href('/download#download')}
+            className="text-fg-2 underline underline-offset-4"
+          >
+            Install steps
+          </Link>
         </p>
       </div>
       <div>

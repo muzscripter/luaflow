@@ -9,6 +9,7 @@ import {
   newSignInEmail,
   passwordResetEmail,
   paymentFailedEmail,
+  purchaseConfirmationEmail,
   trialEndingEmail,
   verificationEmail,
 } from './templates.js';
@@ -107,5 +108,32 @@ describe('DevOutboxMailer', () => {
     expect(aiPausedEmail({ to: 'o@example.com', orgName: 'S', url: 'https://x' }).text).toContain(
       'nothing is deleted',
     );
+  });
+});
+
+describe('purchase confirmation email', () => {
+  const base = {
+    to: 'buyer@example.com',
+    orgName: 'Moon <Studio>',
+    what: 'the Pro plan',
+    purchasedAt: new Date('2026-11-01T12:00:00Z'),
+    consentVersion: 'start-now-2026-11-01',
+    url: 'https://app.example.com/app/moon/billing',
+  };
+
+  it('repeats the start-now request and the partial EU/UK refund', () => {
+    const mail = purchaseConfirmationEmail({ ...base, amountUsd: 19, trial: false });
+    expect(mail.subject).toBe('Your shipLua purchase: the Pro plan');
+    expect(mail.text).toContain('You paid $19.00 on');
+    expect(mail.text).toContain('asked us to start straight away');
+    expect(mail.text).toContain('within 14 days');
+    expect(mail.text).toContain('start-now-2026-11-01');
+    expect(mail.html).toContain('Moon &lt;Studio&gt;');
+  });
+
+  it('says nothing was charged when a trial starts', () => {
+    const mail = purchaseConfirmationEmail({ ...base, amountUsd: 0, trial: true });
+    expect(mail.text).toContain('Nothing was charged today');
+    expect(mail.text).not.toContain('You paid');
   });
 });

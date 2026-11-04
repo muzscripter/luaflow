@@ -6,12 +6,11 @@ import {
   getRobloxBenchLeaderboard,
   getRobloxBenchManifest,
 } from '@/lib/robloxbench/load';
-import { BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 
 export const metadata: Metadata = {
-  title: BENCHMARK_LABEL,
+  title: 'RobloxBench',
   description:
-    'shipLua Benchmark: a public benchmark of AI models on Roblox development tasks: Luau, APIs, security, and analytics.',
+    'RobloxBench — a public benchmark of AI models on Roblox development tasks: Luau, APIs, security, and analytics.',
 };
 
 const CATEGORY_BLURBS: Record<string, string> = {
@@ -22,9 +21,14 @@ const CATEGORY_BLURBS: Record<string, string> = {
   analytics: 'Reason over synthetic Analytics Query–shaped samples — never invented live KPIs.',
 };
 
+/**
+ * Hidden until the benchmark has a real dataset and published runs to examine (muz, 2026-10-31).
+ * Flip this to bring the page and its links back.
+ */
+const ROBLOXBENCH_PUBLIC = false;
+
 export default function RobloxBenchPage() {
-  // Hidden until there are published runs; the page and its data stay for when it returns.
-  if (!BENCHMARK_PUBLIC) notFound();
+  if (!ROBLOXBENCH_PUBLIC) notFound();
   const board = getRobloxBenchLeaderboard();
   const manifest = getRobloxBenchManifest();
   const runs = [...board.runs].sort((a, b) => b.score - a.score || a.model.localeCompare(b.model));
@@ -34,7 +38,7 @@ export default function RobloxBenchPage() {
     <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 md:py-24">
       <PageHeader
         eyebrow="Research · Benchmark"
-        title={BENCHMARK_LABEL}
+        title="RobloxBench"
         lead="A lean public suite for scoring AI models on Roblox development work — Luau, Open Cloud, security, and analytics — not generic coding puzzles."
         wide
       />
@@ -129,9 +133,9 @@ export default function RobloxBenchPage() {
       </section>
 
       <p className="mt-12 max-w-2xl text-sm leading-6 text-fg-3">
-        The {BENCHMARK_LABEL.toLowerCase()} is research infrastructure from shipLua. It is not
-        affiliated with or endorsed by Roblox Corporation. Run the harness yourself from the repo;
-        API keys stay in your environment.
+        RobloxBench is research infrastructure from shipLua. It is not affiliated with or endorsed
+        by Roblox Corporation. Run the harness yourself from the repo; API keys stay in your
+        environment.
       </p>
     </div>
   );

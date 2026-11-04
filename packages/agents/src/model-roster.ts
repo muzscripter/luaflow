@@ -1,3 +1,4 @@
+import type { HostedTier } from '@luaflow/contracts';
 import { contextWindowFor } from './context-window.js';
 import type { AgentModel } from './model-port.js';
 
@@ -11,6 +12,8 @@ export interface ModelOption {
   /** Short, factual notes for the picker, e.g. "Deepest planning", "Fastest". */
   strengths: string[];
   tier: 'deep' | 'balanced' | 'fast' | 'demo';
+  /** shipLua's tier for plans and screens (Lite, Plus, Max); see HOSTED_TIER_NAMES. */
+  hostedTier: HostedTier;
   isDefault: boolean;
   /** Adaptive thinking + effort on the Messages API (Opus/Sonnet/Fable 5+). */
   supportsThinking: boolean;
@@ -70,10 +73,19 @@ function versionOf(id: string): string | null {
   return match[2] ? `${match[1]}.${match[2]}` : (match[1] ?? null);
 }
 
+const HOSTED_TIER_OF: Record<ModelOption['tier'], HostedTier> = {
+  fast: 'lite',
+  demo: 'lite',
+  balanced: 'plus',
+  deep: 'max',
+};
+
 export function describeModel(
   id: string,
   provider: 'anthropic' | 'mock',
   isDefault: boolean,
+  /** Server configuration (AI_MODEL_TIERS) placing a model in a tier, e.g. a new provider's. */
+  tierOverride?: HostedTier,
 ): ModelOption {
   if (provider === 'mock') {
     return {
@@ -83,6 +95,7 @@ export function describeModel(
       contextWindow: null,
       strengths: ['No AI provider is connected', 'Answers are labelled demo output'],
       tier: 'demo',
+      hostedTier: tierOverride ?? 'lite',
       isDefault,
       supportsThinking: false,
     };
@@ -96,6 +109,7 @@ export function describeModel(
     contextWindow: contextWindowFor(id),
     strengths: [...(known?.strengths ?? []), 'Reads your studio through tools'],
     tier: known?.tier ?? 'balanced',
+    hostedTier: tierOverride ?? HOSTED_TIER_OF[known?.tier ?? 'balanced'],
     isDefault,
     supportsThinking: modelSupportsThinking(id, provider),
   };
@@ -112,6 +126,7 @@ export class ModelRoster {
     private readonly defaultModel: AgentModel | null,
     private readonly ids: string[],
     private readonly build: (id: string) => AgentModel,
+    private readonly tierOverrides: Readonly<Record<string, HostedTier>> = {},
   ) {
     if (defaultModel) this.cache.set(defaultModel.model, defaultModel);
   }
@@ -129,7 +144,9 @@ export class ModelRoster {
     if (this.defaultModel.isMock) {
       return [describeModel(this.defaultModel.model, 'mock', true)];
     }
-    return this.ids.map((id) => describeModel(id, 'anthropic', id === this.defaultModel?.model));
+    return this.ids.map((id) =>
+      describeModel(id, 'anthropic', id === this.defaultModel?.model, this.tierOverrides[id]),
+    );
   }
 
   allows(id: string): boolean {

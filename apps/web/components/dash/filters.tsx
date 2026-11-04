@@ -3,9 +3,9 @@
 import { GitCompareArrows } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { createContext, type ReactNode, useCallback, useContext, useMemo } from 'react';
+import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { DEFAULT_RANGE, isRange, type Range, RANGES, rangeLabel } from './range';
-import { ToggleGroup } from './toggle-group';
 
 export interface DashboardFilters {
   range: Range;
@@ -30,10 +30,13 @@ export function DashboardFiltersProvider({
   children,
   ranges = RANGES,
   defaultRange = DEFAULT_RANGE,
+  onRangeChange,
 }: {
   children: ReactNode;
   ranges?: readonly Range[];
   defaultRange?: Range;
+  /** Told when the person picks a range, e.g. to remember it for them. */
+  onRangeChange?: (range: Range) => void;
 }) {
   const params = useSearchParams();
   const pathname = usePathname();
@@ -62,10 +65,13 @@ export function DashboardFiltersProvider({
       range,
       compare,
       ranges,
-      setRange: (r) => update('range', r === defaultRange ? null : r),
+      setRange: (r) => {
+        onRangeChange?.(r);
+        update('range', r === defaultRange ? null : r);
+      },
       setCompare: (c) => update('compare', c ? '1' : null),
     }),
-    [range, compare, ranges, update, defaultRange],
+    [range, compare, ranges, update, defaultRange, onRangeChange],
   );
   return <FiltersContext.Provider value={value}>{children}</FiltersContext.Provider>;
 }
@@ -78,21 +84,32 @@ export function useDashboardFilters(): FiltersContextValue {
   return value;
 }
 
-/** A segmented 7d / 14d / 28d / 90d control bound to the dashboard filters. */
+/** "Last 28 days ▾": the page-wide range, bound to the dashboard filters. */
 export function DateRangeSelect({ className }: { className?: string }) {
   const { range, ranges, setRange } = useDashboardFilters();
   return (
-    <ToggleGroup<Range>
-      label="Date range"
+    <Select
+      aria-label="Date range"
       value={range}
-      onChange={setRange}
-      className={className}
-      options={ranges.map((r) => ({ value: r, label: r, title: rangeLabel(r) }))}
-    />
+      onChange={(event) => {
+        const next = event.target.value;
+        if (isRange(next)) setRange(next);
+      }}
+      className={cn('w-auto min-w-36 [&_button]:h-8 [&_button]:text-[13px]', className)}
+    >
+      {ranges.map((r) => (
+        <option key={r} value={r}>
+          {rangeLabel(r)}
+        </option>
+      ))}
+    </Select>
   );
 }
 
-/** Toggles comparison with the prior period of the same length. */
+/**
+ * The previous-period overlay on one chart. It only draws the dashed prior line: KPI changes
+ * always compare with the previous period.
+ */
 export function CompareToggle({ className }: { className?: string }) {
   const { compare, setCompare } = useDashboardFilters();
   return (
@@ -107,26 +124,23 @@ export function CompareToggle({ className }: { className?: string }) {
       )}
     >
       <GitCompareArrows aria-hidden className="size-3.5" />
-      Compare
-      <span className="sr-only"> with the prior period</span>
+      Overlay: previous period
     </button>
   );
 }
 
 /**
- * The compact filter row above a dashboard: range, compare, then page-specific filters
- * (children) and a right-aligned slot for actions or freshness text.
+ * The one filter row above a dashboard: the date range on the left; page filters (children) and
+ * freshness text on the right. Filters apply to the whole page; the previous-period overlay is a
+ * chart control (CompareToggle), not a page filter.
  */
 export function FilterBar({
   children,
   right,
-  compare = true,
   className,
 }: {
   children?: ReactNode;
   right?: ReactNode;
-  /** Hide the compare toggle where no prior period exists. */
-  compare?: boolean;
   className?: string;
 }) {
   return (
@@ -136,11 +150,10 @@ export function FilterBar({
       className={cn('flex flex-wrap items-center gap-2 text-[13px]', className)}
     >
       <DateRangeSelect />
-      {compare ? <CompareToggle /> : null}
-      {children}
-      {right ? (
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2 text-2xs text-fg-3">
-          {right}
+      {children || right ? (
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {children}
+          {right ? <span className="text-2xs text-fg-3">{right}</span> : null}
         </div>
       ) : null}
     </div>

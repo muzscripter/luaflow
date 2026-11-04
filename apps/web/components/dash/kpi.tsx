@@ -5,11 +5,23 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { DeltaBadge, type DeltaBadgeProps } from './delta-badge';
 import { Hint } from './hint';
+import { MetricIcon } from './metric-icon';
+import type { MetricFamily } from './metric-meta';
+import { type PercentileBetter } from './percentile';
+import { PercentileBar } from './percentile-bar';
+import { LoadingRegion } from '@/components/states/loading-region';
 import { Skeleton } from './skeleton';
 import { Spark } from './spark';
 import type { DashState } from './state';
 
 export const TENTATIVE_HINT = 'Roblox marks some recent points as projected';
+
+export interface KpiPercentile {
+  median: number;
+  strong?: number | null;
+  better?: PercentileBetter;
+  format: (value: number) => string;
+}
 
 export interface KpiProps {
   /** Short name for the tile; may include a “what this means” tip. */
@@ -17,6 +29,15 @@ export interface KpiProps {
   /** Already formatted, e.g. "1,204" or "2.3%". */
   value: ReactNode;
   delta?: DeltaBadgeProps;
+  /** Metric family: adds a small fg-3 icon before the label. */
+  family?: MetricFamily | undefined;
+  /** Numeric own value, used only with `percentile`. */
+  own?: number | null;
+  /**
+   * Creator Hub–style 50th/90th track. Pass only when benchmark data exists for this metric;
+   * never invent percentiles.
+   */
+  percentile?: KpiPercentile;
   /** Recent values for a small trend line. */
   spark?: readonly number[];
   /** Index in `spark` from which points are projected. */
@@ -62,19 +83,26 @@ function KpiBody(props: KpiProps) {
     label,
     value,
     delta,
+    family,
     spark,
     sparkTentativeFrom,
     tentative,
     hint,
+    own = null,
+    percentile,
     state = 'ready',
   } = props;
   return (
     <>
-      <span className="block min-w-0 text-2xs font-medium text-fg-3">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-2xs font-medium text-fg-3">
+        <MetricIcon family={family} />
+        <span className="min-w-0">{label}</span>
+      </span>
       {state === 'loading' ? (
-        <span className="mt-1.5 block" role="status" aria-label="Loading metric">
+        <LoadingRegion as="span" silent label="Loading metric" className="mt-1.5 block">
           <Skeleton className="h-6 w-20" />
-        </span>
+          {percentile ? <Skeleton className="mt-2 h-1.5 w-full" /> : null}
+        </LoadingRegion>
       ) : state === 'ready' ? (
         <>
           <span className="mt-0.5 flex min-w-0 items-baseline gap-2">
@@ -89,6 +117,16 @@ function KpiBody(props: KpiProps) {
               width={160}
               height={22}
               className="mt-1.5 block h-[22px] w-full"
+            />
+          ) : null}
+          {percentile ? (
+            <PercentileBar
+              own={own}
+              median={percentile.median}
+              strong={percentile.strong}
+              better={percentile.better}
+              format={percentile.format}
+              className="mt-2"
             />
           ) : null}
         </>
@@ -114,7 +152,10 @@ const TILE =
 const INTERACTIVE =
   'hover:bg-surface-2 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset';
 
-/** One stat. With `href` or `onClick` the whole tile is a link or button. */
+/**
+ * The one KPI tile: label with a fg-3 icon, value, change chip, optional spark and percentile bar.
+ * With `href` or `onClick` the whole tile is a link or button.
+ */
 export function Kpi(props: KpiProps) {
   const { href, onClick, selected, className } = props;
   const selectedClass =
@@ -133,20 +174,30 @@ export function Kpi(props: KpiProps) {
   }
   if (onClick) {
     return (
-      <button
-        type="button"
+      // A div, not a <button>: the label's "what this means" tip is a button of its own, and
+      // buttons cannot nest.
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onClick}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick();
+          }
+        }}
         aria-pressed={selected ?? false}
         className={cn(
           TILE,
           INTERACTIVE,
-          'flex w-full flex-col justify-start',
+          'flex w-full cursor-pointer flex-col justify-start text-left',
           selectedClass,
           className,
         )}
       >
         <KpiBody {...props} />
-      </button>
+      </div>
     );
   }
   return (
@@ -164,15 +215,18 @@ export function KpiRow({
   children,
   minTileWidth = '10rem',
   label,
+  footer,
   className,
 }: {
   children: ReactNode;
   minTileWidth?: string;
+  /** One line under the row, e.g. the source or "vs previous 28 days". */
+  footer?: ReactNode;
   /** Accessible name for the group, e.g. "Key metrics". */
   label?: string;
   className?: string;
 }) {
-  return (
+  const row = (
     <div
       role="group"
       aria-label={label}
@@ -184,6 +238,13 @@ export function KpiRow({
       >
         {children}
       </div>
+    </div>
+  );
+  if (!footer) return row;
+  return (
+    <div className="space-y-1.5">
+      {row}
+      <div className="flex items-center gap-1.5 text-2xs text-fg-3">{footer}</div>
     </div>
   );
 }

@@ -45,7 +45,7 @@ authorised artwork exists: the Experiences section (live data only).
 3. Honest data. Every illustrative surface carries a "Sample data" badge. Live numbers come only from
    Roblox for authorised entries. Features that are not built are marked _In development_ or _Planned_.
 4. Proposed is never shown as done. Agent actions read "Awaiting approval" until a person approves.
-5. Colour means state. Green ok, amber attention, red critical; the accent is for focus and links only.
+5. Colour means state. Green ok, coral attention, red critical; the accent is for focus and links only.
 
 ## Tokens (from `app/globals.css`, unchanged)
 

@@ -5,7 +5,6 @@ import { ArrowDownRight, ArrowUpRight, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ChartSkeleton } from '@/components/analytics/chart-card';
-import { AnalyticsPageShell } from '@/components/analytics/page-shell';
 import { PillGroup } from '@/components/analytics/pill-group';
 import { SourceBadge } from '@/components/analytics/provenance';
 import { NOT_AVAILABLE } from '@/components/analytics/query-chart';
@@ -34,19 +33,6 @@ const STATUS_LABEL: Record<AnomalyDto['status'], string> = {
   ACKNOWLEDGED: 'Acknowledged',
   RESOLVED: 'Resolved',
 };
-
-/** Days where a metric moved far from what its recent history predicted. */
-export function AnomaliesPage({ projectId }: { orgSlug: string; projectId: string }) {
-  return (
-    <AnalyticsPageShell
-      projectId={projectId}
-      title="Anomalies"
-      info="shipLua compares each day of every tracked metric with what its recent history predicted, and lists the days that moved much more than usual. A move lines up in time with a change; it does not prove a cause."
-    >
-      <AnomalyList projectId={projectId} />
-    </AnalyticsPageShell>
-  );
-}
 
 /** The detected anomalies with a status filter, for any page that shows them. */
 export function AnomalyList({ projectId }: { projectId: string }) {
@@ -175,11 +161,19 @@ function AnomalyRow({
             <span className="text-xs text-fg-3">{bucketLabel(anomaly.day, 'day')} (UTC)</span>
             <SourceBadge source={anomaly.source} />
           </p>
-          <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
-            <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> against an
-            expected {fmt(anomaly.expected)}
-            {change ? ` (${change})` : ''} · score {anomaly.score.toFixed(1)}
-          </p>
+          {anomaly.kind === 'decline' ? (
+            <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
+              Averaged <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> over
+              the 7 days to this day, against {fmt(anomaly.expected)} the 7 days before
+              {change ? ` (${change})` : ''}
+            </p>
+          ) : (
+            <p className="mt-0.5 text-xs text-fg-2 tabular-nums">
+              <span className={cn('font-medium', tone)}>{fmt(anomaly.value)}</span> against an
+              expected {fmt(anomaly.expected)}
+              {change ? ` (${change})` : ''} · score {anomaly.score.toFixed(1)}
+            </p>
+          )}
           <p className="mt-0.5 text-2xs text-fg-3" title={formatDateTime(anomaly.detectedAt)}>
             Found {timeAgo(anomaly.detectedAt)} · {STATUS_LABEL[anomaly.status]}
           </p>

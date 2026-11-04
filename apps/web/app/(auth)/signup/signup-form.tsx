@@ -1,6 +1,6 @@
 'use client';
 
-import { BetaCodeField } from '@/components/auth/beta-code-field';
+import { rememberBetaCode, splitSignupCode } from '@/components/auth/beta-code-field';
 
 import type { AuthResponse } from '@luaflow/contracts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { SocialSignIn } from '@/components/auth/social-sign-in';
+import {
+  PolicyAcceptanceField,
+  policyVersionsFrom,
+  useCurrentPolicies,
+} from '@/components/auth/policy-acceptance';
 import { FormError } from '@/components/app/form-error';
 import { Button } from '@/components/ui/button';
 import { AccessCodeField, forgetInviteCode } from '@/components/auth/access-code-field';
@@ -17,11 +22,14 @@ import { ApiError, apiFetch } from '@/lib/api';
 import { keys } from '@/lib/queries';
 import { safeNext } from '@/lib/redirect';
 import { formText } from '@/lib/form';
+import { setSessionHint } from '@/lib/session-hint';
+import { errorMessage } from '@/lib/api-errors';
 
 export function SignupForm() {
   const router = useRouter();
   const params = useSearchParams();
   const queryClient = useQueryClient();
+  const policies = useCurrentPolicies();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -32,6 +40,15 @@ export function SignupForm() {
     setPending(true);
     setError(null);
     setFieldErrors({});
+    const versions = policyVersionsFrom(policies.data);
+    if (!versions || form.get('acceptPolicies') !== 'yes') {
+      setError('Accept the Terms and Data Use Policy to create an account.');
+      setPending(false);
+      return;
+    }
+    // One field takes both: a beta code is kept for Billing, anything else is the invite code.
+    const code = splitSignupCode(formText(form, 'accessCode'));
+    rememberBetaCode(code.betaCode);
     try {
       const auth = await apiFetch<AuthResponse>('/auth/signup', {
         method: 'POST',
@@ -39,11 +56,13 @@ export function SignupForm() {
           displayName: formText(form, 'displayName'),
           email: formText(form, 'email'),
           password: formText(form, 'password'),
-          accessCode: formText(form, 'accessCode'),
+          ...(code.accessCode ? { accessCode: code.accessCode } : {}),
+          ...versions,
         },
       });
       forgetInviteCode();
       queryClient.setQueryData(keys.me, auth);
+      setSessionHint(true);
       router.replace(safeNext(params.get('next'), '/app/welcome'));
     } catch (caught) {
       if (caught instanceof ApiError) {
@@ -53,7 +72,7 @@ export function SignupForm() {
         setFieldErrors(details);
         setError(Object.keys(details).length > 0 ? null : caught.body.message);
       } else {
-        setError('Something went wrong. Try again.');
+        setError(errorMessage(caught));
       }
       setPending(false);
     }
@@ -107,8 +126,17 @@ export function SignupForm() {
           />
         </Field>
         <AccessCodeField error={fieldErrors.accessCode} />
-        <BetaCodeField />
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={pending}>
+        <PolicyAcceptanceField
+          error={fieldErrors.termsVersion ?? fieldErrors.dataUseVersion}
+          disabled={pending}
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={pending || policies.isPending || !policies.data}
+        >
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : null}
           {pending ? 'Creating account…' : 'Create account'}
         </Button>

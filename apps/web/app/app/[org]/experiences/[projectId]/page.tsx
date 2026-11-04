@@ -33,8 +33,7 @@ function GameHome() {
   const legacy = LEGACY_TAB[params.get('tab') ?? ''];
   useEffect(() => {
     if (!legacy) return;
-    const upload = params.get('upload') === '1' ? '?upload=1' : '';
-    router.replace(`${href(legacy)}${upload}`);
+    router.replace(href(legacy));
   }, [legacy, params, router, href]);
   if (legacy) return null;
   return <GameHomePage />;

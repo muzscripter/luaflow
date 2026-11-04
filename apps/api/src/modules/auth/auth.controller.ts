@@ -1,6 +1,9 @@
 import type { RequestMeta } from '@luaflow/audit-log';
 import type { AppConfig } from '@luaflow/config';
 import {
+  AcceptPoliciesRequestSchema,
+  AccessRequestCreateSchema,
+  type AccessRequestCreate,
   DeleteAccountRequestSchema,
   ForgotPasswordRequestSchema,
   LoginRequestSchema,
@@ -10,10 +13,15 @@ import {
   ResetPasswordRequestSchema,
   SessionParamsSchema,
   SignupRequestSchema,
+  UpdateAiImprovementRequestSchema,
   VerifyEmailRequestSchema,
+  type AcceptPoliciesRequest,
+  type AiImprovementPrefsDto,
   type AuthResponse,
+  type CurrentPoliciesDto,
   type DeleteAccountRequest,
   type ForgotPasswordRequest,
+  type LoginChallengeConfig,
   type LoginRequest,
   type LoginResponse,
   type MfaCodeRequest,
@@ -21,6 +29,7 @@ import {
   type MfaEnrollment,
   type MfaLoginRequest,
   type MfaStatus,
+  type PolicyAcceptanceStatusDto,
   type RecoveryCodes,
   type ResendVerificationResponse,
   type ResetPasswordRequest,
@@ -28,6 +37,7 @@ import {
   type MyReferralDto,
   type SignupMode,
   type SignupRequest,
+  type UpdateAiImprovementRequest,
   type VerifyEmailRequest,
 } from '@luaflow/contracts';
 import {
@@ -36,15 +46,33 @@ import {
   type AccountErasureService,
   type IdentityService,
   type MfaService,
+  type PolicyService,
 } from '@luaflow/identity';
 import type { Logger } from '@luaflow/observability';
-import type { AccessService, ReferralService } from '@luaflow/billing';
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
+import type { AccessService, PlatformOpsService, ReferralService } from '@luaflow/billing';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Auth, Meta, Public } from '../../common/decorators.js';
 import type { RequestAuth } from '../../common/request-context.js';
-import { clearSessionCookie, setSessionCookie } from '../../common/session-cookie.js';
+import {
+  clearSessionCookie,
+  setSessionCookie,
+  setTrustedDeviceCookie,
+  trustedDeviceCookieName,
+} from '../../common/session-cookie.js';
 import {
   ACCESS,
   ACCOUNT_EMAIL,
@@ -53,6 +81,8 @@ import {
   IDENTITY,
   LOGGER,
   MFA,
+  PLATFORM_OPS,
+  POLICIES,
   REFERRALS,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -62,20 +92,75 @@ import { authRateLimit, signupRateLimit } from './auth-rate-limit.js';
 export class AuthController {
   constructor(
     @Inject(IDENTITY) private readonly identity: IdentityService,
+    @Inject(POLICIES) private readonly policies: PolicyService,
     @Inject(CONFIG) private readonly config: AppConfig,
     @Inject(ACCOUNT_EMAIL) private readonly accountEmail: AccountEmailService,
     @Inject(LOGGER) private readonly logger: Logger,
     @Inject(MFA) private readonly mfa: MfaService,
     @Inject(ACCESS) private readonly access: AccessService,
     @Inject(REFERRALS) private readonly referrals: ReferralService,
+    @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
     @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
   ) {}
+
+  /**
+   * Joins the beta waitlist. Always answers 202 with the same body, whether the email is new,
+   * already waiting or already registered, so it can't be used to look up accounts.
+   */
+  @Public()
+  @Post('access-request')
+  @HttpCode(202)
+  @RouteConfig({ rateLimit: authRateLimit })
+  async requestAccess(
+    @Body(new ZodValidationPipe(AccessRequestCreateSchema)) body: AccessRequestCreate,
+  ): Promise<{ status: 'received' }> {
+    await this.ops.requestAccess(body);
+    return { status: 'received' };
+  }
 
   /** Lets the sign-up page ask for an invite code only when one is needed. */
   @Public()
   @Get('signup-mode')
   async signupMode(): Promise<SignupMode> {
     return { inviteOnly: await this.access.inviteOnly() };
+  }
+
+  /** Current Terms of Service and Data Use Policy (with a banner only while one is a draft). */
+  @Public()
+  @Get('policies/current')
+  currentPolicies(): Promise<CurrentPoliciesDto> {
+    return this.policies.current();
+  }
+
+  @Get('policies/status')
+  policyStatus(@Auth() auth: RequestAuth): Promise<PolicyAcceptanceStatusDto> {
+    return this.policies.status(auth.user.id);
+  }
+
+  @Post('policies/accept')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: authRateLimit })
+  acceptPolicies(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AcceptPoliciesRequestSchema)) body: AcceptPoliciesRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<PolicyAcceptanceStatusDto> {
+    return this.policies.accept(auth.user.id, body, meta);
+  }
+
+  @Get('ai-improvement')
+  aiImprovement(@Auth() auth: RequestAuth): Promise<AiImprovementPrefsDto> {
+    return this.policies.aiImprovementPrefs(auth.user.id);
+  }
+
+  @Patch('ai-improvement')
+  @HttpCode(200)
+  updateAiImprovement(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(UpdateAiImprovementRequestSchema)) body: UpdateAiImprovementRequest,
+    @Meta() meta: RequestMeta,
+  ): Promise<AiImprovementPrefsDto> {
+    return this.policies.setAiImprovementOptIn(auth.user.id, body.optedIn, meta);
   }
 
   @Get('referral')
@@ -114,9 +199,11 @@ export class AuthController {
   async login(
     @Body(new ZodValidationPipe(LoginRequestSchema)) body: LoginRequest,
     @Meta() meta: RequestMeta,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<LoginResponse> {
-    const result = await this.identity.login(body, meta);
+    const device = request.cookies[trustedDeviceCookieName(this.config)];
+    const result = await this.identity.login(body, meta, device);
     if ('mfaRequired' in result) {
       // No cookie yet: the challenge token only buys a chance to enter a code.
       return {
@@ -126,7 +213,24 @@ export class AuthController {
       };
     }
     setSessionCookie(reply, this.config, result.token, result.expiresAt);
+    await this.rememberDevice(result.user.id, device, reply);
     return { user: toUserDto(result.user), csrfToken: result.csrfToken };
+  }
+
+  /** The Turnstile site key the login page shows when the API asks for a human check. */
+  @Public()
+  @Get('login/challenge')
+  loginChallenge(): LoginChallengeConfig {
+    return { siteKey: this.config.loginGate.turnstile?.siteKey ?? null };
+  }
+
+  private async rememberDevice(
+    userId: string,
+    current: string | undefined,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const issued = await this.identity.rememberDevice(userId, current);
+    if (issued) setTrustedDeviceCookie(reply, this.config, issued.token, issued.expiresAt);
   }
 
   @Public()
@@ -136,10 +240,16 @@ export class AuthController {
   async mfaLogin(
     @Body(new ZodValidationPipe(MfaLoginRequestSchema)) body: MfaLoginRequest,
     @Meta() meta: RequestMeta,
+    @Req() request: FastifyRequest,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<AuthResponse> {
     const issued = await this.identity.completeMfaLogin(body.challengeToken, body.code, meta);
     setSessionCookie(reply, this.config, issued.token, issued.expiresAt);
+    await this.rememberDevice(
+      issued.user.id,
+      request.cookies[trustedDeviceCookieName(this.config)],
+      reply,
+    );
     return { user: toUserDto(issued.user), csrfToken: issued.csrfToken };
   }
 
@@ -231,9 +341,10 @@ export class AuthController {
     const platformAdmin =
       auth.user.emailVerifiedAt !== null &&
       this.config.platformAdmins.includes(auth.user.email.toLowerCase());
-    const [mfaEnabled, privilegedMfaRequired] = await Promise.all([
+    const [mfaEnabled, privilegedMfaRequired, needsPolicyAcceptance] = await Promise.all([
       this.mfa.isEnabled(auth.user.id),
       this.mfa.holdsPrivilegedRole(auth.user.id),
+      this.policies.needsAcceptance(auth.user.id),
     ]);
     return {
       user: toUserDto(auth.user),
@@ -242,6 +353,8 @@ export class AuthController {
       emailDelivery: this.config.mail.smtpUrl !== undefined || !this.config.isProduction,
       mfaEnabled,
       privilegedMfaRequired,
+      privilegedMfaEnforced: this.config.mfaRequirePrivileged,
+      needsPolicyAcceptance,
     };
   }
 

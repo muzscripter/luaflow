@@ -4,10 +4,12 @@ import { ContactRequestSchema } from '@luaflow/contracts';
 import { ArrowRight, Check } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formText } from '@/lib/form';
+import { errorMessage } from '@/lib/api-errors';
 
 type Errors = Partial<Record<'name' | 'email' | 'subject' | 'message', string>>;
 
@@ -46,9 +48,7 @@ export function ContactForm() {
       setFormError(
         error instanceof ApiError && error.status === 429
           ? 'Too many messages from this network. Try again in an hour.'
-          : error instanceof ApiError
-            ? error.message
-            : 'Something went wrong. Try again.',
+          : errorMessage(error),
       );
     } finally {
       setPending(false);
@@ -128,8 +128,14 @@ export function ContactForm() {
       </div>
       <FormError message={formError} />
       <div className="flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-fg-3">We only use your email to reply.</p>
-        <Button type="submit" variant="primary" size="lg" disabled={pending}>
+        <p className="text-xs text-fg-2">
+          We only use your email to reply. See the{' '}
+          <Link href="/privacy" className="underline underline-offset-4 hover:text-fg">
+            privacy policy
+          </Link>
+          .
+        </p>
+        <Button type="submit" variant="primary" size="lg" className="min-h-11" disabled={pending}>
           {pending ? 'Sending…' : 'Send message'}
           <ArrowRight aria-hidden />
         </Button>

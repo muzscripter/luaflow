@@ -7,8 +7,10 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, join, parse, relative, resolve } from 'node:path';
 import type { CliConfig } from './config.js';
+import type { UpdateReport } from './progress.js';
 import type { Remote, Versions } from './remote.js';
 import { CLI_VERSION } from './version.js';
 
@@ -43,7 +45,33 @@ const SKIP = new Set([
   'ServerPackages',
   'DevPackages',
   '_Index',
+  // Big system and app folders that never hold a game project. Without these, running in the
+  // home folder walked all of AppData (and OneDrive) and looked stuck.
+  'AppData',
+  'Library',
+  'Applications',
+  'OneDrive',
+  'Windows',
+  'Program Files',
+  'Program Files (x86)',
+  'ProgramData',
+  '$Recycle.Bin',
+  'System Volume Information',
 ]);
+
+/** Folders read at most per search, so a big folder answers in about a second, not minutes. */
+export const SDK_SEARCH_LIMIT = 3000;
+
+/**
+ * Why this folder is not searched for SDK files, or null to search it: the home folder and a
+ * drive root hold everything on the computer, not one game.
+ */
+export function sdkSearchSkipped(root: string, home = homedir()): string | null {
+  const here = resolve(root);
+  if (here === resolve(home)) return 'your home folder';
+  if (parse(here).root === here || dirname(here) === here) return 'a drive root';
+  return null;
+}
 
 /** Bumps shiplua/shiplua in wally.toml; `wally install` then fetches it. */
 export function updateWally(root: string, latest: string): UpdateLine | null {
@@ -69,8 +97,13 @@ export function updateWally(root: string, latest: string): UpdateLine | null {
 }
 
 /** Folders named ShipLua whose Config.luau has SDK_VERSION: SDK files kept in the project. */
-export function findSdkFolders(root: string, depth = 0): { dir: string; version: string }[] {
-  if (depth > 8) return [];
+export function findSdkFolders(
+  root: string,
+  depth = 0,
+  budget: { left: number } = { left: SDK_SEARCH_LIMIT },
+): { dir: string; version: string }[] {
+  if (depth > 8 || budget.left <= 0) return [];
+  budget.left -= 1;
   const found: { dir: string; version: string }[] = [];
   let names: string[];
   try {
@@ -94,7 +127,7 @@ export function findSdkFolders(root: string, depth = 0): { dir: string; version:
         ? /SDK_VERSION\s*=\s*"([^"]+)"/.exec(readFileSync(config, 'utf8'))?.[1]
         : undefined;
     if (version) found.push({ dir: full, version });
-    else found.push(...findSdkFolders(full, depth + 1));
+    else found.push(...findSdkFolders(full, depth + 1, budget));
   }
   return found;
 }
@@ -121,6 +154,17 @@ export async function updateSdk(
   const lines: UpdateLine[] = [];
   const wally = updateWally(root, versions.sdk.version);
   if (wally) lines.push(wally);
+  const skipped = sdkSearchSkipped(root);
+  if (skipped) {
+    if (lines.length === 0) {
+      lines.push({
+        component: 'sdk',
+        status: 'not_found',
+        message: `SDK: not checked in ${skipped}. Run shiplua update inside a game's project folder to update its SDK.`,
+      });
+    }
+    return lines;
+  }
   const folders = findSdkFolders(root);
   const stale = folders.filter((folder) => isNewer(versions.sdk.version, folder.version));
   for (const folder of folders.filter((f) => !stale.includes(f))) {
@@ -145,11 +189,20 @@ export async function updateSdk(
     lines.push({
       component: 'sdk',
       status: 'not_found',
-      message:
-        'No shipLua SDK in this folder (no wally.toml entry or ShipLua folder). In Studio, the shipLua plugin installs and updates it.',
+      message: 'SDK: none in this folder. In Studio, the shipLua plugin installs and updates it.',
     });
   }
   return lines;
+}
+
+/** The commands that reinstall shiplua by hand, for this computer. */
+export function manualInstall(site: string): string[] {
+  return process.platform === 'win32'
+    ? [
+        `irm ${site}/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1`,
+        `powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1`,
+      ]
+    : [`curl -fsSL ${site}/cli/install.sh | sh`];
 }
 
 /** Replaces the installed CLI file after checking its SHA-256. Only the installed copy updates. */
@@ -158,6 +211,8 @@ export async function updateCli(
   remote: Remote,
   versions: Versions,
   self: string,
+  /** Says what is happening while it downloads, checks and installs. */
+  report: UpdateReport = {},
 ): Promise<UpdateLine> {
   if (!isNewer(versions.cli.version, CLI_VERSION)) {
     return {
@@ -171,25 +226,31 @@ export async function updateCli(
     return {
       component: 'cli',
       status: 'manual',
-      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with: ${process.platform === 'win32' ? `irm ${config.site}/cli/install.ps1 | iex` : `curl -fsSL ${config.site}/cli/install.sh | sh`}`,
+      message: `shiplua ${versions.cli.version} is out. This copy was not installed by the shipLua installer; reinstall with:\n${manualInstall(config.site).join('\n')}`,
     };
   }
-  const file = await remote.download(versions.cli.url);
+  report.step?.(`Updating shiplua ${CLI_VERSION} → ${versions.cli.version}`);
+  const file = await remote.download(
+    versions.cli.url,
+    report.progress ? (received, total) => report.progress?.(received, total) : undefined,
+  );
+  report.step?.('Checking the download’s SHA-256…');
   const sha = createHash('sha256').update(file).digest('hex');
   if (sha !== versions.cli.sha256) {
     return {
       component: 'cli',
       status: 'failed',
-      message: 'The downloaded CLI did not match its checksum. Nothing was changed.',
+      message: `The downloaded CLI did not match its checksum, so nothing was changed. Try again, or reinstall by hand:\n${manualInstall(config.site).join('\n')}`,
     };
   }
+  report.step?.('Installing…');
   const temp = join(dirname(installed), `.shiplua-${versions.cli.version}.mjs`);
   writeFileSync(temp, file, { mode: 0o755 });
   renameSync(temp, installed);
   return {
     component: 'cli',
     status: 'updated',
-    message: `shiplua ${CLI_VERSION} → ${versions.cli.version}. Restart your AI tool (or "shiplua bridge") to use it.`,
+    message: `Done: shiplua ${CLI_VERSION} → ${versions.cli.version}. Restart shiplua (and your AI tool, if it runs "shiplua mcp") to use it.`,
   };
 }
 
@@ -201,9 +262,38 @@ export function pluginLine(versions: Versions, installed: string | null): Update
       message: `Studio plugin ${installed} is the latest.`,
     };
   }
+  if (!installed) {
+    return {
+      component: 'plugin',
+      status: 'manual',
+      message: `Studio plugin: the latest is ${versions.plugin.version}. Yours shows in the shipLua panel's title (shipLua v…). If it is older, install it from ${versions.plugin.download}, then restart Roblox Studio.`,
+    };
+  }
   return {
     component: 'plugin',
     status: 'manual',
-    message: `${installed ? `Studio plugin ${installed} → ${versions.plugin.version}` : `Studio plugin ${versions.plugin.version}`}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
+    message: `Studio plugin ${installed} → ${versions.plugin.version}: install it from ${versions.plugin.download} (or run ${process.platform === 'win32' ? versions.plugin.windows : versions.plugin.mac}), then restart Roblox Studio.`,
   };
+}
+
+/** For /doctor: whether this folder has the shipLua SDK (wally.toml entry or a ShipLua folder). */
+export function localSdk(root: string, latest?: string): { found: boolean; detail: string } {
+  try {
+    const wally = existsSync(join(root, 'wally.toml'))
+      ? WALLY_LINE.exec(readFileSync(join(root, 'wally.toml'), 'utf8'))?.[2]?.replace(/^[~^=]/, '')
+      : undefined;
+    const folder = sdkSearchSkipped(root) ? undefined : findSdkFolders(root)[0];
+    const version = wally ?? folder?.version;
+    if (!version) {
+      return {
+        found: false,
+        detail: 'none here (fine for place files; the plugin installs it in Studio)',
+      };
+    }
+    const where = wally ? 'wally.toml' : relative(root, folder?.dir ?? root) || '.';
+    const stale = latest && isNewer(latest, version) ? `, ${latest} is out: shiplua update` : '';
+    return { found: true, detail: `${version} in ${where}${stale}` };
+  } catch {
+    return { found: false, detail: 'could not read this folder' };
+  }
 }

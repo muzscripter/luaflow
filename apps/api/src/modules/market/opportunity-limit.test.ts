@@ -55,6 +55,8 @@ const page = (pageNo: number, cards: number, total: number): MarketOpportunities
   total,
   page: pageNo,
   pageSize: 12,
+  observedAt: null,
+  cadence: { tickMinutes: 5, hotMinutes: 10, coldMinutes: 180 },
   counts: {
     all: total,
     'found-early': 0,

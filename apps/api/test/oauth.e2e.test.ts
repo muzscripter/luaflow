@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { hashBetaCode } from '@luaflow/billing';
-import type { IdentityProviderId } from '@luaflow/contracts';
+import { SEEDED_POLICY_VERSIONS, type IdentityProviderId } from '@luaflow/contracts';
 import type { ExternalProfile, IdentityProviderPort } from '@luaflow/identity';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
+
+const policyAcceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
+};
 
 /** The "code" is the profile to return, so each test picks who signs in. */
 class FakeProvider implements IdentityProviderPort {
@@ -87,7 +93,11 @@ describe('sign in with Roblox', () => {
       method: 'POST',
       url: '/v1/auth/oauth/finish',
       headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', cookie: ticket },
-      payload: { email: `r-${randomUUID()}@example.com`, displayName: 'Builder' },
+      payload: {
+        email: `r-${randomUUID()}@example.com`,
+        displayName: 'Builder',
+        ...policyAcceptance,
+      },
     });
     expect(finish.statusCode).toBe(201);
     expect(cookieValue(finish.headers['set-cookie'], '__Host-lf_session')).toBeDefined();
@@ -162,7 +172,12 @@ describe('invite-only social signup', () => {
             method: 'POST',
             url: '/v1/auth/oauth/finish',
             headers: { origin: WEB_ORIGIN, 'content-type': 'application/json', cookie: ticket },
-            payload: { email, displayName: 'Tester', ...(accessCode ? { accessCode } : {}) },
+            payload: {
+              email,
+              displayName: 'Tester',
+              ...policyAcceptance,
+              ...(accessCode ? { accessCode } : {}),
+            },
           });
         expect((await finish()).statusCode).toBe(403);
         expect((await finish('INV-INVALID')).statusCode).toBe(400);

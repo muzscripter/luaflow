@@ -10,8 +10,14 @@ afterEach(() => {
   server = null;
 });
 
+const seen: (string | null)[] = [];
+
 async function start(pollWaitMs = 200) {
-  const bridge = new Bridge(CODE, { pollWaitMs, info: () => ({ version: '0.1.0' }) });
+  const bridge = new Bridge(CODE, {
+    pollWaitMs,
+    info: () => ({ version: '0.1.0' }),
+    onPluginVersion: (version) => seen.push(version),
+  });
   server = await bridge.listen(0);
   const port = (server.address() as AddressInfo).port;
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -51,6 +57,7 @@ describe('Studio bridge', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     expect(bridge.state()).toMatchObject({ connected: true, version: '0.8.0', mode: 'manual' });
+    expect(seen).toContain('0.8.0');
     const answer = bridge.call('read_source', { path: 'ServerScriptService.Main' }, 5_000);
     const body = (await (await polling).json()) as {
       requests: { id: string; tool: string; args: unknown }[];

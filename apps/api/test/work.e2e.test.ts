@@ -1,6 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { brokenShop } from '@luaflow/guardian/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { call, createOrg, signup, startTestApp, WEB_ORIGIN, type TestApp } from './helpers.js';
+import {
+  call,
+  createOrg,
+  pairStudio,
+  signup,
+  startTestApp,
+  studioCheck,
+  WEB_ORIGIN,
+  type TestApp,
+} from './helpers.js';
 
 let t: TestApp;
 beforeAll(async () => {
@@ -92,19 +101,7 @@ describe('Work API', () => {
     const orgId = await createOrg(t, owner);
     const project = await call(t, owner, 'POST', `/v1/orgs/${orgId}/projects`, { name: 'Yugen' });
     const projectId = project.json<{ project: { id: string } }>().project.id;
-    const report = await t.http.inject({
-      method: 'POST',
-      url: `/v1/orgs/${orgId}/projects/${projectId}/audit-runs/upload?format=rbxlx&fileName=shop.rbxlx`,
-      headers: {
-        origin: WEB_ORIGIN,
-        'content-type': 'application/octet-stream',
-        cookie: owner.cookie,
-        'x-csrf-token': owner.csrfToken,
-      },
-      payload: readFileSync(
-        new URL('../../../packages/guardian/fixtures/broken-shop.rbxlx', import.meta.url),
-      ),
-    });
+    const report = await studioCheck(t, await pairStudio(t, owner, orgId, projectId), brokenShop);
     const finding = report.json<{ findings: { id: string }[] }>().findings[0]!;
     const url = `/v1/orgs/${orgId}/projects/${projectId}/findings/${finding.id}/task`;
     const first = await call(t, owner, 'POST', url);

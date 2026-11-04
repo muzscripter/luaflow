@@ -2,6 +2,7 @@
 
 import type {
   AiModelsDto,
+  AnswerDownReason,
   ConversationDetailDto,
   CreateCheckpointRequest,
   ConversationSummaryDto,
@@ -53,6 +54,8 @@ export function useConversation(orgId: string, id: string | undefined) {
       // The answer just landed: the sidebar's title and spinner should change with it.
       if (was?.answering && !conversation.answering) {
         void queryClient.invalidateQueries({ queryKey: ['orgs', orgId, 'conversations', 'list'] });
+        // A finished run spent credits: refresh the header meter now instead of waiting a minute.
+        void queryClient.invalidateQueries({ queryKey: ['orgs', orgId, 'header-credits'] });
       }
       return conversation;
     },
@@ -65,12 +68,21 @@ export function useConversation(orgId: string, id: string | undefined) {
 export function useRateAnswer(orgId: string, csrfToken: string, conversationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { runId: string; rating: 1 | -1 | null; comment?: string | null }) =>
+    mutationFn: (body: {
+      runId: string;
+      rating: 1 | -1 | null;
+      reason?: AnswerDownReason | null;
+      comment?: string | null;
+    }) =>
       apiFetch<{ conversation: ConversationDetailDto }>(
         `/orgs/${orgId}/conversations/${conversationId}/runs/${body.runId}/rating`,
         {
           method: 'PUT',
-          body: { rating: body.rating, comment: body.comment ?? null },
+          body: {
+            rating: body.rating,
+            ...(body.rating === -1 ? { reason: body.reason ?? null } : {}),
+            comment: body.comment ?? null,
+          },
           csrfToken,
         },
       ),

@@ -2,6 +2,7 @@
 
 import type { BillingOverviewDto, GiftCodeDto, MeterPurposeDto } from '@luaflow/contracts';
 import { Check, Gift } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { pendingBetaCode, clearPendingBetaCode } from '@/components/auth/beta-code-field';
@@ -15,6 +16,7 @@ import { CopyButton } from '@/components/ui/copy-field';
 import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Tag } from '@/components/ui/misc';
 import { PaymentMethodsList, PlanSummary, shortDate } from '@/components/billing/plan-summary';
+import { StartNowConsent } from '@/components/billing/start-now-consent';
 import { ApiError } from '@/lib/api';
 import {
   PLAN_NAMES,
@@ -130,7 +132,7 @@ function PlanPanel({ data }: { data: BillingOverviewDto }) {
     >
       <PlanSummary data={data} />
       {data.status === 'PAST_DUE' && data.graceEndsAt ? (
-        <p className="mt-3 text-sm text-warn">
+        <p className="mt-3 text-sm text-status-warn">
           The plan stays on until {shortDate(data.graceEndsAt)} while you update your card.
         </p>
       ) : null}
@@ -224,6 +226,7 @@ function CreditsPanel({ data }: { data: BillingOverviewDto }) {
 function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { checkout } = useBillingMutations(org.id, csrfToken);
+  const [startNow, setStartNow] = useState(false);
   const subscribed =
     data.status === 'TRIALING' || data.status === 'ACTIVE' || data.status === 'PAST_DUE';
   return (
@@ -236,8 +239,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
       }
     >
       <ul className="grid gap-4 md:grid-cols-2">
-        {data.plans.map((plan) => {
+        {data.plans.map((plan, index) => {
           const current = plan.id === data.effectivePlan;
+          // Highlights list only what a plan adds to the one below it.
+          const below = index > 0 ? data.plans[index - 1] : undefined;
           return (
             <li
               key={plan.id}
@@ -254,7 +259,11 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
               </div>
               <p className="mt-1 text-xs text-fg-3">{plan.summary}</p>
               <ul className="mt-3 flex-1 space-y-1.5">
-                {plan.highlights.map((line) => (
+                {[
+                  ...(plan.keyLimits ?? []),
+                  ...plan.highlights,
+                  ...(below ? [`Everything in ${below.name}`] : []),
+                ].map((line) => (
                   <li key={line} className="flex gap-1.5 text-sm text-fg-2">
                     <Check className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden />
                     {line}
@@ -270,8 +279,10 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
                   <Button
                     size="sm"
                     variant="primary"
-                    disabled={checkout.isPending}
-                    onClick={() => checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR' })}
+                    disabled={checkout.isPending || !startNow}
+                    onClick={() =>
+                      checkout.mutate({ kind: 'plan', plan: plan.id as 'CREATOR', startNow: true })
+                    }
                   >
                     {data.trialAvailable ? 'Start free trial' : `Choose ${plan.name}`}
                   </Button>
@@ -287,9 +298,27 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
           );
         })}
       </ul>
+      {data.canManage && !subscribed && data.payments.enabled ? (
+        <div className="mt-4">
+          <StartNowConsent id="start-now-plan" checked={startNow} onChange={setStartNow} />
+        </div>
+      ) : null}
       {subscribed && data.canManage ? (
         <p className="mt-3 text-sm text-fg-3">Switch or cancel plans from Manage payment.</p>
-      ) : null}
+      ) : (
+        <p className="mt-3 text-xs text-fg-3">
+          Plans renew every month until you cancel.{' '}
+          {data.canManage
+            ? 'You can cancel any time from Manage payment.'
+            : 'Only a studio owner can cancel, so ask yours if you need to.'}{' '}
+          A trial is charged at the plan’s monthly price when it ends unless you cancel first.
+          Prices are in US dollars plus any sales tax. See the{' '}
+          <Link href="/refunds" className="underline underline-offset-4 hover:text-fg">
+            refund and cancellation policy
+          </Link>
+          .
+        </p>
+      )}
       <div className="mt-3">
         <FormError message={errorText(checkout.error)} />
       </div>
@@ -300,6 +329,7 @@ function ChoosePlanPanel({ data }: { data: BillingOverviewDto }) {
 function BuyCreditsPanel({ data }: { data: BillingOverviewDto }) {
   const { org, csrfToken } = useOrg();
   const { checkout } = useBillingMutations(org.id, csrfToken);
+  const [startNow, setStartNow] = useState(false);
   return (
     <Panel
       title="Buy credits"
@@ -310,14 +340,25 @@ function BuyCreditsPanel({ data }: { data: BillingOverviewDto }) {
           <li key={pack.id}>
             <Button
               size="sm"
-              disabled={!data.canManage || !pack.purchasable || checkout.isPending}
-              onClick={() => checkout.mutate({ kind: 'credits', pack: pack.id })}
+              disabled={!data.canManage || !pack.purchasable || checkout.isPending || !startNow}
+              onClick={() => checkout.mutate({ kind: 'credits', pack: pack.id, startNow: true })}
             >
               {formatNumber(pack.credits)} credits for ${pack.priceUsd}
             </Button>
           </li>
         ))}
       </ul>
+      {data.canManage ? (
+        <div className="mt-4">
+          <StartNowConsent id="start-now-credits" checked={startNow} onChange={setStartNow} />
+        </div>
+      ) : null}
+      {data.effectivePlan === 'FREE' && data.packs.every((pack) => !pack.purchasable) ? (
+        <p className="mt-3 text-sm text-fg-2">
+          Credit packs run shipLua AI, which Individual doesn&rsquo;t include. Upgrade to buy
+          credits, or use your own AI key.
+        </p>
+      ) : null}
       <p className="mt-3 text-xs text-fg-3">
         There is no automatic top-up: credits are only bought when you choose to buy them.
       </p>

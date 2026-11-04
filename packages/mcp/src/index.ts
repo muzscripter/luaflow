@@ -5,6 +5,7 @@ export {
   type AgentPrincipal,
   type AgentTokenOptions,
 } from './agent-tokens.service.js';
+export { CLI_TOKEN_LABEL, CliLoginService, type CliLoginOptions } from './cli-login.service.js';
 export {
   MCP_PROTOCOL_VERSIONS,
   McpServer,
@@ -28,6 +29,7 @@ export {
   type McpAnalytics,
   type McpInsights,
   type McpMarket,
+  type McpTeam,
   type McpMemory,
   type McpPlaybook,
   type McpProjects,

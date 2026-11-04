@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
-import { AppError } from '@luaflow/contracts';
+import { AppError, SEEDED_POLICY_VERSIONS } from '@luaflow/contracts';
 import { createPrismaClient } from '@luaflow/db';
 import {
   base32Decode,
@@ -12,6 +12,7 @@ import {
 import { afterAll, describe, expect, it } from 'vitest';
 import { IdentityService } from './identity.service.js';
 import { MfaService } from './mfa.service.js';
+import { PolicyService } from './policy.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -29,14 +30,21 @@ const encryptor = new EnvelopeEncryptor(
   new LocalDevKms(randomBytes(32).toString('base64'), 'test'),
 );
 const mfa = new MfaService(db, audit, encryptor, { clock });
+const policies = new PolicyService(db, audit, { clock });
 const identity = new IdentityService(db, audit, {
   sessionTtlDays: 30,
   sessionIdleTimeoutHours: 24,
   secondFactor: mfa,
+  policies,
   clock,
 });
 const request = { ipAddress: '203.0.113.9', userAgent: 'vitest', requestId: 'req-mfa' };
 const password = 'a perfectly fine passphrase';
+const acceptance = {
+  termsVersion: SEEDED_POLICY_VERSIONS.TERMS,
+  dataUseVersion: SEEDED_POLICY_VERSIONS.DATA_USE,
+  ageConfirmed: true as const,
+};
 
 async function expectAppError(promise: Promise<unknown>, code: string) {
   await expect(promise).rejects.toSatisfy(
@@ -48,7 +56,7 @@ async function expectAppError(promise: Promise<unknown>, code: string) {
 async function enrolledUser() {
   const address = `mfa-${randomUUID()}@example.com`;
   const issued = await identity.signup(
-    { email: address, password, displayName: 'MFA User' },
+    { email: address, password, displayName: 'MFA User', ...acceptance },
     request,
   );
   const enrollment = await mfa.beginEnrollment(issued.user.id, address);
@@ -81,7 +89,7 @@ describe('two-step sign-in', () => {
   it('reports pending setup until confirm, and keeps MFA off until then', async () => {
     const address = `mfa-${randomUUID()}@example.com`;
     const issued = await identity.signup(
-      { email: address, password, displayName: 'MFA User' },
+      { email: address, password, displayName: 'MFA User', ...acceptance },
       request,
     );
     expect(await mfa.status(issued.user.id)).toMatchObject({
@@ -102,7 +110,7 @@ describe('two-step sign-in', () => {
   it('rejects a wrong confirmation code and keeps MFA off', async () => {
     const address = `mfa-${randomUUID()}@example.com`;
     const issued = await identity.signup(
-      { email: address, password, displayName: 'MFA User' },
+      { email: address, password, displayName: 'MFA User', ...acceptance },
       request,
     );
     await mfa.beginEnrollment(issued.user.id, address);
@@ -218,7 +226,7 @@ describe('two-step sign-in', () => {
   it('reports unavailable without a key service', async () => {
     const bare = new MfaService(db, audit, null);
     const issued = await identity.signup(
-      { email: `mfa-${randomUUID()}@example.com`, password, displayName: 'No KMS' },
+      { email: `mfa-${randomUUID()}@example.com`, password, displayName: 'No KMS', ...acceptance },
       request,
     );
     expect(await bare.status(issued.user.id)).toMatchObject({

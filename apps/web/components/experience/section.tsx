@@ -7,6 +7,7 @@ import { PageBody, PageHeader } from '@/components/app/page-header';
 import { useAnalyticsAccess } from '@/lib/insights';
 import { ConnectRobloxAction } from './connect-roblox';
 import { useExperience } from './experience-context';
+import { NextStepBar } from './next-step-bar';
 
 /** A section of one game: a plain title, then the page. The bar above already says where. */
 export function SectionPage({
@@ -16,6 +17,7 @@ export function SectionPage({
   filters,
   tabs,
   width = 'wide',
+  analyticsGated = false,
   children,
 }: {
   title: string;
@@ -24,6 +26,8 @@ export function SectionPage({
   filters?: ReactNode;
   tabs?: ReactNode;
   width?: 'default' | 'wide';
+  /** The page wraps its numbers in AnalyticsGate, which shows the connect step itself. */
+  analyticsGated?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -37,6 +41,7 @@ export function SectionPage({
         width={width}
       />
       <PageBody width={width} className="space-y-6">
+        <NextStepBar analyticsShownBelow={analyticsGated} />
         {children}
       </PageBody>
     </>

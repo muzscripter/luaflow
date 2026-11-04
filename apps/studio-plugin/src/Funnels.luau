@@ -36,6 +36,12 @@ function Funnels.new(ctx: Context)
 	self.sdkFiles = nil :: any
 	self.serial = 0
 	self.placeCount = 1
+	-- The plan's code is already in the place: never offer the same edits again.
+	self.applied = false
+	self.saveProblem = nil :: string?
+	self.sdkAddressMissing = false
+	-- Goes up when the SDK or funnel code changes, so the setup card reads itself again.
+	self.revision = 0
 	return self
 end
 
@@ -103,6 +109,9 @@ function Funnels:loadPlan()
 		return
 	end
 	self.plan = plan
+	self.applied = false
+	self.saveProblem = nil
+	self.sdkAddressMissing = Sdk.needsAddress()
 	self.placeCount = countPlaces()
 	self.choices = {}
 	for _, step in plan.steps do
@@ -110,7 +119,7 @@ function Funnels:loadPlan()
 	end
 	if self.route == "paste" then
 		self.stage = "paste"
-	elseif plan.sdk.state == "missing" or plan.sdk.state == "outdated" then
+	elseif plan.sdk.state == "missing" or plan.sdk.state == "outdated" or self.sdkAddressMissing then
 		self.stage = "sdk"
 	else
 		self.stage = "steps"
@@ -213,10 +222,15 @@ function Funnels:finish()
 	end
 	local saved, problem = self:save(steps, nil)
 	if not saved then
-		self:say("error", "The code is in, but the funnel was not saved: " .. tostring(problem))
+		-- The code stays in; only the dashboard funnel is missing. Show that, not the edits again.
+		self.saveProblem = tostring(problem or "shipLua did not answer.")
+		self.notice = nil
+		self.stage = "unsaved"
+		self.ctx.render()
 		return
 	end
 	self.saved = saved
+	self.saveProblem = nil
 	self.stage = "done"
 	self.ctx.render()
 	self:watch()
@@ -226,7 +240,7 @@ function Funnels:approve()
 	if self.busy then
 		return
 	end
-	local changes = self:selectedChanges()
+	local changes = if self.applied then {} else self:selectedChanges()
 	if #changes == 0 then
 		self:finish()
 		return
@@ -238,9 +252,25 @@ function Funnels:approve()
 		self:say("error", message)
 		return
 	end
+	self.applied = true
+	self.revision += 1
 	task.spawn(self.ctx.report, "funnel_code_applied", count)
 	self.notice = { kind = "success", text = message }
 	self:finish()
+end
+
+-- From the setup card's "Start with the SDK": read the place and go straight to the SDK step
+-- (or to the funnel steps when the SDK is already fine).
+function Funnels:startSdk()
+	if self.busy then
+		return
+	end
+	self.route = "studio"
+	self.notice = nil
+	self.sdkFiles = nil
+	task.spawn(function()
+		self:loadPlan()
+	end)
 end
 
 function Funnels:installSdk()
@@ -253,6 +283,7 @@ function Funnels:installSdk()
 	local ok, message = Changes.applyBatch("Add the shipLua SDK " .. files.version, Sdk.changes(files))
 	self.busy = false
 	if ok then
+		self.revision += 1
 		task.spawn(self.ctx.report, "sdk_installed", 1)
 		self.sdkFiles = nil
 		self.notice = {
@@ -297,7 +328,9 @@ function Funnels:renderFiles(body: Instance)
 	Ui.text(body, "Run this in your project folder (where default.project.json is). It shows each change and asks before writing:", { size = 12, dim = true })
 	Ui.copyable(body, "shiplua setup funnel", true)
 	Ui.text(body, "No shipLua CLI yet? Install it:", { size = 12, dim = true })
-	Ui.copyable(body, "irm " .. site .. "/cli/install.ps1 | iex", true)
+	Ui.copyable(body, "irm " .. site .. "/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1", true)
+	Ui.copyable(body, "powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1", true)
+	Ui.text(body, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 	Ui.copyable(body, "curl -fsSL " .. site .. "/cli/install.sh | sh", true)
 	Ui.text(body, "Or ask your AI tool (Claude Code, Codex, Cursor) connected to shipLua MCP: \"Set up funnels with shipLua.\" It runs the same steps and asks you to approve the code. Guide: " .. site .. "/docs/ai-setup", { size = 12, dim = true })
 	Ui.text(body, "Using Wally? Add shiplua = \"shiplua/shiplua@latest\" to wally.toml; \"shiplua update\" keeps it current.", { size = 12, dim = true })
@@ -321,10 +354,12 @@ end
 function Funnels:renderSdk(body: Instance)
 	local plan = self.plan
 	local missing = plan.sdk.state == "missing"
+	local outdated = plan.sdk.state == "outdated"
 	Ui.section(body, if missing then "First, the shipLua SDK" else "First, update the shipLua SDK")
 	Ui.text(body, if missing
 		then "Funnel steps are sent by the shipLua SDK, and this place does not have it yet."
-		else "This place has SDK " .. tostring(plan.sdk.version) .. "; " .. plan.sdk.latest .. " is out. Update it so every step is counted the same way.", { size = 13 })
+		elseif outdated then "This place has SDK " .. tostring(plan.sdk.version) .. "; " .. plan.sdk.latest .. " is out. Update it so every step is counted the same way."
+		else "The SDK in this place does not know where to send events yet: it was added before shipLua filled in its server address. Updating it fills that in, and nothing else changes.", { size = 13 })
 	if not self.sdkFiles then
 		Ui.button(body, if self.busy then "Downloading…" else (if missing then "Show what it adds" else "Show what it updates"), function()
 			if self.busy then
@@ -519,9 +554,35 @@ function Funnels:render(body: Instance)
 		self:renderPaste(body)
 	elseif self.stage == "done" then
 		self:renderDone(body)
+	elseif self.stage == "unsaved" then
+		self:renderUnsaved(body)
 	else
 		self:renderRoute(body)
 	end
+end
+
+-- The code went in but the dashboard funnel was not saved (for example the plan's funnel limit).
+function Funnels:renderUnsaved(body: Instance)
+	local card = Ui.card(body, Ui.C.warn)
+	Ui.text(card, "The tracking code is in your place", { bold = true, color = Ui.C.ok })
+	Ui.text(card, "The funnel is not on your dashboard yet: " .. (self.saveProblem or ""), { size = 13 })
+	Ui.text(card, "Nothing else needs adding, so these edits will not be offered again. Ctrl+Z undoes the code if you want it out.", { size = 12, dim = true })
+	local link = string.match(self.saveProblem or "", "https://%S+")
+	if link then
+		Ui.copyable(card, (string.gsub(link, "[%.,]+$", "")))
+	end
+	local actions = Ui.row(card)
+	Ui.button(actions, if self.busy then "Saving…" else "Try saving again", function()
+		task.spawn(function()
+			self:finish()
+		end)
+	end, { primary = true, width = 130 })
+	Ui.button(actions, "Done", function()
+		self.stage = "route"
+		self.plan = nil
+		self.saveProblem = nil
+		self.ctx.render()
+	end, { width = 70 })
 end
 
 -- For the AI tool: plan, save and status through this plugin's own sign-in.

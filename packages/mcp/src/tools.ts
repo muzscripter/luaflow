@@ -1,5 +1,9 @@
 import {
   CreateGameMemoryRequestSchema,
+  STARTER_ROLE_IDS,
+  PlaytestReportSchema,
+  type PlaytestReport,
+  type StarterRoleId,
   type CreateGameMemoryRequest,
   type GameMemoryDto,
   AnalyticsQuerySchema,
@@ -8,6 +12,9 @@ import {
   type ShowChart,
   draftFunnel,
   FunnelQuerySchema,
+  FirstMinutesQuerySchema,
+  type FirstMinutesQuery,
+  type FirstMinutesResultDto,
   RetentionQuerySchema,
   SaveExperimentRequestSchema,
   type AnalyticsQuery,
@@ -77,6 +84,9 @@ import {
 import { assertGame, type MembershipContext } from '@luaflow/orgs';
 import {
   GAME_TRAITS,
+  KNOWLEDGE_DOMAIN_IDS,
+  KNOWLEDGE_GENRES,
+  KNOWLEDGE_NOTE,
   PLAYBOOK_CHECKLIST,
   PLAYBOOK_ETHICS,
   PLAYBOOK_NOTE,
@@ -84,12 +94,14 @@ import {
   PLAYBOOK_TOPIC_IDS,
   RETENTION_BARS,
   entryNeeds,
+  knowledgeAnswer,
   playbookEntry,
   playbookRef,
   searchPlaybook,
 } from '@luaflow/playbook';
 import type { Action } from '@luaflow/policy';
 import { docTools, type McpDocs } from './doc-tools.js';
+import { diagnoseTool } from './diagnose-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
@@ -216,6 +228,12 @@ export interface McpAnalytics {
   ): Promise<ExperimentPlanDto>;
   /** shipLua SDK setup state for an experience, without key labels, prefixes or samples. */
   sdkStatus?(ctx: MembershipContext, projectId: string): Promise<unknown>;
+  /** New players' first 10 minutes from SDK events: the main path and where players stop. */
+  firstMinutes?(
+    ctx: MembershipContext,
+    projectId: string,
+    q: FirstMinutesQuery,
+  ): Promise<FirstMinutesResultDto>;
   /** What live players keep raising in the in-game feedback of an experience. */
   feedbackThemes?(ctx: MembershipContext, projectId: string, days: number): Promise<unknown>;
   /** When the game's players are on, and a suggested moment to ship an update. */
@@ -274,6 +292,17 @@ export interface McpMemory {
   ): Promise<GameMemoryDto>;
 }
 
+/** The studio's Agents team: add a starter-role Agent for one game, inside the plan's slots. */
+export interface McpTeam {
+  createStarter(
+    ctx: MembershipContext,
+    input: { starterRole: StarterRoleId; projectId: string; why: string },
+    source: string,
+  ): Promise<unknown>;
+  /** A Studio playtest's result, posted to the game's board for its Agents. */
+  reportPlaytest?(ctx: MembershipContext, input: PlaytestReport, source: string): Promise<unknown>;
+}
+
 export interface ToolDependencies {
   work: McpWork;
   projects: McpProjects;
@@ -288,6 +317,8 @@ export interface ToolDependencies {
   memory?: McpMemory;
   /** Optional; compares a game with similar public games. */
   market?: McpMarket;
+  /** Optional; lets an AI tool add starter Agents (MCP server only). */
+  team?: McpTeam;
   /** Only the MCP server proposes experiences; shipLua's own agents don't. */
   experiences?: McpExperiences;
   /** Only the MCP server keeps work logs; they belong to the token's owner. */
@@ -620,9 +651,12 @@ function allTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
     setupHelpTool(appUrl),
     ...setupTools(deps.analytics, deps.saveSetupFunnel, appUrl, deps.setupGuide),
     ...(deps.memory ? [memoryTool(deps.memory)] : []),
+    ...(deps.team ? [teamTool(deps.team)] : []),
+    ...(deps.team?.reportPlaytest ? [playtestTool(deps.team)] : []),
     ...(deps.market ? [marketTool(deps.market, deps.projects)] : []),
     ...(deps.analytics ? analyticsTools(deps.analytics, origin) : []),
     ...(deps.analytics ? experimentPlanningTools(deps.analytics, deps.playbook) : []),
+    ...(deps.playbook ? [diagnoseTool({ ...deps, playbook: deps.playbook })] : []),
     ...updateTools(deps.analytics?.updateTiming?.bind(deps.analytics), deps.work, origin),
     ...(deps.workLog ? workLogTools(deps.workLog, appUrl) : []),
     ...(deps.docs ? docTools(deps.docs, appUrl) : []),
@@ -656,6 +690,43 @@ function marketTool(market: McpMarket, projects: McpProjects): Tool {
           }
         : { available: true, ...(result as Record<string, unknown>) };
     },
+  };
+}
+
+function teamTool(team: McpTeam): Tool {
+  return {
+    name: 'create_agent',
+    title: 'Add a game Agent',
+    description:
+      'Add a shipLua Agent that works on one game by itself: stats_analyst (numbers vs last week and similar games), structure_scout (maps the game’s systems), retention (D1/D7, first session), monetization (products, passes, payer conversion) or researcher (what similar games and Roblox’s docs say, with sources). It starts at once inside the plan’s Agent slots, runs every 10 hours with a daily credit cap, posts to the game’s shared board and only reads; anything it wants changed is a draft a person approves. Returns the Agent, the one that already exists for that role and game, or why there is no slot. Use it when the person asks for Agents or ongoing help on a game.',
+    input: z
+      .object({
+        starterRole: z.enum(STARTER_ROLE_IDS),
+        projectId: IdSchema,
+        why: z.string().trim().min(3).max(300),
+      })
+      .strict(),
+    action: 'agent.team.spawn',
+    draft: true,
+    run: (caller, args) =>
+      team.createStarter(
+        caller.ctx,
+        args as { starterRole: StarterRoleId; projectId: string; why: string },
+        caller.source,
+      ),
+  };
+}
+
+function playtestTool(team: McpTeam): Tool {
+  return {
+    name: 'report_playtest',
+    title: 'Report a Studio playtest',
+    description:
+      'After a playtest in Studio (/playtest), post its result to the game’s shared board so the game’s shipLua Agents work from it: how long it ran, how many errors and warnings the output log had, the worst lines (with script and line) and a one or two line summary. Report only what the output log showed. Call it once per playtest.',
+    input: PlaytestReportSchema,
+    action: 'agent.board.write',
+    draft: true,
+    run: (caller, args) => team.reportPlaytest!(caller.ctx, args as PlaytestReport, caller.source),
   };
 }
 
@@ -885,7 +956,32 @@ const projectQuery = <T extends z.ZodType>(query: T) =>
 function sdkTools(analytics: McpAnalytics): Tool[] {
   const sdkStatus = analytics.sdkStatus?.bind(analytics);
   const feedbackThemes = analytics.feedbackThemes?.bind(analytics);
+  const firstMinutes = analytics.firstMinutes?.bind(analytics);
   return [
+    ...(firstMinutes
+      ? [
+          {
+            name: 'get_new_player_paths',
+            title: 'New players’ first 10 minutes',
+            description:
+              'How real new players actually play the game: their first 10 minutes from shipLua SDK events, the most common path step by step with how many players stop at each step, and the top full paths. This is the closest thing to a playtest the cloud has: use it before saying anything about onboarding, the tutorial or the first session. tooFewEvents means the game tracks too little to read paths; say so and ask for more events instead of guessing.',
+            input: z
+              .object({ projectId: IdSchema, days: z.number().int().min(1).max(28).default(14) })
+              .strict(),
+            action: 'analytics.read' as const,
+            run: (caller: ToolCaller, args: unknown) => {
+              const { projectId, days } = args as { projectId: string; days: number };
+              const to = new Date();
+              const from = new Date(to.getTime() - (days - 1) * 86_400_000);
+              const query = FirstMinutesQuerySchema.parse({
+                from: from.toISOString().slice(0, 10),
+                to: to.toISOString().slice(0, 10),
+              });
+              return firstMinutes(caller.ctx, projectId, query);
+            },
+          } satisfies Tool,
+        ]
+      : []),
     ...(feedbackThemes
       ? [
           {
@@ -1026,12 +1122,20 @@ function analyticsTools(
           chart.projectId,
           chartQuery(chart, new Date()),
         );
+        // Points (rounded) for the first three series, so a terminal can draw the trend too.
         const summarize = (series: QueryResultDto['series']) =>
-          series.map((one) => ({
+          series.map((one, index) => ({
             label: one.label,
             total: one.total,
             days: one.points.length,
             latest: one.points.at(-1)?.value ?? null,
+            ...(index < 3
+              ? {
+                  points: one.points.map((p) =>
+                    p.value === null ? null : Math.round(p.value * 1000) / 1000,
+                  ),
+                }
+              : {}),
           }));
         return {
           shown: true,
@@ -1112,7 +1216,7 @@ function analyticsTools(
 }
 
 const PLAYBOOK_FIT =
-  'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. Cite ideas as "playbook:<id>" and say they are general guidance, not measurements.';
+  'Only suggest an idea when it fits this game: no crate or pity advice for a game without random rewards, no clan or plaza advice for a solo game, no price ladder for a game that sells nothing unless asked. When an idea could fit with a small change, say how. In member-facing text use each idea’s title, not raw playbook:<id> strings or checklist item ids (use the question text from get_playbook_check). Say ideas are general guidance, not measurements.';
 
 /** The design playbook (always available) and, when wired in, the per-game check. */
 function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions): Tool[] {
@@ -1158,6 +1262,33 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
         });
       },
     },
+    {
+      name: 'search_knowledge',
+      title: 'Roblox knowledge base',
+      description: `What a professional Roblox game analyst knows, as short entries with sources: player psychology, core loops, onboarding, progression, retention, LiveOps, monetization and pricing, economy balance, social and virality, discovery and the recommendation algorithm, ads and thumbnails, metric definitions, why numbers move (a competitor launch, genre trend, season, Roblox outage or algorithm change versus a bad update, ended event or broken funnel), audience and demographic shifts, performance, A/B tests, UI, Roblox rules, and notes per genre. Use it for "why did players drop?", "is our audience shifting?", "what should we try?" questions, then check the game's own data with the tools named in each entry's signals before concluding. Search by words; filter by domain (${KNOWLEDGE_DOMAIN_IDS.join(', ')}), genre (${KNOWLEDGE_GENRES.join(', ')}) or a Roblox metric. ${KNOWLEDGE_NOTE} Cite the source links, say entries are general guidance, and treat items with verifyFirst as possibly out of date. ${PLAYBOOK_FIT} ${PLAYBOOK_ETHICS}`,
+      input: z
+        .object({
+          query: z.string().trim().max(300).optional(),
+          domain: z.enum(KNOWLEDGE_DOMAIN_IDS).optional(),
+          genre: z.enum(KNOWLEDGE_GENRES).optional(),
+          metric: InsightMetricIdSchema.optional(),
+          limit: z.number().int().min(1).max(15).optional(),
+        })
+        .strict(),
+      action: 'project.read',
+      run: (_caller, args) =>
+        Promise.resolve(
+          knowledgeAnswer(
+            args as {
+              query?: string;
+              domain?: (typeof KNOWLEDGE_DOMAIN_IDS)[number];
+              genre?: (typeof KNOWLEDGE_GENRES)[number];
+              metric?: z.infer<typeof InsightMetricIdSchema>;
+              limit?: number;
+            },
+          ),
+        ),
+    },
   ];
   if (playbook) {
     tools.push({
@@ -1172,6 +1303,37 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
           GAME_TRAITS.find((trait) => trait.id === id)?.question ??
           PLAYBOOK_CHECKLIST.find((item) => item.id === id)?.question ??
           id;
+        const topicTitle = (topicId: string) =>
+          PLAYBOOK_TOPICS.find((topic) => topic.id === topicId)?.title ?? topicId;
+        const statusLabel = (answer: string | undefined) => {
+          if (answer === 'YES') return 'Done';
+          if (answer === 'NO') return 'Missing';
+          if (answer === 'NOT_A_FIT') return 'N/A';
+          return 'Open';
+        };
+        const checklist = [
+          ...GAME_TRAITS.map((trait) => ({
+            id: trait.id,
+            kind: 'trait' as const,
+            topic: 'About your game',
+            question: trait.question,
+            answer: check.answers[trait.id] ?? null,
+            status: statusLabel(check.answers[trait.id]),
+          })),
+          ...PLAYBOOK_CHECKLIST.filter(
+            (item) =>
+              check.answers[item.id] !== 'NOT_A_FIT' &&
+              !(item.needs && check.answers[item.needs] === 'NO') &&
+              !(item.needs && check.answers[item.needs] === 'NOT_A_FIT'),
+          ).map((item) => ({
+            id: item.id,
+            kind: 'item' as const,
+            topic: topicTitle(item.topic),
+            question: item.question,
+            answer: check.answers[item.id] ?? null,
+            status: statusLabel(check.answers[item.id]),
+          })),
+        ];
         return {
           ...check,
           measured: check.measured.map((signal) => ({
@@ -1185,6 +1347,7 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
             summary: playbookEntry(idea.entry)?.summary ?? null,
             actions: playbookEntry(idea.entry)?.actions ?? [],
           })),
+          checklist,
           unanswered: check.unanswered.map((id) => ({ id, question: question(id) })),
           suggestions: check.suggestions.map((s) => ({ ...s, question: question(s.itemId) })),
           placeScan: check.placeScannedAt

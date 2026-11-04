@@ -80,7 +80,7 @@ export function CreditMeter({ data, compact }: { data: BillingOverviewDto; compa
         className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3"
       >
         <div
-          className={cn('h-full rounded-full', low ? 'bg-warn' : 'bg-brand')}
+          className={cn('h-full rounded-full', low ? 'bg-status-warn' : 'bg-brand')}
           style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </div>

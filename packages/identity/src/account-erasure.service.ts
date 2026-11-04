@@ -151,6 +151,7 @@ export class AccountErasureService {
       }
       await tx.membership.deleteMany({ where: { userId: user.id } });
       await tx.session.deleteMany({ where: { userId: user.id } });
+      await tx.trustedDevice.deleteMany({ where: { userId: user.id } });
       await tx.userToken.deleteMany({ where: { userId: user.id } });
       await tx.passwordCredential.deleteMany({ where: { userId: user.id } });
       await tx.totpFactor.deleteMany({ where: { userId: user.id } });
@@ -200,6 +201,9 @@ export class AccountErasureService {
           startWith: null,
           productNews: false,
           onboardedAt: null,
+          aiImprovementOptIn: false,
+          aiImprovementOptInAt: null,
+          aiImprovementConsentVersion: null,
           failedLoginCount: 0,
           lockedUntil: null,
         },

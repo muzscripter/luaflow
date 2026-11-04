@@ -9,7 +9,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Redis } from 'ioredis';
 import { AppModule, type AppDependencies } from './app.module.js';
-import { uuidv7 } from '@luaflow/security';
+import { configurePasswordHashing, uuidv7 } from '@luaflow/security';
 import {
   configureAuthRateLimit,
   configureSignupRateLimit,
@@ -17,8 +17,6 @@ import {
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const BODY_LIMIT_BYTES = 1_048_576;
-// Raw uploads are accepted on exactly one route, checked before the body is read.
-const UPLOAD_ROUTE = /^\/v1\/orgs\/[^/]+\/projects\/[^/]+\/audit-runs\/upload(?:\?|$)/;
 /**
  * Studio plugin routes authenticate with a bearer token, never the session cookie, so a forged
  * cross-site request has nothing to ride on; Studio sends no Origin header.
@@ -32,13 +30,28 @@ const ROBLOX_WEBHOOK_ROUTE = /^\/v1\/webhooks\/roblox\//;
 const STRIPE_WEBHOOK_ROUTE = /^\/v1\/billing\/stripe\/webhook(\?|$)/;
 /** Game servers running the shipLua SDK: bearer ingest key only, and Roblox sends no Origin. */
 const INGEST_ROUTE = /^\/v1\/ingest\//;
+// Raw (octet-stream) bodies are accepted only on these Studio plugin routes, checked before the body is read.
 const STUDIO_UPLOAD_ROUTE = /^\/v1\/studio\/(audits|fixes|funnel-setup\/plan)(\?|$)/;
 const ICON_ROUTE = /^\/v1\/orgs\/[^/]+\/icon(?:\?|$)/;
+/** Every dashboard page reads these two; they get their own, larger per-IP bucket. */
+const SESSION_READ_ROUTE = /^\/v1\/(auth\/me|orgs)(\?|$)/;
+/** How many times the global per-IP budget the session reads get. */
+const SESSION_READ_MULTIPLIER = 4;
 const ICON_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 export async function createApp(deps: AppDependencies): Promise<NestFastifyApplication> {
   const { config, logger } = deps;
   configureAuthRateLimit(config.rateLimits.loginPerMinute);
+  configurePasswordHashing({
+    maxConcurrent: config.loginGate.hashConcurrency,
+    maxQueued: config.loginGate.hashQueue,
+    maxWaitMs: 5_000,
+  });
+  if (!config.loginGate.turnstile && config.isProduction) {
+    logger.warn(
+      'TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY not set: login flood protection uses rate limits only',
+    );
+  }
   // Production keeps the tight signup cap (5/min/IP). E2E suites share one IP and create many
   // accounts in parallel, so under NODE_ENV=test reuse the (already raised) login budget.
   if (config.nodeEnv === 'test') {
@@ -121,7 +134,7 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
     allowedHeaders: ['content-type', 'x-csrf-token', 'idempotency-key', 'x-device-id'],
-    exposedHeaders: ['x-request-id'],
+    exposedHeaders: ['x-request-id', 'retry-after'],
     maxAge: 600,
   });
 
@@ -157,11 +170,19 @@ export async function createApp(deps: AppDependencies): Promise<NestFastifyAppli
   const limitIp = fastify.createRateLimit({
     keyGenerator: (request: FastifyRequest) => `edge-ip:${request.ip}`,
   });
+  // GET /auth/me and /orgs are cheap and read on every dashboard load. Counting them in the main
+  // budget turned busy reloads into 429s that the app showed as errors. Still keyed by IP, so
+  // rotating cookies or bearer strings cannot evade it.
+  const limitSessionRead = fastify.createRateLimit({
+    max: config.rateLimits.globalPerMinute * SESSION_READ_MULTIPLIER,
+    keyGenerator: (request: FastifyRequest) => `edge-session-read:${request.ip}`,
+  });
 
   fastify.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
     void reply.header('cache-control', 'no-store');
-    const ipBudget = await limitIp(request);
+    const sessionRead = request.method === 'GET' && SESSION_READ_ROUTE.test(request.url);
+    const ipBudget = await (sessionRead ? limitSessionRead : limitIp)(request);
     if (!ipBudget.isAllowed && ipBudget.isExceeded) {
       void reply.header('retry-after', ipBudget.ttlInSeconds);
       return sendError(
@@ -218,7 +239,7 @@ function isImage(contentType: string): boolean {
 }
 
 function isUploadRoute(url: string): boolean {
-  return UPLOAD_ROUTE.test(url) || STUDIO_UPLOAD_ROUTE.test(url);
+  return STUDIO_UPLOAD_ROUTE.test(url);
 }
 
 /** Unsafe requests must come from an allow-listed web origin (Origin, else Referer). */

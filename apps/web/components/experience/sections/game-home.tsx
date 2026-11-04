@@ -8,10 +8,10 @@ import { useOrg } from '@/components/app/org-context';
 import { PageBody } from '@/components/app/page-header';
 import type { InsightMetricId } from '@luaflow/contracts';
 import { pageWidth } from '@/components/app/page-header';
-import { AppWaves } from '@/components/app/app-waves';
 import { useLiveStats } from '@/components/app/game-cards';
 import { AnomalyList } from '@/components/analytics/anomalies-page';
 import { AdReadiness } from '@/components/insights/ads';
+import { CompetitorRadar } from '@/components/insights/competitor-radar';
 import { AlertWebhook } from '@/components/insights/alerts';
 import { WorthAsking } from '@/components/insights/experience-insights';
 import { StatusDot } from '@/components/ui/misc';
@@ -21,9 +21,11 @@ import { Button } from '@/components/ui/button';
 import { CardSpotlight } from '@/components/ui/card-spotlight';
 import { SegmentedTabs, type SegmentedTab } from '@/components/ui/segmented-tabs';
 import { cn } from '@/lib/cn';
+import { accessHeadline, DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useExperience } from '../experience-context';
 import { GameIcon } from '../game-icon';
-import { ConnectPreview } from '../previews';
+import { LivePulse } from '../live-pulse';
+import { NextStepBar } from '../next-step-bar';
 import {
   AnalyticsGate,
   GameFilterBar,
@@ -64,6 +66,7 @@ export function GameHomePage() {
     <GameFilters>
       <GameHeader connected={status.analytics.connected} />
       <PageBody width="wide" className="space-y-6">
+        {status.analytics.connected ? <NextStepBar /> : null}
         {status.analytics.failed ? (
           <ErrorState
             title="Couldn’t check this game’s analytics connection"
@@ -139,10 +142,12 @@ function GameHeader({ connected }: { connected: boolean }) {
                 </div>
               ) : null}
               <div className="flex items-center gap-1.5">
-                <dt className="text-fg-3">Universe</dt>
+                <dt className="text-fg-3">Game ID</dt>
                 <dd className="font-mono text-fg-2">{project.robloxUniverseId ?? 'Not linked'}</dd>
               </div>
-              {project.status === 'ARCHIVED' ? <dd className="text-warn">Archived</dd> : null}
+              {project.status === 'ARCHIVED' ? (
+                <dd className="text-status-warn">Archived</dd>
+              ) : null}
             </dl>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -209,7 +214,10 @@ function Numbers() {
           className="space-y-6"
         >
           {tab === 'overview' ? (
-            <GameOverview selected={selected} onSelect={select} kpis={KPIS} />
+            <>
+              <LivePulse height={160} />
+              <GameOverview selected={selected} onSelect={select} kpis={KPIS} />
+            </>
           ) : tab === 'analytics' ? (
             <div className="grid gap-6 xl:grid-cols-2">
               <MetricTrend
@@ -241,6 +249,7 @@ function Numbers() {
             </div>
           ) : tab === 'reports' ? (
             <>
+              <CompetitorRadar />
               <WorthAsking project={project} />
               <AdReadiness project={project} />
             </>
@@ -272,8 +281,8 @@ function ConnectGame() {
   const { row } = status.analytics;
   const steps: Step[] = [
     {
-      title: 'Link the Roblox universe',
-      body: 'Tell shipLua which Roblox experience this is, so it knows whose numbers to read.',
+      title: 'Link the game on Roblox',
+      body: 'Tell shipLua which Roblox game this is, so it knows whose numbers to read.',
       done: status.universeLinked,
       action: { label: 'Open game settings', href: gameHref('settings') },
     },
@@ -281,7 +290,7 @@ function ConnectGame() {
       title: 'Connect Roblox analytics',
       body:
         row && row.state !== 'connected' && row.state !== 'needs_universe'
-          ? row.detail
+          ? accessHeadline(row)
           : 'Sign in with Roblox and allow analytics reading. The game owner, or a group admin for group games, approves it.',
       done: status.analytics.connected,
       action: { label: 'Connect this game', href: gameHref('integration') },
@@ -310,7 +319,6 @@ function ConnectGame() {
         aria-labelledby="connect-game-title"
         className="isolate overflow-hidden rounded-xl border-0 p-6 shadow-panel sm:p-8 [&>*:not(:first-child)]:relative [&>*:not(:first-child)]:z-20"
       >
-        <AppWaves className="h-56 opacity-70" />
         <h2 id="connect-game-title" className="text-lg font-semibold tracking-[-0.01em]">
           Let’s get your game connected
         </h2>
@@ -359,23 +367,20 @@ function ConnectGame() {
         </ol>
       </CardSpotlight>
       <aside className="space-y-4">
-        <div className="relative overflow-hidden rounded-xl bg-bg-subtle shadow-panel">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(47_91_255/0.16),transparent_60%)]"
-          />
-          <ConnectPreview />
-        </div>
         <section className="rounded-xl bg-surface p-4 hairline shadow-panel">
           <h2 className="text-sm font-medium">Integration</h2>
           <p
             role="status"
             className="mt-3 flex items-center gap-2.5 rounded-md bg-brand/[0.08] px-3 py-2 text-sm text-fg-2 ring-1 ring-brand/25"
           >
-            <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            {row?.state === 'not_checked' ? (
+              <Loader2 aria-hidden className="size-4 shrink-0 animate-spin text-brand" />
+            ) : null}
             {row?.state === 'not_checked'
               ? 'Checking what Roblox lets shipLua read…'
-              : 'Waiting for Roblox analytics…'}
+              : row
+                ? DATA_ACCESS_LABEL[row.state]
+                : 'Roblox analytics not connected yet'}
           </p>
           <Link
             href={gameHref('integration')}

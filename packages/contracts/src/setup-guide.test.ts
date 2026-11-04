@@ -39,6 +39,13 @@ describe('setup guide', () => {
     ).toBe('Update the SDK');
   });
 
+  it('counts the SDK the plugin found in the open place before any event arrives', () => {
+    const guide = setupGuide({ ...base, placeSdkVersion: RELEASES.sdk });
+    expect(guide.steps[2]?.status).toBe('done');
+    expect(guide.steps[2]?.say).toContain('is in this place');
+    expect(guide.current).toBe('funnels');
+  });
+
   it('connects first, and stops at a full plan', () => {
     const open = setupGuide({ ...base, connected: false, experienceName: null });
     expect(open.current).toBe('connect');

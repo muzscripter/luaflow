@@ -4,6 +4,8 @@ import type { AnalyticsAccessRowDto, AnalyticsAccessState } from '@luaflow/contr
 
 import { CheckCircle2, CircleAlert, CircleDashed, Link2Off } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { CopyButton } from '@/components/ui/copy-field';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
 import { DemoDataBadge } from '@/components/states';
@@ -11,14 +13,14 @@ import { Button } from '@/components/ui/button';
 
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { DATA_ACCESS_LABEL } from '@/lib/connection-wording';
+import { accessHeadline, DATA_ACCESS_LABEL } from '@/lib/connection-wording';
 import { useAnalyticsAccess } from '@/lib/insights';
 
 import { RobloxConnectButton } from '@/components/app/reconnect-roblox';
 
 const STATE: Record<AnalyticsAccessState, { tone: string; icon: typeof CheckCircle2 }> = {
   connected: { tone: 'text-ok', icon: CheckCircle2 },
-  missing_permission: { tone: 'text-warn', icon: CircleAlert },
+  missing_permission: { tone: 'text-status-warn', icon: CircleAlert },
   not_connected: { tone: 'text-fg-2', icon: Link2Off },
   needs_universe: { tone: 'text-fg-2', icon: CircleDashed },
   not_checked: { tone: 'text-fg-2', icon: CircleDashed },
@@ -36,7 +38,11 @@ export function AccessBadge({ state }: { state: AnalyticsAccessState }) {
   );
 }
 
-/** One experience: where analytics access stands, who has to approve, and the next steps. */
+/**
+ * One experience: a single status line in plain words and one button. Roblox's longer
+ * explanation, who approves and the steps sit under "Why?". A group game gets a link to send to
+ * the group owner.
+ */
 export function AccessDetail({
   row,
   compact = false,
@@ -48,36 +54,76 @@ export function AccessDetail({
   showReconnect?: boolean;
 }) {
   const { href } = useOrg();
+  const integrationPath = href(`/experiences/${row.project.id}/integration`);
+  const askOwner =
+    row.owner?.kind === 'group' &&
+    (row.state === 'missing_permission' || row.state === 'not_connected');
   return (
     <div className="space-y-2 text-sm">
-      <p className="text-fg-2">{row.detail}</p>
-      {row.state !== 'connected' ? (
+      <p className="text-fg">{accessHeadline(row)}</p>
+      {row.state === 'connected' ? (
+        <p className="text-xs text-fg-3">
+          {row.lastSyncAt
+            ? `Last read ${timeAgo(row.lastSyncAt)}.`
+            : 'Not read yet; the first read runs within 15 minutes.'}
+        </p>
+      ) : (
         <>
-          <p className="text-xs text-fg-3">{row.approver}</p>
-          <ol className="list-decimal space-y-1 pl-5 text-fg-2">
-            {row.steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
           {row.state === 'missing_permission' && row.connection?.method !== 'ROBLOX_API_KEY' ? (
             showReconnect ? (
               <ReconnectAnalytics row={row} />
             ) : null
-          ) : compact ? (
+          ) : compact && row.state !== 'not_checked' ? (
             <Button asChild size="sm">
               <Link
                 href={
                   row.state === 'needs_universe'
                     ? href(`/experiences/${row.project.id}/settings`)
-                    : href(`/experiences/${row.project.id}/integration`)
+                    : integrationPath
                 }
               >
-                {row.state === 'needs_universe' ? 'Open experience settings' : 'Connect this game'}
+                {row.state === 'needs_universe' ? 'Link the Roblox game' : 'Connect this game'}
               </Link>
             </Button>
           ) : null}
+          {askOwner ? <AskGroupOwner path={integrationPath} /> : null}
+          <details className="group text-xs">
+            <summary className="w-fit cursor-pointer list-none text-fg-2 underline underline-offset-4 hover:text-fg">
+              Why?
+            </summary>
+            <div className="mt-2 space-y-2">
+              <p className="text-fg-2">{row.detail}</p>
+              <p className="text-fg-3">{row.approver}</p>
+              {row.steps.length > 0 ? (
+                <ol className="list-decimal space-y-1 pl-5 text-fg-2">
+                  {row.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              ) : null}
+            </div>
+          </details>
         </>
-      ) : null}
+      )}
+    </div>
+  );
+}
+
+/** "Not the group owner?": a link to this page they can open signed in to shipLua. */
+function AskGroupOwner({ path }: { path: string }) {
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
+  if (!origin) return null;
+  const link = `${origin}${path}`;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-fg-2">
+        Not the group owner? Ask them to open this link and press Connect:
+      </p>
+      <div className="flex max-w-lg items-center gap-1 rounded-md bg-bg-subtle py-0.5 pr-0.5 pl-2.5 hairline">
+        <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg">{link}</span>
+        <CopyButton value={link} label="link for the group owner" />
+      </div>
     </div>
   );
 }
@@ -118,7 +164,13 @@ export function AnalyticsAccessList() {
                         {row.connection?.isMock ? <DemoDataBadge label="Demo connection" /> : null}
                       </span>
                       <span className="flex items-center gap-3">
-                        {row.checkedAt ? (
+                        {row.state === 'connected' ? (
+                          <span className="text-2xs text-fg-3">
+                            {row.lastSyncAt
+                              ? `Synced ${timeAgo(row.lastSyncAt)}`
+                              : 'Not synced yet'}
+                          </span>
+                        ) : row.checkedAt ? (
                           <span className="text-2xs text-fg-3">
                             Checked {timeAgo(row.checkedAt)}
                           </span>

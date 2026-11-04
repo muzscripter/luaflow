@@ -5,10 +5,26 @@ import {
   pluginFile,
   publicOrigin,
   safeOrigin,
+  sdkWithEndpoint,
+  servedPlugin,
+  sha256Hex,
   windowsInstaller,
 } from './studio-install';
 
 describe('studio install', () => {
+  it('fills the API address into the SDK, and only a safe one', () => {
+    const sdk = {
+      version: '0.2.0',
+      files: { 'ShipLua/Config.luau': 'Config.DEFAULT_ENDPOINT = "__SHIPLUA_API_BASE__"\n' },
+    };
+    expect(sdkWithEndpoint(sdk, 'https://shiplua.com').files['ShipLua/Config.luau']).toBe(
+      'Config.DEFAULT_ENDPOINT = "https://shiplua.com"\n',
+    );
+    expect(sdkWithEndpoint(sdk, 'https://x.example"; rm').files['ShipLua/Config.luau']).toContain(
+      '__SHIPLUA_API_BASE__',
+    );
+  });
+
   it('fills the API address into the plugin', () => {
     const file = pluginFile('https://api.luaflow.example');
     expect(file).toContain('apiBase = filled("https://api.luaflow.example", DEFAULT_SITE)');
@@ -53,7 +69,7 @@ describe('studio install', () => {
     );
     expect(macInstaller('https://app.example')).toContain('Documents/Roblox/Plugins');
     expect(installCommands('https://app.example').windows).toBe(
-      'irm https://app.example/studio/install.ps1 | iex',
+      'irm https://app.example/studio/install.ps1 -OutFile $env:TEMP\\shiplua-plugin-install.ps1\npowershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-plugin-install.ps1',
     );
   });
 
@@ -73,5 +89,13 @@ describe('studio install', () => {
       headers: { host: "evil.example'; rm -rf ~" },
     });
     expect(publicOrigin(spoofed)).toBe('http://localhost:3000');
+  });
+
+  it('checksums the exact file that is served', () => {
+    const request = new Request('http://localhost:3000/studio/ShipLua.rbxmx');
+    expect(sha256Hex(servedPlugin(request))).toMatch(/^[0-9a-f]{64}$/);
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
   });
 });

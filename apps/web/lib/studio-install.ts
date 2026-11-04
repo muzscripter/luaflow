@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { STUDIO_PLUGIN_TEMPLATE } from './generated/studio-plugin';
 
 const SAFE_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
@@ -29,6 +30,37 @@ export function pluginFile(apiBase: string, siteBase = ''): string {
     safeOrigin(apiBase, 'http://localhost:4000'),
   ).replace('__SHIPLUA_SITE_BASE__', safeOrigin(siteBase, ''));
 }
+
+/** The plugin file exactly as this deployment serves it: the download and its checksum share this. */
+export function servedPlugin(request: Request): string {
+  const site = publicOrigin(request);
+  return pluginFile(process.env.NEXT_PUBLIC_API_ORIGIN ?? site, site);
+}
+
+/** The SDK's files with the API address filled into Config.DEFAULT_ENDPOINT. */
+export function sdkWithEndpoint<T extends { files: Record<string, string> }>(
+  sdk: T,
+  apiBase: string,
+): T {
+  const endpoint = safeOrigin(apiBase, '');
+  if (!endpoint) return sdk;
+  const files: Record<string, string> = {};
+  for (const [name, source] of Object.entries(sdk.files)) {
+    files[name] = source.replaceAll('"__SHIPLUA_API_BASE__"', JSON.stringify(endpoint));
+  }
+  return { ...sdk, files };
+}
+
+/** The SDK as this deployment serves it: pointed at the same API as the plugin. */
+export function servedSdk<T extends { files: Record<string, string> }>(
+  sdk: T,
+  request: Request,
+): T {
+  const site = publicOrigin(request);
+  return sdkWithEndpoint(sdk, process.env.NEXT_PUBLIC_API_ORIGIN ?? site);
+}
+
+export const sha256Hex = (text: string) => createHash('sha256').update(text).digest('hex');
 
 // Older builds were called LuaFlow, and browsers save repeat downloads as "shipLua (1)".
 // Two copies in the folder load twice, so the installers remove them first.

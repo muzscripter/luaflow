@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageHeader } from '@/components/site/prose';
 import { pageMetadata } from '@/lib/page-meta';
-import { BENCHMARK_HREF, BENCHMARK_LABEL, BENCHMARK_PUBLIC } from '@/lib/robloxbench/visibility';
 
 export const metadata: Metadata = pageMetadata('research');
 
@@ -51,7 +50,7 @@ const SECTIONS: {
       'Building blocks in the current release. What you can use depends on your role, setup and the data you have connected.',
     items: [
       {
-        title: 'Guardian',
+        title: 'Code reviews',
         body: 'Versioned rules for scripts, data saves, session locks, leaks, remote spam and purchase handling.',
       },
       {
@@ -105,7 +104,7 @@ const SECTIONS: {
       },
       {
         title: 'One trail of evidence',
-        body: 'Follow a finding across analytics, audits, campaigns and LiveOps in one place.',
+        body: 'Follow a finding across analytics, code reviews, campaigns and LiveOps in one place.',
       },
       {
         title: 'Market and your game',
@@ -187,29 +186,20 @@ export default function ResearchPage() {
               No study results are published yet. When they are, each one comes with its method, the
               data it used and its limits, and nothing is estimated to fill a gap.
             </p>
-            {BENCHMARK_PUBLIC ? (
-              <p>
-                Model scores on Roblox development tasks are on the{' '}
-                <Link href={BENCHMARK_HREF} className="text-fg underline underline-offset-4">
-                  {BENCHMARK_LABEL.toLowerCase()} page
-                </Link>
-                .
-              </p>
-            ) : null}
           </div>
         </section>
       </div>
 
       <div className="mt-16 flex flex-wrap gap-6 text-sm">
-        <Link href="/#brain" className="inline-flex items-center gap-1 text-accent hover:text-fg">
-          Try the Brain demo <ArrowUpRight className="size-3.5" aria-hidden />
+        <Link href="/#cli" className="inline-flex items-center gap-1 text-accent hover:text-fg">
+          See the agent demo <ArrowUpRight className="size-3.5" aria-hidden />
         </Link>
         <Link href="/roadmap" className="inline-flex items-center gap-1 text-fg-2 hover:text-fg">
           See the roadmap <ArrowUpRight className="size-3.5" aria-hidden />
         </Link>
       </div>
       <p className="mt-4 max-w-2xl text-xs leading-5 text-fg-3">
-        The homepage Brain demo uses fictional example data to show the intended workflow. It does
+        The homepage agent demo uses fictional example data to show the intended workflow. It does
         not read a connected game.
       </p>
     </div>

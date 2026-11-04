@@ -53,6 +53,7 @@ export function analyticsAgentTools(services: {
       : {}),
     query: query.query.bind(query),
     funnel: query.funnel.bind(query),
+    firstMinutes: query.firstMinutes.bind(query),
     retention: query.retention.bind(query),
     anomalies: (ctx: MembershipContext, projectId: string) => anomalies.list(ctx, projectId),
     experiments: (ctx: MembershipContext, projectId: string) =>

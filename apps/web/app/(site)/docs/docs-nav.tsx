@@ -2,15 +2,27 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/cn';
 import { DOCS_NAV } from './nav';
 
 export function DocsNav() {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  // On phones the tabs scroll sideways: bring the open guide into view.
+  useEffect(() => {
+    const row = nav.current;
+    const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && tab && row.scrollWidth > row.clientWidth) {
+      row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+    }
+  }, [pathname]);
   return (
     <nav
+      ref={nav}
       aria-label="Documentation"
-      className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto md:flex-col md:gap-5"
+      // Below md: one scrolling row with a fade at the right edge that hints there is more.
+      className="flex w-full max-w-full min-w-0 [scrollbar-width:none] gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_85%,transparent)] md:flex-col md:gap-5 md:[mask-image:none] [&::-webkit-scrollbar]:hidden"
     >
       {DOCS_NAV.map((section) => (
         <div

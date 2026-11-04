@@ -48,6 +48,7 @@ function rojoProject() {
 const config = (home: string): CliConfig => ({
   site: 'https://shiplua.com',
   token: null,
+  tokenSource: null,
   projectId: null,
   bridgePort: 47615,
   anthropicKey: null,

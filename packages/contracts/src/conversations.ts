@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AnswerDownReasonSchema } from './answer-feedback.js';
 import { IdSchema } from './common.js';
 import {
   AgentConfidenceSchema,
@@ -40,6 +41,8 @@ export const AiModelOptionSchema = z.object({
   contextWindow: z.number().int().nullable(),
   strengths: z.array(z.string()),
   tier: z.enum(['deep', 'balanced', 'fast', 'demo']),
+  /** shipLua's tier name for plans and screens (Lite, Plus, Max). Absent from older servers. */
+  hostedTier: z.enum(['lite', 'plus', 'max']).optional(),
   isDefault: z.boolean(),
   /** When true the thinking-mode dropdown is shown and effort is sent to the provider. */
   supportsThinking: z.boolean(),
@@ -53,6 +56,13 @@ export const AiModelsSchema = z.object({
   /** The server's own default, shown next to the member's choice in settings. */
   serverDefaultModel: z.string().nullable(),
   models: z.array(AiModelOptionSchema),
+  /** Shown once when the plan moves a saved model, conversation or scheduled agent to another. */
+  planNotice: z.string().nullable(),
+  /**
+   * True when nothing is picked and the router chooses per message (Haiku for lookups, Sonnet
+   * for analysis, Opus for hard multi-step work), within the plan's models.
+   */
+  autoRoute: z.boolean(),
 });
 export type AiModelsDto = z.infer<typeof AiModelsSchema>;
 
@@ -159,9 +169,12 @@ export const ConversationRunSchema = z.object({
   feedback: z
     .object({
       rating: z.union([z.literal(1), z.literal(-1)]),
+      reason: AnswerDownReasonSchema.nullable(),
       comment: z.string().nullable(),
     })
     .nullable(),
+  /** Why the router picked the model when nobody chose one, e.g. "Analysis: Sonnet". */
+  routeReason: z.string().nullable(),
 });
 export type ConversationRunDto = z.infer<typeof ConversationRunSchema>;
 
@@ -169,6 +182,8 @@ export const ConversationMessageSchema = z.object({
   id: IdSchema,
   role: z.enum(['USER', 'ASSISTANT']),
   text: z.string(),
+  /** Set when another Agent sent this message ("Message sent from <name>"), not the member. */
+  sender: z.object({ agentId: IdSchema.nullable(), name: z.string() }).nullable(),
   /** On a member's message: the run answering it. On an answer: the run that wrote it. */
   run: ConversationRunSchema.nullable(),
   /** Proposals the answer made, waiting for a person or already decided. */

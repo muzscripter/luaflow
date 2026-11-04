@@ -76,8 +76,27 @@ describe('segment compiler', () => {
       (v) => v instanceof Date && v.getTime() === scope.now.getTime() - 30 * 86_400_000,
     );
     expect(since).toBeDefined();
-    expect(sql.text).toMatch(/>= \$\d+::int/);
-    expect(sql.text).toMatch(/< \$\d+::int/);
+    // minCount 2 counts (capped); "did not … once" is an anti-join.
+    expect(sql.text).toMatch(/LIMIT \$\d+::int\) hits\) >= \$\d+::int/);
+    expect(sql.text).toContain('NOT EXISTS (SELECT 1 FROM analytics_events e');
+  });
+
+  it('uses EXISTS for "at least once" and a capped count above that', () => {
+    const one = (operator: 'did' | 'did_not', minCount: number) =>
+      compileSegment(
+        parse({
+          type: 'group',
+          op: 'and',
+          conditions: [
+            { type: 'event', category: 'funnel', name: 'Shop:Open', operator, minCount },
+          ],
+        }),
+        scope,
+      ).text;
+    expect(one('did', 1)).toMatch(/\(EXISTS \(SELECT 1 FROM analytics_events e/);
+    expect(one('did', 1)).not.toContain('COUNT(*)');
+    expect(one('did_not', 1)).toContain('NOT EXISTS (');
+    expect(one('did_not', 3)).toMatch(/hits\) < \$\d+::int/);
   });
 
   it('refuses field/operator/value mismatches', () => {

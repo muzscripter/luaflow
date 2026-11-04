@@ -17,6 +17,8 @@ export interface SetupGuideInput {
   experienceName: string | null;
   allowance: { limit: number | null; used: number; canAdd: boolean };
   sdk: { version: string | null; lastEventAt: string | null };
+  /** The SDK version the Studio plugin found in the open place; it wins over events. */
+  placeSdkVersion?: string | null;
   funnelSaved: boolean;
   abTests: number;
   latestSdk?: string;
@@ -60,8 +62,7 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
           status: 'todo',
           say: 'This game is not connected to shipLua yet. I will suggest adding it; an owner or admin confirms it on the website.',
           how: {
-            plugin:
-              'Press Connect to shipLua (or sign in again); the panel suggests the open game.',
+            plugin: 'Press Sign in in the shipLua panel; it suggests the open game.',
             mcp: 'propose_experience with the place and universe ids',
             cli: 'studio_status, then connect from the shipLua panel',
           },
@@ -96,7 +97,8 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
     steps.push(later('sdk', 'Install the SDK'), later('funnels', 'Set up funnels'));
     steps.push(later('ab_tests', 'Draft an A/B test'));
   } else {
-    const version = input.sdk.version;
+    const inPlace = input.placeSdkVersion ?? null;
+    const version = inPlace ?? input.sdk.version;
     const outdated = version !== null && isNewerVersion(latest, version);
     steps.push(
       version !== null && !outdated
@@ -106,7 +108,9 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
             status: 'done',
             say: input.sdk.lastEventAt
               ? `The shipLua SDK ${version} is installed and sending events.`
-              : `The shipLua SDK ${version} is installed; events show up once the game runs with your ingest key.`,
+              : inPlace
+                ? `The shipLua SDK ${version} is in this place; events show up once the game runs (publish, then play it).`
+                : `The shipLua SDK ${version} is installed; events show up once the game runs with your ingest key.`,
             how: null,
           }
         : {
@@ -153,7 +157,7 @@ export function setupGuide(input: SetupGuideInput): SetupGuideDto {
             key: 'ab_tests',
             title: 'Draft an A/B test',
             status: 'todo',
-            say: 'I will suggest a first A/B test of one value, like starting coins. It is a draft until you start it on the website.',
+            say: 'I will suggest a first A/B test of one value, like starting coins. It is a draft until you start it yourself, in Studio or on the website.',
             how: {
               plugin: 'Grow › A/B tests, or the draft_ab_test tool',
               mcp: 'plan_experiment, then propose_experiment (a draft a person accepts)',

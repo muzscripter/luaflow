@@ -176,7 +176,7 @@ function RunBody({ run }: { run: AgentRunDetailDto }) {
       <div className="space-y-3">
         <Message from="user">{ask}</Message>
         <ErrorState title="The run did not finish">
-          {run.errorMessage ?? 'Something went wrong. Run it again.'}
+          {run.errorMessage ?? 'The run stopped before it finished. Run it again.'}
         </ErrorState>
         {run.steps.length > 0 ? (
           <OrchestratorStrip

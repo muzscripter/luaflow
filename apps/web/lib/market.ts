@@ -238,11 +238,12 @@ export function useMarketOpportunities(query: string) {
   });
 }
 
-export function useMarketIntel(universeId: string) {
+export function useMarketIntel(universeId: string, enabled = true) {
   return useQuery({
     queryKey: discoveryKeys.intel(universeId),
     queryFn: () => apiFetch<MarketIntelDto>(`/market/intel/${universeId}`),
     staleTime: 60_000,
+    enabled: enabled && universeId !== '',
   });
 }
 
@@ -356,38 +357,60 @@ export const MOMENTUM_LABEL: Record<MarketMomentum, string> = {
   steady: 'Steady',
 };
 
-export const SECTION_INFO: Record<MarketSection, { title: string; about: string }> = {
+export const SECTION_INFO: Record<
+  MarketSection,
+  { title: string; summary: string; about: string }
+> = {
   'found-early': {
     title: 'Found early',
+    summary: 'Small games that took off since our first reading.',
     about:
       'Games our first reading caught under 1,000 players that now average at least three times as many. Every one rests on a stored reading, never a guess.',
   },
   trending: {
     title: 'Trending now',
+    summary: 'Games gaining the most players, size-weighted.',
     about: 'Growth over the chosen window, weighted by size so a real crowd counts for more.',
   },
   fastest: {
     title: 'Fastest growing',
+    summary: 'Highest growth rate among games with 100+ players.',
     about: 'The biggest growth rate over the window among games with 100+ players.',
   },
   rising: {
     title: 'Rising games',
+    summary: 'Emerging and breakout games, best opportunity first.',
     about: 'Emerging, accelerating and breakout games, ranked by opportunity score.',
   },
   recent: {
     title: 'Recently discovered',
+    summary: 'Games we started tracking most recently.',
     about:
       'Games shipLua started tracking most recently, from Roblox charts, related games and studios.',
   },
-  popular: { title: 'Most popular', about: 'Most players right now.' },
-  gainers: { title: 'Biggest CCU gainers', about: 'Most average players added over the window.' },
+  popular: {
+    title: 'Most popular',
+    summary: 'Most players right now.',
+    about: 'Most players right now.',
+  },
+  gainers: {
+    title: 'Biggest CCU gainers',
+    summary: 'Most average players added.',
+    about: 'Most average players added over the window.',
+  },
   'visit-gainers': {
     title: 'Biggest visit gainers',
+    summary: 'Most visits gained.',
     about: 'Most visits gained over the window, from our own cumulative readings.',
   },
-  drops: { title: 'Biggest drops', about: 'Most average players lost over the window.' },
+  drops: {
+    title: 'Biggest drops',
+    summary: 'Most average players lost.',
+    about: 'Most average players lost over the window.',
+  },
   gems: {
     title: 'Hidden gems',
+    summary: 'Well-liked games that are still small.',
     about: 'Well-liked games (88%+ of 200+ votes) that are still small: 20 to 2,000 players.',
   },
 };

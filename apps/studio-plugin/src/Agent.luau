@@ -6,6 +6,7 @@ local HttpService = game:GetService("HttpService")
 
 local Bridge = require(script.Parent.Bridge)
 local Changes = require(script.Parent.Changes)
+local Highlight = require(script.Parent.Highlight)
 local Config = require(script.Parent.Config)
 local Ui = require(script.Parent.Ui)
 
@@ -19,7 +20,7 @@ local MAX_WAIT = 50
 local HISTORY = 30
 
 Agent.MODES = {
-	{ id = "manual", label = "Manual", detail = "Ask me before every change." },
+	{ id = "manual", label = "Ask before edits", detail = "Ask me before every change." },
 	{ id = "accept_edits", label = "Accept edits", detail = "Apply script edits right away; ask before creating, deleting or changing anything else." },
 	{ id = "plan", label = "Plan", detail = "Only propose. Nothing changes; the proposal stays here to read." },
 	{ id = "auto", label = "Auto", detail = "Apply changes right away. Anything that touches purchases still waits for me." },
@@ -35,6 +36,8 @@ export type Batch = {
 	activity: string,
 	status: string,
 	message: string?,
+	-- Why "Show line" could not open the script, shown on the waiting card.
+	showLineError: string?,
 }
 
 export type Context = {
@@ -56,6 +59,8 @@ function Agent.new(ctx: Context)
 	local code = ctx.plugin:GetSetting(SETTING_CODE)
 	self.code = if type(code) == "string" then code else ""
 	self.batches = {} :: { Batch }
+	-- Set by "Allow for this chat"; New clears it.
+	self.allowChat = false
 	local handlers = table.clone(ctx.handlers)
 	handlers.apply_changes = function(args)
 		return self:submit(args)
@@ -150,7 +155,7 @@ function Agent:submit(args: { [string]: any }): { [string]: any }
 	if self.mode == "plan" and not batch.forceApproval then
 		batch.status = "planned"
 		batch.message = "Plan mode: recorded as a proposal. Nothing was changed."
-	elseif not mustAsk and (self.mode == "auto" or (self.mode == "accept_edits" and allEdits)) then
+	elseif not mustAsk and (self.allowChat or self.mode == "auto" or (self.mode == "accept_edits" and allEdits)) then
 		self:apply(batch)
 	end
 	if batch.status == "waiting" then
@@ -200,33 +205,77 @@ local STATUS_WORDS = {
 	failed = "Failed, put back",
 }
 
+-- One waiting reply as Claudio's permission card: what it changes, the diff, and Allow, Allow for
+-- this chat or Deny. Allow for this chat applies later replies in this chat without asking,
+-- except anything that touches purchases, which always waits.
 local function renderBatch(self, parent: Instance, batch: Batch)
-	local card = Ui.card(parent, if batch.liveImpact then Ui.C.warn else Ui.C.brand)
-	Ui.text(card, batch.summary, { bold = true })
-	if batch.liveImpact then
-		Ui.text(card, "This touches purchases. Check every price and product before you approve.", { size = 12, color = Ui.C.warn })
-	end
+	-- What it will do, as tool lines above the card ("● Edit ServerScriptService.Shop").
 	for _, preview in batch.previews do
-		Ui.text(card, preview.title, { size = 12, mono = true, dim = true })
+		Ui.step(parent, preview.title, if preview.error then Ui.C.danger else Ui.C.fg2)
+	end
+	local count = #batch.previews
+	local card = Ui.permission(parent, {
+		title = if count == 1 then "Apply this change?" else "Apply these " .. count .. " changes?",
+		warning = if batch.liveImpact then "This touches purchases. Check every price and product before you allow it." else nil,
+		onAllow = function()
+			if batch.status == "waiting" then
+				self:apply(batch)
+			end
+		end,
+		onAllowChat = if batch.liveImpact or batch.forceApproval
+			then nil
+			else function()
+				self.allowChat = true
+				if batch.status == "waiting" then
+					self:apply(batch)
+				end
+			end,
+		onDeny = function()
+			if batch.status == "waiting" then
+				batch.status = "rejected"
+				batch.message = "The person rejected this change. Nothing was changed."
+				self.ctx.render()
+			end
+		end,
+	})
+	Ui.text(card, batch.summary, { size = 12, dim = true })
+	for _, preview in batch.previews do
+		if count > 1 then
+			Ui.text(card, preview.title, { mono = true, dim = true })
+		end
 		if preview.error then
 			Ui.text(card, preview.error, { size = 12, color = Ui.C.danger })
 		elseif #preview.lines > 0 then
 			Ui.diff(card, preview.lines)
 		end
 	end
-	local actions = Ui.row(card)
-	Ui.button(actions, "Approve", function()
-		if batch.status == "waiting" then
-			self:apply(batch)
+	local edit = Highlight.firstEdit(batch.changes)
+	if edit then
+		if batch.showLineError then
+			Ui.notice(card, "warning", batch.showLineError)
 		end
-	end, { primary = true, width = 90 })
-	Ui.button(actions, "Reject", function()
+		Ui.button(card, "Show line", function()
+			batch.showLineError = Highlight.showChange(self.ctx.plugin, edit)
+			if batch.showLineError then
+				self.ctx.render()
+			end
+		end, { small = true })
+	end
+end
+
+-- The replies waiting for the person, at the end of the chat like Claudio's permission card.
+function Agent:renderWaiting(body: Instance): number
+	local count = 0
+	for _, batch in self.batches do
 		if batch.status == "waiting" then
-			batch.status = "rejected"
-			batch.message = "The person rejected this change. Nothing was changed."
-			self.ctx.render()
+			count += 1
+			renderBatch(self, body, batch)
 		end
-	end, { width = 80 })
+	end
+	if count > 0 then
+		Ui.progress(body, "Waiting for you · each reply is one Ctrl+Z")
+	end
+	return count
 end
 
 function Agent:render(body: Instance, siteBase: string)
@@ -235,8 +284,11 @@ function Agent:render(body: Instance, siteBase: string)
 	local card = Ui.card(body, if state.connected then Ui.C.ok else nil)
 	if not state.running then
 		Ui.text(card, "1. Install the shipLua CLI, then run \"shiplua bridge\" (or add shiplua-mcp to your AI tool).", { size = 12, dim = true })
+		Ui.text(card, "The CLI needs Node.js 20 or newer. Check with: node --version. No Node yet? Windows: winget install OpenJS.NodeJS.LTS. Mac: brew install node, or nodejs.org. Then open a new terminal. Steps: " .. siteBase .. "/install", { size = 12, dim = true })
 		Ui.text(card, "Windows (PowerShell)", { size = 11, dim = true })
-		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 | iex", true)
+		Ui.copyable(card, "irm " .. siteBase .. "/cli/install.ps1 -OutFile $env:TEMP\\shiplua-install.ps1", true)
+		Ui.copyable(card, "powershell -ExecutionPolicy Bypass -File $env:TEMP\\shiplua-install.ps1", true)
+		Ui.text(card, "Windows Security blocked the install? This can be a false positive. Keep Windows Security enabled. Check Protection history for the detection name, update security definitions, and retry the official download. If it is still blocked, stop and contact shipLua support with the detection name.", { size = 12, dim = true })
 		Ui.text(card, "macOS (Terminal)", { size = 11, dim = true })
 		Ui.copyable(card, "curl -fsSL " .. siteBase .. "/cli/install.sh | sh", true)
 		Ui.text(card, "2. Enter the bridge code it shows:", { size = 12, dim = true })
@@ -249,7 +301,10 @@ function Agent:render(body: Instance, siteBase: string)
 		end, { primary = true })
 		Ui.text(card, "Setup for each tool: " .. siteBase .. "/docs/ai-setup", { size = 11, dim = true })
 	else
-		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "Connecting…", { bold = true, color = if state.connected then Ui.C.ok else nil })
+		Ui.text(card, if state.connected then "Connected to shiplua on this computer" else "AI tool bridge offline, trying again…", { bold = true, color = if state.connected then Ui.C.ok else Ui.C.warn })
+		if not state.connected then
+			Ui.text(card, "Is \"shiplua bridge\" (or your AI tool) still running on this computer? Changes wait here until it is back.", { size = 12, dim = true })
+		end
 		if state.problem then
 			Ui.text(card, state.problem, { size = 12, dim = true })
 		end
