@@ -64,6 +64,11 @@ export interface HomeInsightsOptions {
   maxOutputTokens: number;
   /** Whether the studio's plan includes hosted AI (staff and beta testers always do). */
   hostedAi?: ((tx: TransactionClient, orgId: string) => Promise<boolean>) | null;
+  /**
+   * The studio's AI mode (the `shiplua ai use own|credits` setting). `own` studios are never
+   * charged shipLua credits; the server cannot use a member's own key, so they get template words.
+   */
+  aiMode?: ((tx: TransactionClient, orgId: string) => Promise<'own' | 'credits'>) | null;
   meter?: HomeInsightsMeter | null;
   clock?: () => Date;
 }
@@ -235,18 +240,34 @@ export class HomeInsightsService {
     const existing = await withTenant(this.db, orgId, (tx) =>
       tx.homeInsightDay.findUnique({
         where: { orgId_day: { orgId, day: dateOf(day) } },
-        select: { id: true, _count: { select: { cards: true } } },
+        select: {
+          id: true,
+          model: true,
+          inputTokens: true,
+          outputTokens: true,
+          _count: { select: { cards: true } },
+        },
       }),
     );
     if (existing && existing._count.cards > 0) return { status: 'exists' };
     const facts = await this.facts(orgId, day);
     const all = selectCandidates(facts);
     if (existing) {
-      // A retry after the day was claimed but its cards never got stored: template words only,
-      // never a second model call.
-      if (all.length === 0) return { status: 'exists' };
-      const cards = composeCards(all, new Map());
-      await withTenant(this.db, orgId, (tx) => this.storeCards(tx, orgId, existing.id, day, cards));
+      // A retry after the day was claimed but its cards never got stored (the worker died):
+      // template words only, never a second model call, and the day's credit hold is closed.
+      const cards = all.length > 0 ? composeCards(all, new Map()) : [];
+      const usage = existing.model
+        ? {
+            model: existing.model,
+            inputTokens: existing.inputTokens,
+            outputTokens: existing.outputTokens,
+          }
+        : null;
+      await withTenant(this.db, orgId, async (tx) => {
+        if (cards.length > 0) await this.storeCards(tx, orgId, existing.id, day, cards);
+        await this.closeHold(tx, orgId, existing.id, usage);
+      });
+      if (cards.length === 0) return { status: 'exists' };
       return { status: 'stored', cards: cards.length, source: 'template', reason: 'retry' };
     }
 
@@ -271,11 +292,16 @@ export class HomeInsightsService {
           user: `Today's signals for the studio's games:\n${homeInsightsPrompt(plan.candidates)}`,
           maxTokens: this.options.maxOutputTokens,
         });
-        usage = {
+        const measured = {
           model: answer.model.slice(0, 64),
           inputTokens: answer.inputTokens,
           outputTokens: answer.outputTokens,
         };
+        usage = measured;
+        // Kept before the cards, so a retry after a crash charges what this call used.
+        await withTenant(this.db, orgId, (tx) =>
+          tx.homeInsightDay.update({ where: { id: dayId }, data: measured }),
+        );
         ai = parseHomeInsightsAnswer(answer.text, plan.candidates);
         if (ai.size === 0) reason = 'bad_answer';
       } catch {
@@ -296,27 +322,37 @@ export class HomeInsightsService {
           outputTokens: usage?.outputTokens ?? 0,
         },
       });
-      if (!plan.metered || !this.options.meter) return;
-      if (usage && usage.inputTokens + usage.outputTokens > 0) {
-        await this.options.meter.settle(tx, orgId, {
-          purpose: 'home_insights',
-          refId: dayId,
-          usage: { provider: 'anthropic', ...usage },
-        });
-      } else {
-        await this.options.meter.release(
-          tx,
-          orgId,
-          'home_insights',
-          dayId,
-          'The daily insights ended before using the model',
-        );
-      }
+      if (plan.metered) await this.closeHold(tx, orgId, dayId, usage);
     });
     return { status: 'stored', cards: cards.length, source, ...(reason ? { reason } : {}) };
   }
 
   // ───────────── internals ─────────────
+
+  /** Charges what the day's call used, or gives the hold back. Both are no-ops once closed. */
+  private async closeHold(
+    tx: TransactionClient,
+    orgId: string,
+    dayId: string,
+    usage: { model: string; inputTokens: number; outputTokens: number } | null,
+  ) {
+    if (!this.options.meter) return;
+    if (usage && usage.inputTokens + usage.outputTokens > 0) {
+      await this.options.meter.settle(tx, orgId, {
+        purpose: 'home_insights',
+        refId: dayId,
+        usage: { provider: 'anthropic', ...usage },
+      });
+    } else {
+      await this.options.meter.release(
+        tx,
+        orgId,
+        'home_insights',
+        dayId,
+        'The daily insights ended before using the model',
+      );
+    }
+  }
 
   private async storeCards(
     tx: TransactionClient,
@@ -353,8 +389,9 @@ export class HomeInsightsService {
   }
 
   /**
-   * Whether to ask the model, and about which cards: only with a writer, a non-zero cap, a plan
-   * with hosted AI and a credit hold. The hard cap drops the weakest cards until the prompt and
+   * Whether to ask the model, and about which cards: only with a writer, a non-zero cap, the
+   * studio assistant on, the studio on shipLua credits (not its own key), a plan with hosted AI
+   * and a credit hold. The hard cap drops the weakest cards until the prompt and
    * the longest answer fit; those cards keep the template words.
    */
   private async aiPlan(
@@ -375,6 +412,16 @@ export class HomeInsightsService {
     if (candidates.length === 0) return { candidates: null, metered: false, reason: 'over_cap' };
     try {
       return await withTenant(this.db, orgId, async (tx) => {
+        const settings = await tx.assistantSettings.findUnique({
+          where: { orgId },
+          select: { enabled: true },
+        });
+        if (settings && !settings.enabled) {
+          return { candidates: null, metered: false, reason: 'assistant_off' };
+        }
+        if (this.options.aiMode && (await this.options.aiMode(tx, orgId)) === 'own') {
+          return { candidates: null, metered: false, reason: 'own_ai' };
+        }
         if (this.options.hostedAi && !(await this.options.hostedAi(tx, orgId))) {
           return { candidates: null, metered: false, reason: 'plan' };
         }

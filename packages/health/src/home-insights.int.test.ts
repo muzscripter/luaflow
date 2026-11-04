@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AuditLogService } from '@luaflow/audit-log';
+import { CreditsService, studioAiMode } from '@luaflow/billing';
 import { AppError } from '@luaflow/contracts';
 import { createPrismaClient, withTenant } from '@luaflow/db';
 import { OrgsService } from '@luaflow/orgs';
@@ -22,6 +23,13 @@ const orgs = new OrgsService(db, audit, { send: () => Promise.resolve() });
 const request = { ipAddress: '198.51.100.9', userAgent: 'vitest', requestId: 'home-insights' };
 const NOW = new Date('2026-11-04T06:00:00Z');
 const DAY = '2026-11-04';
+
+// Free has no shipLua AI by default; these tests give it credits to exercise the hold and charge.
+const credits = new CreditsService(db, {
+  clock: () => NOW,
+  maxConcurrentJobs: 10,
+  aiTerms: { FREE: { monthlyCredits: 200 } },
+});
 
 afterAll(async () => {
   await db.$disconnect();
@@ -269,5 +277,143 @@ describe('HomeInsightsService', () => {
       return Promise.resolve();
     });
     expect(queued).toEqual([]);
+  });
+
+  describe('credit holds and AI mode', () => {
+    const usedWriter = (): InsightWriter => ({
+      model: 'claude-opus-5-5',
+      write: () =>
+        Promise.resolve({
+          text: '{}',
+          inputTokens: 300,
+          outputTokens: 80,
+          model: 'claude-opus-5-5',
+        }),
+    });
+    const failingWriter = (): InsightWriter => ({
+      model: 'claude-opus-5-5',
+      write: () => Promise.reject(new Error('Anthropic answered 529')),
+    });
+    /** The real meter, except its first close throws, like a worker dying before the cards. */
+    const crashingMeter = (): HomeInsightsMeter => {
+      let crashed = false;
+      const crash = () => {
+        if (crashed) return;
+        crashed = true;
+        throw new Error('worker died');
+      };
+      return {
+        reserve: (tx, orgId, input) => credits.reserve(tx, orgId, input),
+        settle: async (tx, orgId, input) => {
+          crash();
+          return credits.settle(tx, orgId, input);
+        },
+        release: async (tx, orgId, purpose, refId, reason) => {
+          crash();
+          return credits.release(tx, orgId, purpose, refId, reason);
+        },
+      };
+    };
+    const ledger = (orgId: string) =>
+      withTenant(db, orgId, async (tx) => {
+        await credits.lock(tx, orgId);
+        const spent = await tx.aiUsageEvent.aggregate({
+          where: { orgId },
+          _sum: { credits: true },
+        });
+        return {
+          balance: (await credits.balances(tx, orgId)).total,
+          held: await credits.heldCredits(tx, orgId),
+          spent: spent._sum.credits ?? 0,
+          holds: (
+            await tx.creditReservation.findMany({ where: { orgId, purpose: 'home_insights' } })
+          ).map((r) => r.status),
+        };
+      });
+
+    it('closes a hold left by a crash: released when the model was not used', async () => {
+      const { orgId } = await studio();
+      await expect(
+        service({ writer: failingWriter(), meter: crashingMeter() }).runDaily(orgId, DAY),
+      ).rejects.toThrow('worker died');
+      expect(await ledger(orgId)).toMatchObject({ held: 5, holds: ['HELD'] });
+
+      const retry = service({ writer: failingWriter(), meter: credits });
+      expect(await retry.runDaily(orgId, DAY)).toMatchObject({
+        source: 'template',
+        reason: 'retry',
+      });
+      expect(await retry.runDaily(orgId, DAY)).toEqual({ status: 'exists' });
+      expect(await ledger(orgId)).toEqual({ balance: 200, held: 0, spent: 0, holds: ['RELEASED'] });
+    });
+
+    it('closes a hold left by a crash: settled at the measured cost when tokens were used', async () => {
+      const { orgId } = await studio();
+      await expect(
+        service({ writer: usedWriter(), meter: crashingMeter() }).runDaily(orgId, DAY),
+      ).rejects.toThrow('worker died');
+      const day = await withTenant(db, orgId, (tx) =>
+        tx.homeInsightDay.findFirstOrThrow({ where: { orgId } }),
+      );
+      expect(day).toMatchObject({ inputTokens: 300, outputTokens: 80 });
+
+      const prompts: string[] = [];
+      const again: InsightWriter = {
+        model: 'claude-opus-5-5',
+        write: (input) => {
+          prompts.push(input.user);
+          return usedWriter().write(input);
+        },
+      };
+      expect(await service({ writer: again, meter: credits }).runDaily(orgId, DAY)).toMatchObject({
+        source: 'template',
+        reason: 'retry',
+      });
+      expect(prompts).toHaveLength(0);
+      const after = await ledger(orgId);
+      expect(after).toMatchObject({ held: 0, holds: ['SETTLED'] });
+      expect(after.spent).toBeGreaterThan(0);
+      expect(after.balance + after.spent).toBe(200);
+    });
+
+    it('never charges a studio whose owner chose their own AI key, or that turned AI off', async () => {
+      const own = await studio();
+      await withTenant(db, own.orgId, (tx) =>
+        tx.memberPreference.create({
+          data: { orgId: own.orgId, userId: own.userId, aiMode: 'OWN' },
+        }),
+      );
+      const w = writer(() => '{}');
+      const s = service({ writer: w.writer, meter: credits, aiMode: studioAiMode });
+      expect(await s.runDaily(own.orgId, DAY)).toMatchObject({
+        status: 'stored',
+        source: 'template',
+        reason: 'own_ai',
+      });
+      expect(w.prompts).toHaveLength(0);
+      expect(await ledger(own.orgId)).toEqual({ balance: 200, held: 0, spent: 0, holds: [] });
+
+      const paying = await studio();
+      await withTenant(db, paying.orgId, (tx) =>
+        tx.memberPreference.create({
+          data: { orgId: paying.orgId, userId: paying.userId, aiMode: 'CREDITS' },
+        }),
+      );
+      const used = service({ writer: usedWriter(), meter: credits, aiMode: studioAiMode });
+      expect(await used.runDaily(paying.orgId, DAY)).toMatchObject({ status: 'stored' });
+      const charged = await ledger(paying.orgId);
+      expect(charged).toMatchObject({ held: 0, holds: ['SETTLED'] });
+      expect(charged.spent).toBeGreaterThan(0);
+
+      const off = await studio();
+      await withTenant(db, off.orgId, (tx) =>
+        tx.assistantSettings.create({
+          data: { orgId: off.orgId, enabled: false, updatedById: off.userId },
+        }),
+      );
+      expect(await s.runDaily(off.orgId, DAY)).toMatchObject({ reason: 'assistant_off' });
+      expect(w.prompts).toHaveLength(0);
+      expect((await ledger(off.orgId)).holds).toEqual([]);
+    });
   });
 });

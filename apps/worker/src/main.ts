@@ -15,7 +15,13 @@ import {
   segmentQueryFilter,
 } from '@luaflow/analytics';
 import { AssistantService, createAssistantModel } from '@luaflow/assistant';
-import { CreditsService, FeatureLimits, ReferralService, StaffAccess } from '@luaflow/billing';
+import {
+  CreditsService,
+  FeatureLimits,
+  ReferralService,
+  StaffAccess,
+  studioAiMode,
+} from '@luaflow/billing';
 import { AuditLogService } from '@luaflow/audit-log';
 import { loadConfig } from '@luaflow/config';
 import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
@@ -214,6 +220,7 @@ async function main() {
       const access = await credits.hostedModelAccess(tx, orgId);
       return access.unrestricted || access.tiers.length > 0;
     },
+    aiMode: studioAiMode,
     meter,
   });
   logger.info({ market: config.site.marketSource }, 'market source');

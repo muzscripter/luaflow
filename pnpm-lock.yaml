@@ -599,6 +599,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@luaflow/billing':
+        specifier: workspace:*
+        version: link:../billing
 
   packages/identity:
     dependencies:

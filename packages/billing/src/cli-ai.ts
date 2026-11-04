@@ -7,7 +7,7 @@ import {
 } from '@luaflow/contracts';
 import type { OrgRole } from '@luaflow/policy';
 import type { Allowance } from './account-limits.js';
-import { withTenant, type DatabaseClient } from '@luaflow/db';
+import { withTenant, type DatabaseClient, type TransactionClient } from '@luaflow/db';
 import {
   aiTermsFor,
   cliAccess,
@@ -41,6 +41,21 @@ export interface CliAiOptions {
 export interface MessageClaim {
   periodStart: Date;
   messages: CliMessagesDto;
+}
+
+/**
+ * The AI mode for a studio's own background AI (no member asking): `own` when any of its owners,
+ * who manage its billing, picked their own key, so shipLua credits are not spent for them.
+ */
+export async function studioAiMode(tx: TransactionClient, orgId: string): Promise<AiModeDto> {
+  const owners = await tx.membership.findMany({
+    where: { orgId, role: 'OWNER' },
+    select: { userId: true },
+  });
+  const own = await tx.memberPreference.count({
+    where: { orgId, userId: { in: owners.map((o) => o.userId) }, aiMode: 'OWN' },
+  });
+  return own > 0 ? 'own' : 'credits';
 }
 
 const dayMonth = (date: Date) =>
