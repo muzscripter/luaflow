@@ -121,3 +121,13 @@ export function hiddenByModules(states: readonly StudioModuleStateDto[]): {
   }
   return { gameSlugs, studioPaths };
 }
+
+/** The module that owns a game page (its URL segment after the game id), if any. */
+export function moduleForGameSlug(slug: string): (typeof STUDIO_MODULES)[number] | undefined {
+  return STUDIO_MODULES.find((m) => (m.gameSlugs as readonly string[]).includes(slug));
+}
+
+/** The module that owns a studio-level page (its path under the studio, e.g. `/market`). */
+export function moduleForStudioPath(path: string): (typeof STUDIO_MODULES)[number] | undefined {
+  return STUDIO_MODULES.find((m) => (m.studioPaths as readonly string[]).includes(path));
+}
