@@ -1,7 +1,7 @@
 import type { InsightMetricDto } from '@luaflow/contracts';
 import { computeDelta } from '../components/dash/delta';
 import { arppuDays, SCORE_DAYS } from './scorecard';
-import { average, lastDays, priorDays, total } from './game-metrics';
+import { average, hasCoverage, lastDays, priorDays, total } from './game-metrics';
 
 /*
  * How the money numbers moved against the 28 days before them, from the same stored Roblox days.
@@ -15,18 +15,29 @@ export interface MoneyChanges {
   arppu: number | null;
 }
 
-const asFraction = (value: number) => (value > 1 ? value / 100 : value);
+const asFraction = (unit: InsightMetricDto['unit'], value: number) =>
+  unit === 'share' && value > 1 ? value / 100 : value;
+
+/** The last window, or empty when fewer than 80% of its days are stored. */
+function now<T extends { date: string }>(points: T[], end: string | undefined): T[] {
+  const recent = lastDays(points, SCORE_DAYS, end);
+  return hasCoverage(recent.length, SCORE_DAYS) ? recent : [];
+}
 
 /** The earlier window, or empty when fewer than 80% of its days are stored. */
 function before<T extends { date: string }>(points: T[], end: string | undefined): T[] {
   const prior = priorDays(points, SCORE_DAYS, end);
-  return prior.length >= Math.ceil(SCORE_DAYS * 0.8) ? prior : [];
+  return hasCoverage(prior.length, SCORE_DAYS) ? prior : [];
 }
 
-function payersPerDay(players: { value: number }[], share: { value: number }[]): number | null {
+function payersPerDay(
+  players: { value: number }[],
+  share: { value: number }[],
+  unit: InsightMetricDto['unit'],
+): number | null {
   const count = average(players);
   const rate = average(share);
-  return count === null || rate === null ? null : count * asFraction(rate);
+  return count === null || rate === null ? null : count * asFraction(unit, rate);
 }
 
 export function moneyChanges(metrics: InsightMetricDto[], end?: string): MoneyChanges {
@@ -36,35 +47,23 @@ export function moneyChanges(metrics: InsightMetricDto[], end?: string): MoneyCh
   const dau = find('DailyActiveUsers');
   return {
     revenue: revenue
-      ? computeDelta(
-          total(lastDays(revenue.points, SCORE_DAYS, end)),
-          total(before(revenue.points, end)),
-        )
+      ? computeDelta(total(now(revenue.points, end)), total(before(revenue.points, end)))
       : null,
     conversion: cvr
-      ? computeDelta(
-          average(lastDays(cvr.points, SCORE_DAYS, end)),
-          average(before(cvr.points, end)),
-        )
+      ? computeDelta(average(now(cvr.points, end)), average(before(cvr.points, end)))
       : null,
     payers:
       dau && cvr
         ? computeDelta(
-            payersPerDay(
-              lastDays(dau.points, SCORE_DAYS, end),
-              lastDays(cvr.points, SCORE_DAYS, end),
-            ),
-            payersPerDay(before(dau.points, end), before(cvr.points, end)),
+            payersPerDay(now(dau.points, end), now(cvr.points, end), cvr.unit),
+            payersPerDay(before(dau.points, end), before(cvr.points, end), cvr.unit),
           )
         : null,
     arppu:
       revenue && cvr && dau
         ? (() => {
             const daily = arppuDays(revenue.points, cvr, dau.points);
-            return computeDelta(
-              average(lastDays(daily, SCORE_DAYS, end)),
-              average(before(daily, end)),
-            );
+            return computeDelta(average(now(daily, end)), average(before(daily, end)));
           })()
         : null,
   };

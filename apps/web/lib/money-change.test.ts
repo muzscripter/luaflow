@@ -44,3 +44,32 @@ describe('moneyChanges', () => {
     expect(moneyChanges([])).toEqual(NONE);
   });
 });
+
+describe('moneyChanges coverage and units', () => {
+  it('makes no claim when the current window is mostly missing', () => {
+    const sparse = metric('DailyRevenue', 'robux', [...days(28, 100), ...days(28, 150)]);
+    // Drop most of the last 28 days: recent gaps would otherwise lower the total.
+    sparse.points = sparse.points.filter((_, i) => i < 28 || i % 4 === 0);
+    const changes = moneyChanges([
+      sparse,
+      metric('DailyActiveUsers', 'count', days(56, 1000)),
+      metric('PayingUsersCVR', 'share', days(56, 0.02)),
+    ]);
+    expect(changes.revenue).toBeNull();
+  });
+
+  it('reads a share by its unit, not by its size', () => {
+    // Whole-number percent shares (2 -> 3) are fractions only when the unit says share.
+    const changes = moneyChanges([
+      metric('DailyActiveUsers', 'count', days(56, 1000)),
+      metric('PayingUsersCVR', 'share', [...days(28, 2), ...days(28, 3)]),
+    ]);
+    expect(changes.payers).toBeCloseTo(0.5);
+    const raw = moneyChanges([
+      metric('DailyActiveUsers', 'count', days(56, 1000)),
+      metric('PayingUsersCVR', 'count', [...days(28, 0.5), ...days(28, 1.5)]),
+    ]);
+    // Not a share: 0.5 -> 1.5 stays as given (x3), never divided by 100.
+    expect(raw.payers).toBeCloseTo(2);
+  });
+});

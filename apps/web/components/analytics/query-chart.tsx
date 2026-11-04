@@ -3,7 +3,6 @@
 import type { QueryResultDto } from '@luaflow/contracts';
 import type { ReactNode } from 'react';
 import { DeltaBadge } from '@/components/dash/delta-badge';
-import { computeDelta } from '@/components/dash/delta';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
 import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
 import { Provenance } from '@/components/analytics/provenance';
@@ -14,31 +13,18 @@ import { QueryState } from '@/components/app/query-state';
 import {
   formatMetricValue,
   hasAnyValue,
-  isAdditive,
-  seriesTotal,
   shapeSeries,
   useAnalyticsQuery,
   type AnalyticsQueryInput,
 } from '@/lib/analytics';
+import { resultChange, resultTotal } from '@/lib/result-change';
+
+export { resultChange, resultTotal };
 
 export const NOT_AVAILABLE =
   'This analytics view isn’t available for this experience yet. Try again in a moment.';
 
-/** The headline total of a result: the single series' total, or the sum of a split. */
-export function resultTotal(result: QueryResultDto): number | null {
-  const totals = result.series.map(seriesTotal).filter((v): v is number => v !== null);
-  if (totals.length === 0) return null;
-  const additive = isAdditive(result.metric);
-  return additive ? totals.reduce((a, b) => a + b, 0) : (totals[0] ?? null);
-}
-
 export const BETTER = { higher: 'higher', lower: 'lower', neutral: 'neither' } as const;
-
-/** The total's change against the previous period, when the query asked for it. */
-export function resultChange(result: QueryResultDto): number | null {
-  if (!result.compare) return null;
-  return computeDelta(resultTotal(result), resultTotal({ ...result, series: result.compare }));
-}
 
 /** One Explore query rendered as a chart card, with its loading, error and empty states. */
 export function QueryChart({
