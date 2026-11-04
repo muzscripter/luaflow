@@ -124,6 +124,13 @@ export type SessionSummary = z.infer<typeof SessionSummarySchema>;
 
 export const SessionParamsSchema = z.object({ sessionId: IdSchema }).strict();
 
+/** "Sign out everywhere else": what was signed out. The current browser always stays signed in. */
+export const RevokeOtherSessionsResultSchema = z.object({
+  sessions: z.number().int().nonnegative(),
+  cliTokens: z.number().int().nonnegative(),
+});
+export type RevokeOtherSessionsResult = z.infer<typeof RevokeOtherSessionsResultSchema>;
+
 /** One-time tokens from email links (verification, password reset). */
 const EmailTokenSchema = z.string().min(20).max(200);
 

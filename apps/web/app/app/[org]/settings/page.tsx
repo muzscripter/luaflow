@@ -4,11 +4,10 @@ import {
   ORG_ICON_MAX_BYTES,
   ORG_ICON_TYPES,
   type OrgDto,
-  type SessionSummary,
   type UpdateOrgRequest,
 } from '@luaflow/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Monitor } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { AccessState } from '@/components/app/access-state';
@@ -19,12 +18,10 @@ import { FormError } from '@/components/app/form-error';
 import { useOrg } from '@/components/app/org-context';
 import { useSetupGate } from '@/components/app/setup-gate';
 import { PageBody, PageHeader } from '@/components/app/page-header';
-import { QueryState } from '@/components/app/query-state';
 import { StudioIcon } from '@/components/app/studio-icon';
 import { SignInMethodsPanel } from '@/components/app/sign-in-methods';
 import { PasskeysPanel } from '@/components/app/passkeys';
 import { TwoStepSignIn } from '@/components/app/two-step';
-import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
 import { Panel } from '@/components/ui/misc';
@@ -35,12 +32,12 @@ import { AiImprovementSettings } from '@/components/settings/ai-improvement';
 import { PlanSettingsPanel } from '@/components/settings/plan-settings';
 import { NotificationSettings } from '@/components/settings/notification-settings';
 import { AccountCredentials } from '@/components/settings/account-credentials';
+import { ActiveSessions } from '@/components/settings/active-sessions';
 import { DeleteAccount } from '@/components/settings/delete-account';
 import { ProfileSettings } from '@/components/settings/profile-settings';
 import { DisplaySettings } from '@/components/settings/display-settings';
 import { ApiError, apiFetch, apiUpload } from '@/lib/api';
-import { timeAgo } from '@/lib/format';
-import { keys, useSessions } from '@/lib/queries';
+import { keys } from '@/lib/queries';
 import { formText } from '@/lib/form';
 
 const TABS = [
@@ -51,7 +48,14 @@ const TABS = [
   { value: 'ai', label: 'AI' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
-const SECURITY_ANCHORS = ['#email-password', '#sign-in', '#passkeys', '#two-step', '#sessions'];
+const SECURITY_ANCHORS = [
+  '#email-password',
+  '#sign-in',
+  '#passkeys',
+  '#two-step',
+  '#devices',
+  '#sessions',
+];
 
 function SettingsView() {
   const { can, org } = useOrg();
@@ -113,7 +117,7 @@ function SettingsView() {
               <SignInMethodsPanel />
               <PasskeysPanel />
               <TwoStepSignIn />
-              <Sessions />
+              <ActiveSessions />
             </>
           ) : null}
           {tab === 'studio' ? (
@@ -355,109 +359,4 @@ function StudioIconField() {
       </div>
     </div>
   );
-}
-
-const SESSIONS_SHOWN = 5;
-
-function Sessions() {
-  const { csrfToken } = useOrg();
-  const [all, setAll] = useState(false);
-  const sessions = useSessions();
-  const queryClient = useQueryClient();
-  const revoke = useMutation({
-    mutationFn: (id: string) => apiFetch(`/auth/sessions/${id}`, { method: 'DELETE', csrfToken }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.sessions }),
-  });
-  return (
-    <section id="sessions" className="scroll-mt-16">
-      <Panel
-        title="Signed-in sessions"
-        description="Sign out anything you don’t recognise."
-        bodyClassName="p-0"
-      >
-        <QueryState query={sessions} loading={<LoadingState />}>
-          {(items) => (
-            <>
-              <ul className="divide-y divide-line">
-                {(all ? items : items.slice(0, SESSIONS_SHOWN)).map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    session={session}
-                    pending={revoke.isPending && revoke.variables === session.id}
-                    onRevoke={() => revoke.mutate(session.id)}
-                  />
-                ))}
-              </ul>
-              {items.length > SESSIONS_SHOWN ? (
-                <div className="border-t border-line px-4 py-2">
-                  <Button variant="ghost" size="sm" onClick={() => setAll((v) => !v)}>
-                    {all ? 'Show fewer' : `Show all (${items.length})`}
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          )}
-        </QueryState>
-      </Panel>
-    </section>
-  );
-}
-
-function SessionRow({
-  session,
-  pending,
-  onRevoke,
-}: {
-  session: SessionSummary;
-  pending: boolean;
-  onRevoke: () => void;
-}) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <Monitor className="size-4 shrink-0 text-fg-3" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-fg">
-          {describeAgent(session.userAgent)}
-          {session.current ? (
-            <span className="ml-2 font-mono text-2xs text-fg-2">THIS DEVICE</span>
-          ) : null}
-        </p>
-        <p className="truncate text-xs text-fg-3">
-          {session.ipAddress ?? 'Unknown address'} · active {timeAgo(session.lastSeenAt)}
-        </p>
-      </div>
-      {!session.current ? (
-        <Button variant="ghost" size="sm" onClick={onRevoke} disabled={pending}>
-          Sign out
-        </Button>
-      ) : null}
-    </li>
-  );
-}
-
-function describeAgent(agent: string | null): string {
-  if (!agent) {
-    return 'Unknown device';
-  }
-  const browser = /Edg\//.test(agent)
-    ? 'Edge'
-    : /Chrome\//.test(agent)
-      ? 'Chrome'
-      : /Firefox\//.test(agent)
-        ? 'Firefox'
-        : /Safari\//.test(agent)
-          ? 'Safari'
-          : 'Browser';
-  const os = /Windows/.test(agent)
-    ? 'Windows'
-    : /Mac OS X/.test(agent)
-      ? 'macOS'
-      : /Android/.test(agent)
-        ? 'Android'
-        : /iPhone|iPad/.test(agent)
-          ? 'iOS'
-          : /Linux/.test(agent)
-            ? 'Linux'
-            : null;
-  return os ? `${browser} on ${os}` : browser;
 }

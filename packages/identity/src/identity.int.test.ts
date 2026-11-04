@@ -243,4 +243,25 @@ describe('session management', () => {
     expect(await service.authenticate(second.token)).toBeNull();
     expect(await service.authenticate(first.token)).not.toBeNull();
   });
+
+  it('signs out every other session of the user only, with one audit row each', async () => {
+    const address = email();
+    const current = await signup(address);
+    const laptop = await loginSession({ email: address, password }, request);
+    const phone = await loginSession({ email: address, password }, request);
+    const stranger = await signup();
+
+    expect(await service.revokeOtherSessions(current.user.id, current.sessionId, request)).toBe(2);
+    expect(await service.authenticate(laptop.token)).toBeNull();
+    expect(await service.authenticate(phone.token)).toBeNull();
+    expect(await service.authenticate(current.token)).not.toBeNull();
+    expect(await service.authenticate(stranger.token)).not.toBeNull();
+    const rows = await db.auditLog.findMany({
+      where: { action: 'auth.session.revoked', actorUserId: current.user.id },
+    });
+    expect(rows.map((row) => row.targetId).sort()).toEqual(
+      [laptop.sessionId, phone.sessionId].sort(),
+    );
+    expect(await service.revokeOtherSessions(current.user.id, current.sessionId, request)).toBe(0);
+  });
 });

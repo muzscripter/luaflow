@@ -33,6 +33,7 @@ import {
   type RecoveryCodes,
   type ResendVerificationResponse,
   type ResetPasswordRequest,
+  type RevokeOtherSessionsResult,
   type SessionSummary,
   type MyReferralDto,
   type SignupMode,
@@ -48,6 +49,7 @@ import {
   type MfaService,
   type PolicyService,
 } from '@luaflow/identity';
+import type { AgentTokenService } from '@luaflow/mcp';
 import type { Logger } from '@luaflow/observability';
 import type { AccessService, PlatformOpsService, ReferralService } from '@luaflow/billing';
 import {
@@ -76,6 +78,7 @@ import {
 import {
   ACCESS,
   ACCOUNT_EMAIL,
+  AGENT_TOKENS,
   ACCOUNT_ERASURE,
   CONFIG,
   IDENTITY,
@@ -101,6 +104,7 @@ export class AuthController {
     @Inject(REFERRALS) private readonly referrals: ReferralService,
     @Inject(PLATFORM_OPS) private readonly ops: PlatformOpsService,
     @Inject(ACCOUNT_ERASURE) private readonly erasure: AccountErasureService,
+    @Inject(AGENT_TOKENS) private readonly agentTokens: AgentTokenService,
   ) {}
 
   /**
@@ -361,6 +365,23 @@ export class AuthController {
   @Get('sessions')
   async sessions(@Auth() auth: RequestAuth): Promise<{ items: SessionSummary[] }> {
     return { items: await this.identity.listSessions(auth.user.id, auth.sessionId) };
+  }
+
+  /**
+   * "Sign out everywhere else": other browsers and every `shiplua` CLI sign-in of this person.
+   * This browser stays signed in. Cookie sessions only, like every non-public route, so a CLI,
+   * plugin or AI tool token can't call it.
+   */
+  @Post('sessions/revoke-others')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: { max: 10, timeWindow: '1 minute' } })
+  async revokeOtherSessions(
+    @Auth() auth: RequestAuth,
+    @Meta() meta: RequestMeta,
+  ): Promise<RevokeOtherSessionsResult> {
+    const sessions = await this.identity.revokeOtherSessions(auth.user.id, auth.sessionId, meta);
+    const cliTokens = await this.agentTokens.revokeCliTokens(auth.user.id, meta);
+    return { sessions, cliTokens };
   }
 
   @Delete('sessions/:sessionId')

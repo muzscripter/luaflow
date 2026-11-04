@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  CLI_TOKEN_LABEL,
   STUDIO_CODE_ALPHABET,
   type CliIdentityDto,
   type CliLoginClaim,
@@ -25,8 +26,6 @@ export interface CliLoginOptions {
   maxTokensPerMember?: number;
 }
 
-/** Every token a CLI sign-in creates starts with this label, so Settings can tell them apart. */
-export const CLI_TOKEN_LABEL = 'shipLua CLI';
 const POLL_INTERVAL_SECONDS = 3;
 const EXPIRED_CODE = 'That code has expired or was already used. Run shiplua again for a new one.';
 

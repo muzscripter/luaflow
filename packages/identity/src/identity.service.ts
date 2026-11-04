@@ -602,6 +602,41 @@ export class IdentityService {
     }
   }
 
+  /** "Sign out everywhere else": every other live session of this user, one audit row each. */
+  async revokeOtherSessions(
+    userId: string,
+    currentSessionId: string,
+    request: RequestMeta,
+  ): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      const now = this.clock();
+      const others = await tx.session.findMany({
+        where: { userId, id: { not: currentSessionId }, revokedAt: null, expiresAt: { gt: now } },
+        select: { id: true },
+      });
+      if (others.length === 0) return 0;
+      const ids = others.map((row) => row.id);
+      await tx.session.updateMany({
+        where: { id: { in: ids }, userId, revokedAt: null },
+        data: { revokedAt: now, revokedReason: 'user_revoked_others' },
+      });
+      for (const id of ids) {
+        await this.audit.record(
+          {
+            actor: { type: 'USER', userId },
+            action: 'auth.session.revoked',
+            targetType: 'session',
+            targetId: id,
+            metadata: { via: 'sign_out_others' },
+            request,
+          },
+          tx,
+        );
+      }
+      return ids.length;
+    });
+  }
+
   private async revoke(
     userId: string,
     sessionId: string,

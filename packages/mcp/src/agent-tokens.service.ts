@@ -1,6 +1,7 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
 import {
   AppError,
+  CLI_TOKEN_LABEL,
   type AgentTokenCreatedDto,
   type AgentTokenDto,
   type AgentTokenListDto,
@@ -139,20 +140,66 @@ export class AgentTokenService {
   }
 
   async revoke(ctx: MembershipContext, tokenId: string, request: RequestMeta): Promise<void> {
-    const { count } = await this.db.agentToken.updateMany({
-      where: { id: tokenId, orgId: ctx.org.id, userId: ctx.membership.userId, revokedAt: null },
-      data: { revokedAt: this.clock() },
+    const revoked = await this.db.$transaction(async (tx) => {
+      const { count } = await tx.agentToken.updateMany({
+        where: { id: tokenId, orgId: ctx.org.id, userId: ctx.membership.userId, revokedAt: null },
+        data: { revokedAt: this.clock() },
+      });
+      if (count !== 1) return false;
+      await this.audit.record(
+        {
+          orgId: ctx.org.id,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'agent_token.revoked',
+          targetType: 'agent_token',
+          targetId: tokenId,
+          request,
+        },
+        tx,
+      );
+      return true;
     });
-    if (count !== 1) {
+    if (!revoked) {
       throw new AppError('not_found', 'That token was not found.');
     }
-    await this.audit.record({
-      orgId: ctx.org.id,
-      actor: { type: 'USER', userId: ctx.membership.userId },
-      action: 'agent_token.revoked',
-      targetType: 'agent_token',
-      targetId: tokenId,
-      request,
+  }
+
+  /**
+   * "Sign out everywhere else" on the website: every live `shiplua` sign-in of this person, in
+   * every studio. Only tokens the CLI created; tokens made for an AI tool by hand stay.
+   */
+  async revokeCliTokens(userId: string, request: RequestMeta): Promise<number> {
+    return this.db.$transaction(async (tx) => {
+      const now = this.clock();
+      const rows = await tx.agentToken.findMany({
+        where: {
+          userId,
+          revokedAt: null,
+          expiresAt: { gt: now },
+          OR: [{ label: CLI_TOKEN_LABEL }, { label: { startsWith: `${CLI_TOKEN_LABEL} · ` } }],
+        },
+        select: { id: true, orgId: true },
+      });
+      if (rows.length === 0) return 0;
+      await tx.agentToken.updateMany({
+        where: { id: { in: rows.map((row) => row.id) }, userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      for (const row of rows) {
+        await this.audit.record(
+          {
+            orgId: row.orgId,
+            actor: { type: 'USER', userId },
+            action: 'agent_token.revoked',
+            targetType: 'agent_token',
+            targetId: row.id,
+            metadata: { via: 'sign_out_others' },
+            request,
+          },
+          tx,
+        );
+      }
+      return rows.length;
     });
   }
 
