@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { moduleForAppPath } from './module-route';
+import { moduleBackPath, moduleForAppPath } from './module-route';
+
+describe('moduleBackPath', () => {
+  it('goes to the game overview from a game page', () => {
+    expect(moduleBackPath('/app/acme/experiences/p1/checklist')).toEqual({
+      path: '/experiences/p1',
+      label: 'Back to game overview',
+    });
+  });
+  it('goes to studio home from a studio page', () => {
+    expect(moduleBackPath('/app/acme/market/finder').path).toBe('');
+  });
+});
 
 describe('moduleForAppPath', () => {
   it('maps game pages and their sub-pages to the module', () => {

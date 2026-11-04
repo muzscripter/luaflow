@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { apiFetch } from './api';
+import { readRememberedModules, rememberModules } from './modules-memory';
 
 export const moduleKeys = {
   list: (orgId: string) => ['orgs', orgId, 'modules'] as const,
@@ -17,9 +18,13 @@ export const moduleKeys = {
 export function useStudioModules(orgId: string) {
   return useQuery({
     queryKey: moduleKeys.list(orgId),
-    queryFn: async () =>
-      (await apiFetch<{ items: StudioModuleStateDto[] }>(`/orgs/${orgId}/modules`)).items,
+    queryFn: async () => {
+      const { items } = await apiFetch<{ items: StudioModuleStateDto[] }>(`/orgs/${orgId}/modules`);
+      rememberModules(orgId, items);
+      return items;
+    },
     staleTime: 5 * 60_000,
+    placeholderData: () => readRememberedModules(orgId),
   });
 }
 
@@ -41,10 +46,14 @@ export function useSetStudioModule(orgId: string, csrfToken: string) {
         body: { enabled },
         csrfToken,
       }),
-    onSuccess: ({ module }) =>
-      client.setQueryData<StudioModuleStateDto[]>(moduleKeys.list(orgId), (items) =>
-        items?.map((item) => (item.id === module.id ? module : item)),
-      ),
+    onSuccess: ({ module }) => {
+      const next = client
+        .getQueryData<StudioModuleStateDto[]>(moduleKeys.list(orgId))
+        ?.map((item) => (item.id === module.id ? module : item));
+      if (!next) return;
+      client.setQueryData(moduleKeys.list(orgId), next);
+      rememberModules(orgId, next);
+    },
     onSettled: () => client.invalidateQueries({ queryKey: moduleKeys.list(orgId) }),
   });
 }
