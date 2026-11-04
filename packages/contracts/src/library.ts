@@ -103,7 +103,8 @@ export const NotificationPrefsSchema = z.object({
 });
 export type NotificationPrefsDto = z.infer<typeof NotificationPrefsSchema>;
 
-export const AgentToneSchema = z.enum(['CONCISE', 'BALANCED', 'DETAILED']);
+/** Answer style for this member. Only changes how the AI words answers, never tools or access. */
+export const AgentToneSchema = z.enum(['UNDERSTANDING', 'PROFESSIONAL', 'SCIENTIST', 'LEARNING']);
 export type AgentToneDto = z.infer<typeof AgentToneSchema>;
 
 /** "Your agent": how the member's assistant introduces itself and answers in this studio. */

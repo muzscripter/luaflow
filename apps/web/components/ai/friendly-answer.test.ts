@@ -15,6 +15,13 @@ describe('friendlyAnswerText', () => {
     expect(out).toBe('Try Hard pity next.');
   });
 
+  it('keeps ids as written in Scientist and hides them in the other styles', () => {
+    const text = 'Try playbook:pity-systems next.';
+    expect(friendlyAnswerText(text, [], 'SCIENTIST')).toBe(text);
+    expect(friendlyAnswerText(text, [], 'UNDERSTANDING')).not.toMatch(/playbook:/);
+    expect(friendlyAnswerText(text, [], 'PROFESSIONAL')).not.toMatch(/playbook:/);
+  });
+
   it('replaces checklist item ids with questions', () => {
     const out = friendlyAnswerText('You still need instant-spawn.', null);
     expect(out).toContain('spawn straight into the world');

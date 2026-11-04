@@ -216,6 +216,20 @@ const PLAYBOOK_FILL_RULE =
 const MEMORY_RULE =
   'Use the game memory in the message: do not suggest again what the team tried or decided against unless the numbers changed, and say when advice builds on a past decision. When the member states a decision, a result of something they tried, or something to avoid for this game, suggest remembering it with remember (one short sentence each, at most two per answer); a member keeps or removes it.';
 
+/** How the AI words answers for this member. Tools, citations and access stay the same. */
+export type AnswerStyle = 'UNDERSTANDING' | 'PROFESSIONAL' | 'SCIENTIST' | 'LEARNING';
+
+const ANSWER_STYLE_RULE: Record<AnswerStyle, string> = {
+  UNDERSTANDING:
+    'Answer style Understanding: use very simple words and short sentences, as for someone new to running a game. Lead with what matters in plain speech. Same tools and [n] citations. For playbook ideas write the idea title only, never raw playbook:<id> strings or other ids.',
+  PROFESSIONAL:
+    'Answer style Professional (default): concise and direct. Lead with the answer, then only what supports it.',
+  SCIENTIST:
+    'Answer style Scientist: give the numbers, confidence or provisional flags, which tool or metric they came from, and sources via [n]. Separate measured facts from interpretation. Keep the lead sentence short.',
+  LEARNING:
+    'Answer style Learning: give the answer, then teach why in clear steps so the member can reuse the reasoning. Same tools and [n] citations. For playbook ideas write the idea title only, never raw playbook:<id> strings or other ids.',
+};
+
 export interface ConversationPromptContext {
   orgName: string;
   role: string;
@@ -234,6 +248,8 @@ export interface ConversationPromptContext {
   memory?: GameMemoryLine[];
   /** Library docs the member attached to the new message. Titles are member data. */
   attachments?: { id: string; title: string; kind: string }[];
+  /** The member's saved answer style; default Professional. */
+  answerStyle?: AnswerStyle;
   /** Set when the member is chatting with one named Agent on the Agents page. */
   agent?: TeamPromptAgent;
   /** Other Agents this one may message with message_agent. Names and roles are member data. */
@@ -308,6 +324,7 @@ export function buildConversationPrompt(context: ConversationPromptContext): {
     `Tools you may read with: ${context.reads.join(', ') || 'none'}. At most ${context.caps.maxToolCalls} tool calls per answer. Answer the newest message; earlier messages and notes are background.`,
     propose,
     ...teamLines(context),
+    ANSWER_STYLE_RULE[context.answerStyle ?? 'PROFESSIONAL'],
     ...(context.extraRules ?? []),
     context.needsTitle
       ? 'This is the first answer: also give the conversation a title.'
