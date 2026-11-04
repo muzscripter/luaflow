@@ -30,6 +30,11 @@ const config: NextConfig = {
         destination: '/app/:org/experiences/:projectId/checklist',
         permanent: true,
       },
+      {
+        source: '/app/:org/experiences/:projectId/playbook/:path+',
+        destination: '/app/:org/experiences/:projectId/checklist/:path+',
+        permanent: true,
+      },
       { source: '/app/:org/brain', destination: '/app/:org/agents', permanent: true },
       { source: '/app/:org/assistant', destination: '/app/:org/agents', permanent: true },
       {

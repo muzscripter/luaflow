@@ -1362,8 +1362,8 @@ function playbookTools(playbook: McpPlaybook | undefined, options: ToolOptions):
   if (suggest) {
     tools.push({
       name: 'suggest_playbook_answers',
-      title: 'Suggest playbook answers',
-      description: `Fill in the checklist for a game as suggestions: for each question you have real evidence for (a tool result, the place's code, or what the member said), give the item id from get_playbook_check's unanswered list, YES, NO or NOT_A_FIT, and the evidence in one short sentence. Leave out anything you would be guessing. A member accepts or dismisses each one on the game's Checklist page; nothing counts before that, and answered questions are skipped.`,
+      title: 'Suggest checklist answers',
+      description: `Fill in a game's Checklist as suggestions: for each question you have real evidence for (a tool result, the place's code, or what the member said), give the item id from get_playbook_check's unanswered list, YES, NO or NOT_A_FIT, and the evidence in one short sentence. Leave out anything you would be guessing. A member accepts or dismisses each one on the game's Checklist page; nothing counts before that, and answered questions are skipped.`,
       input: SuggestPlaybookAnswersSchema.extend({ projectId: IdSchema }).strict(),
       action: 'project.notes',
       draft: true,

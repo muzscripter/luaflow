@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ONLINE_MS, pickOnline } from './ai-connection';
-import { requestStage } from './funnel-request';
+import { ONLINE_MS, isPluginOnly, pickOnline } from './ai-connection';
+import { assistantFoldedByDefault, requestStage } from './funnel-request';
 
 describe('funnel request progress', () => {
   const at = '2026-11-04T12:00:00Z';
@@ -69,5 +69,20 @@ describe('online AI tools', () => {
     expect(pickOnline([], [studio({ isMine: false })], 'p1', now)).toEqual(none);
     expect(pickOnline([], [studio({ lastUsedAt: stale })], 'p1', now)).toEqual(none);
     expect(pickOnline([], [studio({ project: { id: 'p2', name: 'X' } })], 'p1', now)).toEqual(none);
+  });
+
+  it('is plugin-only when the plugin is the only tool online', () => {
+    expect(isPluginOnly(pickOnline([], [studio({})], 'p1', now))).toBe(true);
+    expect(isPluginOnly(pickOnline([token({})], [studio({})], 'p1', now))).toBe(false);
+    expect(isPluginOnly(pickOnline([token({})], [], 'p1', now))).toBe(false);
+    expect(isPluginOnly(pickOnline([], [], 'p1', now))).toBe(false);
+  });
+});
+
+describe('funnel assistant fold default', () => {
+  it('starts folded on a narrow screen or once funnels are saved', () => {
+    expect(assistantFoldedByDefault(false, 0)).toBe(false);
+    expect(assistantFoldedByDefault(true, 0)).toBe(true);
+    expect(assistantFoldedByDefault(false, 2)).toBe(true);
   });
 });

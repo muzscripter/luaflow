@@ -2,7 +2,7 @@
 
 import { WEBSITE_REQUEST_SOURCE, type WorkSessionDto } from '@luaflow/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError, apiFetch } from './api';
 
 export type RequestStage = 'waiting' | 'working' | 'done' | 'stopped';
@@ -75,24 +75,43 @@ export function useCancelRequest(orgId: string, csrfToken: string | undefined) {
   });
 }
 
-/** The request this browser last sent for a game, so a reload keeps showing its progress. */
+/**
+ * Pure: whether the assistant panel starts folded. A phone-width screen or a game that already has
+ * saved funnels starts folded; a fold the person chose themselves wins (see `useFolded`).
+ */
+export function assistantFoldedByDefault(narrow: boolean, savedFunnels: number): boolean {
+  return narrow || savedFunnels > 0;
+}
+
+/**
+ * The request this browser last sent for a game, so a reload keeps showing its progress.
+ * `ready` turns true once storage has been read, so the page can wait instead of flashing the form.
+ */
 export function useRememberedRequest(storageKey: string) {
-  const [id, setId] = useState<string | null>(null);
+  const [state, setState] = useState<{ id: string | null; ready: boolean }>({
+    id: null,
+    ready: false,
+  });
   useEffect(() => {
+    let id: string | null = null;
     try {
-      setId(window.localStorage.getItem(storageKey));
+      id = window.localStorage.getItem(storageKey);
     } catch {
       // non-essential
     }
+    setState({ id, ready: true });
   }, [storageKey]);
-  const remember = (next: string | null) => {
-    setId(next);
-    try {
-      if (next) window.localStorage.setItem(storageKey, next);
-      else window.localStorage.removeItem(storageKey);
-    } catch {
-      // non-essential
-    }
-  };
-  return [id, remember] as const;
+  const remember = useCallback(
+    (next: string | null) => {
+      setState({ id: next, ready: true });
+      try {
+        if (next) window.localStorage.setItem(storageKey, next);
+        else window.localStorage.removeItem(storageKey);
+      } catch {
+        // non-essential
+      }
+    },
+    [storageKey],
+  );
+  return [state.id, remember, state.ready] as const;
 }

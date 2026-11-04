@@ -35,7 +35,7 @@ export function ConnectAiCard({
       icon: Bot,
       name: 'Claude Code, Codex or Cursor',
       text: 'Add the shipLua MCP server with a drafting token.',
-      link: { label: 'Settings › AI tools', href: href('/settings?tab=ai#ai-tools') },
+      link: null,
     },
     {
       icon: Plug,
@@ -60,10 +60,15 @@ export function ConnectAiCard({
           <li key={way.name} className="flex gap-2">
             <way.icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-fg-3" />
             <span className="min-w-0">
-              <span className="font-medium text-fg">{way.name}</span>: {way.text}{' '}
-              <Link href={way.link.href} className="underline underline-offset-2 hover:text-fg">
-                {way.link.label}
-              </Link>
+              <span className="font-medium text-fg">{way.name}</span>: {way.text}
+              {way.link ? (
+                <>
+                  {' '}
+                  <Link href={way.link.href} className="underline underline-offset-2 hover:text-fg">
+                    {way.link.label}
+                  </Link>
+                </>
+              ) : null}
             </span>
           </li>
         ))}
