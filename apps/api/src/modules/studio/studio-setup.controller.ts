@@ -27,6 +27,7 @@ import {
   type StudioFunnelSetupQuery,
   type ExperimentResultsDto,
 } from '@luaflow/contracts';
+import type { StudioModulesService } from '@luaflow/orgs';
 import type { ProjectsService } from '@luaflow/projects';
 import {
   PLUGIN_VERSION_HEADER,
@@ -48,6 +49,7 @@ import {
   PROJECTS,
   STUDIO,
   STUDIO_EXPERIMENTS,
+  STUDIO_MODULES_SERVICE,
 } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { buildSetupGuide, projectForUniverse, type GuideResult } from './setup-guide.js';
@@ -76,6 +78,7 @@ export class StudioSetupController {
     @Inject(LIVE_EVENTS) private readonly live: LiveEvents,
     @Inject(PROJECTS) private readonly projects: ProjectsService,
     @Inject(ANALYTICS_SDK) private readonly sdk: SdkService,
+    @Inject(STUDIO_MODULES_SERVICE) private readonly modules: StudioModulesService,
   ) {}
 
   private principal(request: FastifyRequest): Promise<StudioPrincipal> {
@@ -86,6 +89,13 @@ export class StudioSetupController {
         : undefined;
     const reported = request.headers[PLUGIN_VERSION_HEADER];
     return this.studio.authenticate(token, typeof reported === 'string' ? reported : undefined);
+  }
+
+  /** A/B test routes: refused with `module_disabled` while the studio has the module off. */
+  private async experimentsPrincipal(request: FastifyRequest): Promise<StudioPrincipal> {
+    const principal = await this.principal(request);
+    await this.modules.assertEnabled(principal.ctx.org.id, 'experiments');
+    return principal;
   }
 
   /**
@@ -223,7 +233,7 @@ export class StudioSetupController {
   async listExperiments(
     @Req() request: FastifyRequest,
   ): Promise<{ items: StudioExperimentSummaryDto[] }> {
-    const { ctx, project } = await this.principal(request);
+    const { ctx, project } = await this.experimentsPrincipal(request);
     const items = await this.experiments.list(ctx, project.id, { status: 'ALL' });
     return {
       items: items
@@ -249,7 +259,7 @@ export class StudioSetupController {
     @Body(new ZodValidationPipe(SaveExperimentRequestSchema)) body: SaveExperimentRequest,
     @Meta() meta: RequestMeta,
   ): Promise<{ experiment: StudioExperimentSummaryDto; dashboardUrl: string }> {
-    const principal = await this.principal(request);
+    const principal = await this.experimentsPrincipal(request);
     const { ctx, project } = principal;
     const item = await this.experiments.create(ctx, project.id, body, meta);
     this.live.publish(ctx.org.id, project.id, {
@@ -276,7 +286,7 @@ export class StudioSetupController {
     @Req() request: FastifyRequest,
     @Param(new ZodValidationPipe(StudioExperimentParamsSchema)) params: { experimentId: string },
   ): Promise<ExperimentResultsDto> {
-    const { ctx, project } = await this.principal(request);
+    const { ctx, project } = await this.experimentsPrincipal(request);
     return this.experiments.results(ctx, project.id, params.experimentId);
   }
 
@@ -295,7 +305,7 @@ export class StudioSetupController {
     body: { action: 'start' | 'stop' },
     @Meta() meta: RequestMeta,
   ): Promise<{ experiment: StudioExperimentSummaryDto }> {
-    const { ctx, project } = await this.principal(request);
+    const { ctx, project } = await this.experimentsPrincipal(request);
     const item = await this.experiments.transition(
       ctx,
       project.id,

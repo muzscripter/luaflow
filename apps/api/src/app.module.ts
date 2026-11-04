@@ -140,6 +140,7 @@ import {
 import { TurnstileCheck, turnstileHostnames } from './adapters/turnstile.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { GameAccessGuard } from './common/game-access.guard.js';
+import { ModuleGuard } from './common/module.guard.js';
 import { PolicyGuard } from './common/policy.guard.js';
 import { LiveEvents } from './common/live-events.js';
 import { SessionGuard } from './common/session.guard.js';
@@ -1158,6 +1159,7 @@ class CoreModule {
               }),
               experiences,
               workLog,
+              modules: new StudioModulesService(deps.db, audit, orgs),
             }),
         },
         {
@@ -1409,6 +1411,7 @@ class CoreModule {
                       deps.clock ? { clock: deps.clock } : {},
                     ),
                   }),
+                  modules: new StudioModulesService(deps.db, audit, orgs),
                 },
                 { appUrl: deps.config.appUrl },
               ),
@@ -1591,6 +1594,7 @@ export class AppModule {
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_GUARD, useClass: PolicyGuard },
         { provide: APP_GUARD, useClass: GameAccessGuard },
+        { provide: APP_GUARD, useClass: ModuleGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
     };

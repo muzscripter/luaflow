@@ -47,6 +47,7 @@ import {
   anthropicBriefWriter,
 } from '@luaflow/market';
 import { buildTools } from '@luaflow/mcp';
+import { StudioModulesService } from '@luaflow/orgs';
 import {
   createLogger,
   flushErrorReporting,
@@ -243,6 +244,7 @@ async function main() {
           sdk: new SdkService(db, policy, new AuditLogService(db)),
           feedback: new GameFeedbackService(db, policy, new AuditLogService(db)),
         }),
+        modules: new StudioModulesService(db, new AuditLogService(db), policy),
       },
       {
         appUrl: config.appUrl,

@@ -344,6 +344,9 @@ importers:
       '@luaflow/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@luaflow/orgs':
+        specifier: workspace:*
+        version: link:../../packages/orgs
       '@luaflow/projects':
         specifier: workspace:*
         version: link:../../packages/projects

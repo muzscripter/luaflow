@@ -3,8 +3,9 @@ import { IdSchema } from './common.js';
 
 /**
  * Modules: optional parts of shipLua a studio can turn off so its menus show only what it uses.
- * Turning one off hides its menu items for everyone in the studio; nothing is deleted, and
- * turning it back on brings everything back. Core pages (Home, games, analytics, tasks,
+ * Turning one off hides its menu items for everyone in the studio and the API stops serving its
+ * routes and AI tools (`module_disabled`); nothing is deleted, and turning it back on brings
+ * everything back. Game servers are not affected: the SDK keeps sending and resolving. Core pages (Home, games, analytics, tasks,
  * settings) are not modules and are always on.
  */
 export const STUDIO_MODULES = [
@@ -105,6 +106,9 @@ export type SetStudioModuleRequest = z.infer<typeof SetStudioModuleRequestSchema
 export const StudioModuleParamsSchema = z
   .object({ orgId: IdSchema, moduleId: StudioModuleIdSchema })
   .strict();
+
+/** The one message for a route or tool of a module the studio turned off (`module_disabled`). */
+export const MODULE_DISABLED_MESSAGE = 'This module is turned off for this studio.';
 
 /** Menu items hidden by the modules a studio turned off. */
 export function hiddenByModules(states: readonly StudioModuleStateDto[]): {

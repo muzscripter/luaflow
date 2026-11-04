@@ -2,6 +2,7 @@ import { AppError } from '@luaflow/contracts';
 import { AgentTokenService, type AgentPrincipal } from './agent-tokens.service.js';
 import { MCP_PROMPTS } from './prompts.js';
 import type { SaveSetupFunnelPort, SetupGuidePort } from './setup-tools.js';
+import type { McpModules } from './tool-modules.js';
 import {
   buildTools,
   toolInputSchema,
@@ -44,6 +45,8 @@ export interface McpServerOptions {
   saveSetupFunnel?: SaveSetupFunnelPort;
   /** The guided setup for a game; adds get_setup_guide when present. */
   setupGuide?: SetupGuidePort;
+  /** The studio's module switches; tools of a turned-off module refuse. */
+  modules?: McpModules;
 }
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'] as const;
@@ -105,6 +108,7 @@ export class McpServer {
         ...(options.team ? { team: options.team } : {}),
         ...(options.saveSetupFunnel ? { saveSetupFunnel: options.saveSetupFunnel } : {}),
         ...(options.setupGuide ? { setupGuide: options.setupGuide } : {}),
+        ...(options.modules ? { modules: options.modules } : {}),
       },
       { appUrl: options.appUrl },
     );

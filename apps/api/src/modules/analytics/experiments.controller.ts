@@ -19,6 +19,7 @@ import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { EXPERIMENTS, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -31,6 +32,7 @@ const saveBody = new ZodValidationPipe(SaveExperimentRequestSchema);
 type ProjectParams = { orgId: string; projectId: string };
 type ExperimentParams = ProjectParams & { experimentId: string };
 
+@RequiresModule('experiments')
 @Controller('orgs/:orgId/projects/:projectId/experiments')
 export class ExperimentsController {
   constructor(

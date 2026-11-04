@@ -15,6 +15,8 @@ export const ERROR_CODES = [
   /** Sign-in needs a human check (Cloudflare Turnstile) before the password is checked. */
   'challenge_required',
   'plan_limit_reached',
+  /** The studio turned off the module this route or tool belongs to (Modules page). */
+  'module_disabled',
   'provider_unavailable',
   'internal',
 ] as const;
@@ -54,6 +56,7 @@ export const HTTP_STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = Object.f
   csrf_failed: 403,
   forbidden: 403,
   mfa_required: 403,
+  module_disabled: 403,
   not_found: 404,
   conflict: 409,
   payload_too_large: 413,

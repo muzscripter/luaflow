@@ -24,6 +24,7 @@ import {
 } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS, REMOTE_CONFIGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -37,6 +38,7 @@ type ProjectParams = { orgId: string; projectId: string };
 type ConfigParams = ProjectParams & { configId: string };
 
 /** Every write publishes (`remote_config.publish`, human-only) and is versioned and audited. */
+@RequiresModule('experiments')
 @Controller('orgs/:orgId/projects/:projectId/configs')
 export class RemoteConfigsController {
   constructor(

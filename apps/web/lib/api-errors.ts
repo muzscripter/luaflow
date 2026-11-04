@@ -18,6 +18,7 @@ const CODE_FALLBACK: Record<ErrorCode, string> = {
   rate_limited: 'Too many requests. Wait a moment and try again.',
   challenge_required: 'Please confirm you are a person to continue.',
   plan_limit_reached: 'This plan’s limit is reached. Upgrade or wait for the period to reset.',
+  module_disabled: 'This module is turned off for this studio.',
   provider_unavailable: 'A connected service is unavailable. Try again shortly.',
   internal: 'Something went wrong on our side. Try again in a moment.',
 };
@@ -105,6 +106,8 @@ function titleFor(code: ErrorCode): string {
       return 'Slow down';
     case 'plan_limit_reached':
       return 'Plan limit reached';
+    case 'module_disabled':
+      return 'Module turned off';
     case 'provider_unavailable':
       return 'Service unavailable';
     case 'validation_failed':

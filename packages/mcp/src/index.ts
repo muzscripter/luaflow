@@ -43,6 +43,7 @@ export { MCP_PROMPTS, type McpPrompt } from './prompts.js';
 export { cliInstall, type SaveSetupFunnelPort, type SetupGuidePort } from './setup-tools.js';
 export { type McpDocs } from './doc-tools.js';
 export { UpdatePlanSchema } from './update-tools.js';
+export { TOOL_MODULES, type McpModules } from './tool-modules.js';
 export {
   PERIOD_SUMMARY_METRICS,
   assemblePeriodSummary,

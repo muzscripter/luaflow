@@ -105,6 +105,7 @@ import { diagnoseTool } from './diagnose-tools.js';
 import { experimentPlanningTools } from './experiment-tools.js';
 import { assemblePeriodSummary, periodSummaryQueries } from './period-summary.js';
 import { setupHelpTool } from './setup-help.js';
+import { withModuleCheck, type McpModules } from './tool-modules.js';
 import { setupTools, type SaveSetupFunnelPort, type SetupGuidePort } from './setup-tools.js';
 import { updateTools } from './update-tools.js';
 import { z } from 'zod';
@@ -329,6 +330,8 @@ export interface ToolDependencies {
   saveSetupFunnel?: SaveSetupFunnelPort;
   /** The guided setup for a game; adds get_setup_guide when present. */
   setupGuide?: SetupGuidePort;
+  /** The studio's module switches; tools of a turned-off module refuse (see TOOL_MODULES). */
+  modules?: McpModules;
 }
 
 export interface ToolOptions {
@@ -345,7 +348,7 @@ export const UNTRUSTED =
  * the only write is a draft that waits for a person.
  */
 export function buildTools(deps: ToolDependencies, options: ToolOptions): Tool[] {
-  return allTools(deps, options).map(withGameCheck);
+  return allTools(deps, options).map((tool) => withGameCheck(withModuleCheck(deps.modules, tool)));
 }
 
 /**

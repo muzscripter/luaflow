@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { AppError, ERROR_CODES, ErrorResponseSchema, HTTP_STATUS_BY_CODE } from './errors.js';
 import {
+  MODULE_DISABLED_MESSAGE,
   STUDIO_MODULES,
   hiddenByModules,
   moduleForGameSlug,
@@ -44,5 +46,16 @@ describe('studio modules', () => {
       for (const slug of m.gameSlugs) expect(moduleForGameSlug(slug)?.id).toBe(m.id);
       for (const path of m.studioPaths) expect(moduleForStudioPath(path)?.id).toBe(m.id);
     }
+  });
+
+  it('has a module_disabled error answered 403 with a plain message', () => {
+    expect(ERROR_CODES).toContain('module_disabled');
+    expect(HTTP_STATUS_BY_CODE.module_disabled).toBe(403);
+    const error = new AppError('module_disabled', MODULE_DISABLED_MESSAGE);
+    expect(error.message).toBe('This module is turned off for this studio.');
+    const body = ErrorResponseSchema.parse({
+      error: { code: error.code, message: error.message },
+    });
+    expect(body.error.code).toBe('module_disabled');
   });
 });
