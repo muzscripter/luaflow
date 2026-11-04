@@ -144,6 +144,9 @@ function SpecialistTile({
           </span>
           <span className="mt-0.5 line-clamp-2 block text-2xs text-fg-3">{toolkit.pitch}</span>
           {selected ? <span className="sr-only">Selected</span> : null}
+          {onPick && progress.status === 'pending' ? (
+            <span className="sr-only">Not started</span>
+          ) : null}
           {progress.toolsUsed.length > 0 ? (
             <span className="mt-1 block truncate text-2xs text-fg-3 tabular-nums">
               {progress.toolsUsed.join(' · ')}
