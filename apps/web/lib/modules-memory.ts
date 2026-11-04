@@ -20,8 +20,8 @@ export function parseRememberedModules(raw: string | null): StudioModuleStateDto
     const rows: unknown = JSON.parse(raw);
     if (!Array.isArray(rows)) return undefined;
     const items: StudioModuleStateDto[] = [];
-    for (const row of rows) {
-      const [id, enabled] = Array.isArray(row) ? row : [];
+    for (const row of rows as unknown[]) {
+      const [id, enabled]: unknown[] = Array.isArray(row) ? (row as unknown[]) : [];
       const known = STUDIO_MODULE_IDS.find((m) => m === id);
       if (!known || typeof enabled !== 'boolean') return undefined;
       items.push({ id: known, enabled, updatedAt: null });
