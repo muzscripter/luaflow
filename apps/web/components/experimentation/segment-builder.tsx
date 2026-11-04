@@ -12,6 +12,7 @@ import { QueryState } from '@/components/app/query-state';
 import { LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/field';
+import { CollapsiblePanel } from '@/components/ui/collapsible-panel';
 import { Panel, Skeleton } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toaster';
 import { formatDateTime, formatNumber, timeAgo } from '@/lib/format';
@@ -503,7 +504,10 @@ function OtherSegments({ projectId, currentId }: { projectId: string; currentId?
   if (segments.isPending) return <Skeleton className="h-24 w-full" />;
   if (others.length === 0) return null;
   return (
-    <Panel title={currentId ? 'Other segments' : 'Existing segments'}>
+    <CollapsiblePanel
+      foldKey={`lf:panel-folded:${org.id}:other-segments`}
+      title={currentId ? 'Other segments' : 'Existing segments'}
+    >
       <ul className="divide-y divide-line">
         {others.slice(0, 8).map((s) => (
           <li key={s.id} className="flex items-baseline justify-between gap-3 py-1.5 text-xs">
@@ -527,6 +531,6 @@ function OtherSegments({ projectId, currentId }: { projectId: string; currentId?
           All {others.length} segments
         </Link>
       ) : null}
-    </Panel>
+    </CollapsiblePanel>
   );
 }

@@ -15,3 +15,4 @@ export {
   type WorkWriter,
 } from './work-sessions.service.js';
 export { draftActions, draftRisk, mayAutoAccept, DECIDE_ACTION } from './approvals.js';
+export { FUNNEL_REQUEST_STEPS, funnelRequestWork } from './funnel-request.js';
