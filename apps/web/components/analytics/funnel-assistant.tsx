@@ -185,7 +185,8 @@ export function FunnelAssistant({
               </Button>
               {pluginOnly ? (
                 <p id={`${id}-plugin-only`} className="text-xs text-fg-3">
-                  Only the Studio plugin is online, which can’t take requests yet.
+                  Only the Studio plugin is online, which can’t take requests yet. Start the shiplua
+                  CLI or your AI tool to send.
                 </p>
               ) : null}
               {!canSend ? (
