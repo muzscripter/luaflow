@@ -30,7 +30,9 @@ export function WhatsNewCard() {
   const mark = useWhatsNewRead(csrfToken);
   const dismissKey = `lf:home-whats-new:${org.id}:${isoWeekKey(Date.now())}`;
   const [dismissed, setDismissed] = useState(() => safeStorage.getItem(dismissKey) === '1');
-  const shown = useMemo(() => pickRecentNotes(notes.data?.items ?? [], Date.now()), [notes.data]);
+  const picked = useMemo(() => pickRecentNotes(notes.data?.items ?? [], Date.now()), [notes.data]);
+  const shown = picked.notes;
+  const title = picked.thisWeek ? "What's new this week" : "What's new";
 
   if (dismissed) return null;
   if (notes.isError) {
@@ -52,7 +54,7 @@ export function WhatsNewCard() {
   const unread = shown.filter((item) => !item.read);
   return (
     <DashCard
-      title="What's new this week"
+      title={title}
       description="Recent changes in shipLua"
       actions={
         <>
