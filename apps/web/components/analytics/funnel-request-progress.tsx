@@ -21,6 +21,7 @@ export function FunnelRequestProgress({
   session,
   pluginOnly,
   cancelling,
+  cancelFailed,
   onCancel,
   onClear,
 }: {
@@ -28,6 +29,8 @@ export function FunnelRequestProgress({
   /** Only the Studio plugin is running, and it does not read requests yet. */
   pluginOnly: boolean;
   cancelling: boolean;
+  /** The last cancel did not go through. */
+  cancelFailed: boolean;
   onCancel: () => void;
   onClear: () => void;
 }) {
@@ -44,7 +47,7 @@ export function FunnelRequestProgress({
     <div className="space-y-3 rounded-lg bg-bg-subtle p-3.5 hairline" aria-live="polite">
       <p className="flex items-center gap-2 text-sm font-medium text-fg">
         <StatusDot
-          tone={stage === 'done' ? 'ok' : stage === 'stopped' ? 'idle' : 'accent'}
+          tone={stage === 'done' ? 'ok' : 'idle'}
           pulse={stage === 'waiting' || stage === 'working'}
         />
         <span className="min-w-0 break-words">{status}</span>
@@ -62,7 +65,7 @@ export function FunnelRequestProgress({
               In your AI tool or <code className="font-mono text-fg">shiplua chat</code>, say:
             </p>
           )}
-          <CopyBlock value={PICK_UP_PHRASE} label="what to say" />
+          <CopyBlock value={PICK_UP_PHRASE} label="What to say" />
         </div>
       ) : null}
       <ol className="space-y-1.5 text-xs">
@@ -93,10 +96,15 @@ export function FunnelRequestProgress({
           ))}
         </ul>
       ) : null}
+      {cancelFailed ? (
+        <p className="text-xs text-danger" role="alert">
+          Could not cancel the request.
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {stage === 'waiting' || stage === 'working' ? (
           <Button type="button" size="sm" variant="ghost" disabled={cancelling} onClick={onCancel}>
-            Cancel request
+            {cancelFailed ? 'Retry' : 'Cancel request'}
           </Button>
         ) : (
           <Button type="button" size="sm" variant="secondary" onClick={onClear}>

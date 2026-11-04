@@ -113,7 +113,7 @@ export const EXPERIENCE_SEARCH_KEYWORDS: Record<string, string[]> = {
   updates: ['update planner', 'planner', 'release'],
   valuation: ['value', 'worth', 'sell', 'devex', 'projection'],
   checklist: ['playbook', 'checklist', 'ideas', 'to do', 'done', 'not applicable'],
-  launch: ['launch', 'readiness', 'checklist', 'go live', 'release checklist'],
+  launch: ['launch', 'launch steps', 'readiness', 'go live', 'pre-launch'],
 };
 
 /** The label of the section a path is on, for the breadcrumb. */
