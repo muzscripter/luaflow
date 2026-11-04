@@ -36,3 +36,18 @@ export { GameMemoryService, type PromptMemory } from './game-memory.service.js';
 export { GameGoalsService } from './game-goals.service.js';
 export { listFixSignals } from './fix-signals.js';
 export { StoreService, type StoreServiceOptions } from './store.service.js';
+export {
+  HomeInsightsService,
+  type HomeInsightsMeter,
+  type HomeInsightsOptions,
+  type HomeInsightsOutcome,
+  type InsightWriter,
+} from './home-insights.service.js';
+export {
+  composeCards,
+  parseHomeInsightsAnswer,
+  selectCandidates,
+  templateWords,
+  type DailyFacts,
+  type InsightCandidate,
+} from './home-insights.js';

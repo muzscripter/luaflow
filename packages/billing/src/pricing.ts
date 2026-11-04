@@ -69,7 +69,13 @@ export function creditsFor(micros: number, markup: number): number {
 }
 
 export type MeterPurpose =
-  'agent_run' | 'conversation' | 'assistant_run' | 'ai_review' | 'ai_fix' | 'cli_chat';
+  | 'agent_run'
+  | 'conversation'
+  | 'assistant_run'
+  | 'ai_review'
+  | 'ai_fix'
+  | 'cli_chat'
+  | 'home_insights';
 
 /**
  * Credits held before a job starts. Each covers the job's step and token caps at Opus 5.5 rates;
@@ -83,6 +89,8 @@ export const HOLD_CREDITS: Record<MeterPurpose, number> = {
   ai_review: 80,
   ai_fix: 80,
   cli_chat: 30,
+  // One short call a day with a small output cap (HOME_INSIGHTS_*).
+  home_insights: 5,
 };
 
 export const PURPOSE_LABEL: Record<MeterPurpose, string> = {
@@ -92,4 +100,5 @@ export const PURPOSE_LABEL: Record<MeterPurpose, string> = {
   ai_review: 'AI code review',
   ai_fix: 'AI fix suggestions',
   cli_chat: 'shiplua chat',
+  home_insights: 'Daily Home insights',
 };

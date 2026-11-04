@@ -22,6 +22,7 @@ export const METER_PURPOSES = [
   'ai_review',
   'ai_fix',
   'cli_chat',
+  'home_insights',
 ] as const;
 export type MeterPurposeDto = (typeof METER_PURPOSES)[number];
 

@@ -33,6 +33,12 @@ export const JOBS = defineJobs({
     maxAttempts: 3,
     payload: z.object({ projectId: z.uuid() }).strict(),
   },
+  /** Writes one studio's insight cards for Home for one UTC day (one capped AI call at most). */
+  'insights.daily': {
+    queue: 'maintenance',
+    maxAttempts: 3,
+    payload: z.object({ day: z.iso.date() }).strict(),
+  },
   /** Runs one agent run: the step loop with gated tools, on the configured model. */
   'agent.run': {
     queue: 'assistant',

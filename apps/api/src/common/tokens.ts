@@ -30,6 +30,7 @@ export const AGENT_TOKENS = Symbol('AGENT_TOKENS');
 export const MCP = Symbol('MCP');
 export const AGENTS = Symbol('AGENTS');
 export const INSIGHTS = Symbol('INSIGHTS');
+export const HOME_INSIGHTS = Symbol('HOME_INSIGHTS');
 export const GAME_STORE = Symbol('GAME_STORE');
 export const PLAYBOOK = Symbol('PLAYBOOK');
 export const GAME_MEMORY = Symbol('GAME_MEMORY');

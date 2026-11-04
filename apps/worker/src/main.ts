@@ -22,6 +22,7 @@ import { ConnectionsService, createRobloxPort } from '@luaflow/connections';
 import {
   GameMemoryService,
   HealthService,
+  HomeInsightsService,
   InsightsService,
   PlaybookService,
 } from '@luaflow/health';
@@ -76,6 +77,8 @@ const RESEND_EVERY_MS = 2 * 60_000;
 const AGENT_TICK_MS = 5 * 60_000;
 /** How often stored Roblox metrics are checked for staleness; each metric has its own refresh age. */
 const INSIGHTS_TICK_MS = 60 * 60_000;
+/** How often studios are checked for today's Home insights; each gets one run per UTC day. */
+const HOME_INSIGHTS_TICK_MS = 60 * 60_000;
 /** How often experiences are checked for anomaly scans; each runs at most once per UTC day. */
 const ANOMALIES_TICK_MS = 6 * 60 * 60_000;
 // Market sampling: each tick spends at most its call budget, so load on Roblox stays flat.
@@ -198,6 +201,21 @@ async function main() {
       )
     : null;
   let marketBriefDay = '';
+  // Today's insights on Home: cards from each studio's stored data, worded by one capped call a
+  // day on the server's key and charged to the studio's credits; template words otherwise.
+  const homeInsights = new HomeInsightsService(db, workerCannotActForUsers, {
+    writer:
+      config.assistant.provider === 'anthropic' && config.assistant.apiKey
+        ? anthropicBriefWriter(config.assistant.apiKey, config.homeInsights.model)
+        : null,
+    dailyTokens: config.homeInsights.dailyTokens,
+    maxOutputTokens: config.homeInsights.maxOutputTokens,
+    hostedAi: async (tx, orgId) => {
+      const access = await credits.hostedModelAccess(tx, orgId);
+      return access.unrestricted || access.tiers.length > 0;
+    },
+    meter,
+  });
   logger.info({ market: config.site.marketSource }, 'market source');
   // Agent runs act for a member through the same services a person uses, so those services get a
   // real policy check here rather than the worker's blanket refusal.
@@ -265,7 +283,17 @@ async function main() {
   const runner = new JobRunner(
     db,
     JOBS,
-    handlers({ agents, anomalies, connections, assistant, health, insights, review, fixes }),
+    handlers({
+      agents,
+      anomalies,
+      connections,
+      assistant,
+      health,
+      homeInsights,
+      insights,
+      review,
+      fixes,
+    }),
     logger,
   );
   const workers = startQueueWorkers(connection, QUEUE_NAMES, runner, {
@@ -286,6 +314,11 @@ async function main() {
     'insights-tick',
     { every: INSIGHTS_TICK_MS },
     { name: 'insights-tick' },
+  );
+  await system.upsertJobScheduler(
+    'home-insights-tick',
+    { every: HOME_INSIGHTS_TICK_MS },
+    { name: 'home-insights-tick' },
   );
   await system.upsertJobScheduler(
     'anomalies-tick',
@@ -336,6 +369,16 @@ async function main() {
             .then(() => undefined),
         );
         if (queued > 0) logger.info({ queued }, 'anomaly scans queued');
+        return;
+      }
+      if (job.name === 'home-insights-tick') {
+        // One job_runs row per studio per UTC day: the idempotency key dedupes later ticks.
+        const queued = await homeInsights.due((orgId, day) =>
+          jobRuns
+            .enqueue(orgId, 'insights.daily', { day }, { idempotencyKey: `home-insights:${day}` })
+            .then(() => undefined),
+        );
+        if (queued > 0) logger.info({ queued }, 'home insights queued');
         return;
       }
       if (job.name === 'insights-tick') {

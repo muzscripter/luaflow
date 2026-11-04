@@ -21,6 +21,7 @@ export * from './work-sessions.js';
 export * from './conversations.js';
 export * from './answer-feedback.js';
 export * from './insights.js';
+export * from './home-insights.js';
 export * from './store.js';
 export * from './funding.js';
 export * from './playbook.js';

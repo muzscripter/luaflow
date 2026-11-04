@@ -205,6 +205,15 @@ const EnvSchema = z.object({
     .string()
     .regex(/^[a-z0-9.-]{3,64}$/)
     .default('claude-haiku-5-5'),
+  // Today's insights on Home: one call per studio per day on the server's ANTHROPIC_API_KEY,
+  // charged to the studio's credits. The per-studio daily token cap is hard (0 = template words
+  // only); the output cap bounds the one answer.
+  HOME_INSIGHTS_DAILY_TOKENS: z.coerce.number().int().min(0).max(100_000).default(6_000),
+  HOME_INSIGHTS_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(200).max(4_000).default(900),
+  HOME_INSIGHTS_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,64}$/)
+    .default('claude-haiku-5-5'),
 
   // Credits. With metering on, every hosted AI job holds studio credits before it starts and
   // is charged what the model measurably used. 1 credit = 1 cent of list cost × the markup.
@@ -406,6 +415,8 @@ export interface AppConfig {
     marketMegaAvg: number;
     marketBrief: { dailyTokens: number; maxOutputTokens: number; model: string };
   };
+  /** Today's insights on Home: per-studio daily cap for the one AI call (0 = template only). */
+  homeInsights: { dailyTokens: number; maxOutputTokens: number; model: string };
   billing: {
     /** Per-plan game and studio limits that replace the plan catalog's. */
     planLimitsOverride: Partial<
@@ -686,6 +697,11 @@ export function loadConfig(source: Record<string, string | undefined> = process.
         maxOutputTokens: env.MARKET_BRIEF_MAX_OUTPUT_TOKENS,
         model: env.MARKET_BRIEF_MODEL,
       },
+    },
+    homeInsights: {
+      dailyTokens: env.HOME_INSIGHTS_DAILY_TOKENS,
+      maxOutputTokens: env.HOME_INSIGHTS_MAX_OUTPUT_TOKENS,
+      model: env.HOME_INSIGHTS_MODEL,
     },
     billing: {
       planLimitsOverride: env.PLAN_LIMITS_OVERRIDE,
