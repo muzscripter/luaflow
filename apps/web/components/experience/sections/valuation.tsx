@@ -111,6 +111,7 @@ function ValuationBody() {
       <KpiRow label="Valuation" minTileWidth="11rem">
         <Kpi
           label="Estimated value range"
+          className="max-sm:col-span-full"
           value={`${usd(result.range.low)} – ${usd(result.range.high)}`}
           hint={`One year of “${basis?.label.toLowerCase() ?? 'flat'}” × ${low}–${high}`}
         />
@@ -148,8 +149,10 @@ function ValuationBody() {
                     <span className="ml-2 text-2xs text-fg-3">used for the range</span>
                   ) : null}
                 </td>
-                <td className="py-2 text-right tabular-nums">{robux(s.robux)}</td>
-                <td className="py-2 text-right tabular-nums">{usd(s.usd)}</td>
+                <td className="py-2 text-right tabular-nums whitespace-nowrap">{robux(s.robux)}</td>
+                <td className="py-2 pl-3 text-right tabular-nums whitespace-nowrap">
+                  {usd(s.usd)}
+                </td>
               </tr>
             ))}
           </tbody>

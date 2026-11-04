@@ -2,7 +2,7 @@
 
 import { ExperienceSettings } from '@/components/app/experience-settings';
 import { GamePeoplePanel } from '@/components/app/game-access';
-import { GameProfilePanel } from '@/components/app/studio-assistant';
+import { GameProfilePanel } from '@/components/app/game-profile-panel';
 import { useExperience } from '../experience-context';
 import { SectionPage } from '../section';
 
