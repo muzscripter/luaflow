@@ -4,6 +4,7 @@ import type {
   CreateFundingBudgetRequest,
   CreateFundingSpendRequest,
   FundingOverviewDto,
+  FundingRevenueDto,
   UpdateFundingBudgetRequest,
   UpdateFundingSpendRequest,
 } from '@luaflow/contracts';
@@ -20,6 +21,19 @@ export function useFundingOverview(orgId: string, projectId: string, enabled = t
     queryKey: fundingKeys.overview(orgId, projectId),
     queryFn: () => apiFetch<FundingOverviewDto>(`/orgs/${orgId}/projects/${projectId}/funding`),
     enabled,
+  });
+}
+
+/** Stored Roblox revenue for the Game Overview; works while Campaigns is turned off. */
+export function useProjectRevenue(orgId: string, projectId: string) {
+  return useQuery({
+    queryKey: ['orgs', orgId, 'projects', projectId, 'revenue'] as const,
+    queryFn: async () =>
+      (
+        await apiFetch<{ revenue: FundingRevenueDto }>(
+          `/orgs/${orgId}/projects/${projectId}/revenue`,
+        )
+      ).revenue,
   });
 }
 

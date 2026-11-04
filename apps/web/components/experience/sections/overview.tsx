@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/button';
 import { isActiveRun, useAgentRuns, useAgents } from '@/lib/agents';
 import { cn } from '@/lib/cn';
 import { useExperiments } from '@/lib/experimentation';
-import { useFundingOverview } from '@/lib/funding';
+import { useProjectRevenue } from '@/lib/funding';
+import { useStudioModules } from '@/lib/modules';
 import { useEvents, PHASE_LABEL } from '@/lib/liveops';
 import { useScheduled } from '@/lib/library';
 import { timeAgo } from '@/lib/format';
@@ -383,17 +384,22 @@ function ThumbnailExperimentsPanel() {
 function RevenueOverviewPanel() {
   const { org } = useOrg();
   const { project, href } = useExperience();
-  const funding = useFundingOverview(org.id, project.id);
-  const revenue = funding.data?.revenue;
+  const funding = useProjectRevenue(org.id, project.id);
+  const modules = useStudioModules(org.id);
+  // Link to Campaigns only while that module is on (shown until the list says otherwise).
+  const campaignsOn = !modules.data?.some((m) => m.id === 'campaigns' && !m.enabled);
+  const revenue = funding.data;
 
   return (
     <DashCard
       title="Revenue"
       description="Actual Roblox analytics — never estimated USD"
       actions={
-        <Link href={href('funding')} className="text-2xs text-fg-3 hover:text-fg">
-          Campaigns
-        </Link>
+        campaignsOn ? (
+          <Link href={href('funding')} className="text-2xs text-fg-3 hover:text-fg">
+            Campaigns
+          </Link>
+        ) : undefined
       }
     >
       {funding.isPending ? (
@@ -402,10 +408,16 @@ function RevenueOverviewPanel() {
         <InlineEmpty
           icon={Wallet}
           title="Revenue not loaded"
-          detail="Open Campaigns once analytics are connected."
+          detail={
+            campaignsOn
+              ? 'Open Campaigns once analytics are connected.'
+              : 'Connect analytics to see revenue here.'
+          }
           action={
             <Button asChild variant="secondary" size="sm">
-              <Link href={href('funding')}>Open Campaigns</Link>
+              <Link href={campaignsOn ? href('funding') : href('integration')}>
+                {campaignsOn ? 'Open Campaigns' : 'Check analytics'}
+              </Link>
             </Button>
           }
         />

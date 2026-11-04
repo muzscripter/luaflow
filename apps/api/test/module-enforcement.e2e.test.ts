@@ -153,6 +153,25 @@ describe('turned-off modules in the API', () => {
     }
   });
 
+  it('keeps Overview revenue reachable while Campaigns is off, without campaign data', async () => {
+    const s = await studio();
+    const url = `/v1/orgs/${s.orgId}/projects/${s.projectId}/revenue`;
+    await setModule(s, 'campaigns', false);
+    const res = await call(t, s.owner, 'GET', url);
+    expect(res.statusCode, res.body).toBe(200);
+    const body = res.json<{ revenue: { source: string } }>();
+    expect(body.revenue.source).toBe('roblox_analytics_daily_revenue');
+    expect(Object.keys(body)).toEqual(['revenue']);
+    expect(res.body).not.toMatch(/budgets|spend|allocated/);
+    // Campaign routes stay closed.
+    const game = `/v1/orgs/${s.orgId}/projects/${s.projectId}`;
+    expectOff(await call(t, s.owner, 'GET', `${game}/funding`), 'funding');
+    expectOff(await call(t, s.owner, 'POST', `${game}/funding/budgets`, {}), 'budgets');
+    const stranger = await signup(t);
+    await createOrg(t, stranger);
+    expect((await call(t, stranger, 'GET', url)).statusCode).toBe(404);
+  });
+
   it('refuses A/B test routes of the Studio plugin while experiments are off', async () => {
     const s = await studio();
     const token = await pairStudio(t, s.owner, s.orgId, s.projectId);
