@@ -142,7 +142,8 @@ export function AgentsSidebar({
                   aria-current={open.has(agent.id) ? 'true' : undefined}
                   className={cn(
                     'flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent',
-                    open.has(agent.id) && 'bg-surface-2',
+                    open.has(agent.id) &&
+                      'bg-surface-3 shadow-[inset_3px_0_0_var(--color-selected-ring)] hover:bg-surface-3',
                   )}
                 >
                   <AgentAvatar

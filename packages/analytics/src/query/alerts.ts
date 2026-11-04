@@ -66,6 +66,7 @@ function describe(anomaly: AlertAnomaly) {
       anomaly.expected !== 0 ? Math.round((1 - anomaly.value / anomaly.expected) * 100) : 0;
     return {
       impact,
+      decline: true,
       short: `${label} fell for a week`,
       line: `${label} averaged ${format(unit, anomaly.value)} over the last 7 days, down ${drop}% from ${format(
         unit,
@@ -82,6 +83,7 @@ function describe(anomaly: AlertAnomaly) {
       : '';
   return {
     impact,
+    decline: false,
     short: `${label} ${verb}`,
     line: `${label} ${verb} to ${format(unit, anomaly.value)}, against about ${format(
       unit,
@@ -118,10 +120,10 @@ export function buildAlerts(
     const first = group[0];
     if (!first) continue;
     const described = group.map(describe);
-    // Bad news first, then the rest.
-    const order = described
-      .map((d, i) => ({ d, i }))
-      .sort((a, b) => Number(b.d.impact === 'bad') - Number(a.d.impact === 'bad'));
+    // Bad news first (a week-long decline ahead of a single unusual day), then the rest.
+    const rank = (d: (typeof described)[number]) =>
+      Number(d.impact === 'bad') * 2 + Number(d.decline);
+    const order = described.map((d, i) => ({ d, i })).sort((a, b) => rank(b.d) - rank(a.d));
     const projectName = projects.get(first.projectId) ?? 'your game';
     const lead = order[0]?.d;
     if (!lead) continue;

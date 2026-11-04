@@ -35,6 +35,7 @@ import {
 import { MorningBrief } from '@/components/home/morning-brief';
 import { HomePins } from '@/components/home/home-pins';
 import { QuestionSection } from '@/components/home/question-section';
+import { WhatsNewCard } from '@/components/home/whats-new-card';
 import {
   ActivityFeed,
   Attention,
@@ -385,6 +386,7 @@ function Briefing({ data, projects }: { data: CommandCenterDto; projects: Projec
             {questions.slice(1)}
           </div>
         </MoreFold>
+        <WhatsNewCard />
       </PageBody>
     </>
   );

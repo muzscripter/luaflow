@@ -280,7 +280,8 @@ function ConversationGroup({
                     aria-current={item.id === selectedId ? 'true' : undefined}
                     className={cn(
                       'flex w-full gap-2.5 py-2.5 pr-9 pl-5 text-left transition-colors hover:bg-surface-2',
-                      item.id === selectedId && 'bg-surface-2',
+                      item.id === selectedId &&
+                        'bg-surface-3 shadow-[inset_3px_0_0_var(--color-selected-ring)] hover:bg-surface-3',
                     )}
                   >
                     <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-3 hairline">

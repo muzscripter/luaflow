@@ -34,6 +34,19 @@ describe('recently-viewed', () => {
     expect(list.map((e) => e.path)).toEqual(['/tasks', '/liveops']);
   });
 
+  it('never lists a redirect-only old link, new or already stored', () => {
+    pushRecent('org', '/experiences/g1/distributions', 'distributions');
+    expect(listRecent('org')).toEqual([]);
+    store.set(
+      'shiplua:recent:org',
+      JSON.stringify([
+        { path: '/experiences/g1/distributions', label: 'distributions', at: 1 },
+        { path: '/experiences/g1/explore', label: 'Explore', at: 2 },
+      ]),
+    );
+    expect(listRecent('org').map((e) => e.path)).toEqual(['/experiences/g1/explore']);
+  });
+
   it('caps at eight entries', () => {
     for (let i = 0; i < 12; i += 1) {
       pushRecent('org', `/p/${i}`, `Page ${i}`);

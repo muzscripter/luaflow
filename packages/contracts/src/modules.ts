@@ -61,7 +61,7 @@ export const STUDIO_MODULES = [
     name: 'Playbook',
     summary: 'Proven Roblox design ideas checked against each game, with pricing and pity tools.',
     group: 'Build',
-    gameSlugs: ['playbook'],
+    gameSlugs: ['playbook', 'checklist'],
     studioPaths: [],
   },
   {
@@ -120,4 +120,14 @@ export function hiddenByModules(states: readonly StudioModuleStateDto[]): {
     for (const path of module.studioPaths) studioPaths.add(path);
   }
   return { gameSlugs, studioPaths };
+}
+
+/** The module that owns a game page (its URL segment after the game id), if any. */
+export function moduleForGameSlug(slug: string): (typeof STUDIO_MODULES)[number] | undefined {
+  return STUDIO_MODULES.find((m) => (m.gameSlugs as readonly string[]).includes(slug));
+}
+
+/** The module that owns a studio-level page (its path under the studio, e.g. `/market`). */
+export function moduleForStudioPath(path: string): (typeof STUDIO_MODULES)[number] | undefined {
+  return STUDIO_MODULES.find((m) => (m.studioPaths as readonly string[]).includes(path));
 }

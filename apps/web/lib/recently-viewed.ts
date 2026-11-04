@@ -5,6 +5,13 @@
 
 const MAX = 8;
 
+/** Old links that only redirect (Player spread lives in Explore). Never listed, even if stored. */
+const REDIRECT_ONLY = [/^\/experiences\/[^/]+\/distributions$/];
+
+function listable(path: string): boolean {
+  return !REDIRECT_ONLY.some((pattern) => pattern.test(path));
+}
+
 export interface RecentEntry {
   path: string;
   label: string;
@@ -29,7 +36,8 @@ function read(orgId: string): RecentEntry[] {
           typeof item === 'object' &&
           typeof (item as RecentEntry).path === 'string' &&
           typeof (item as RecentEntry).label === 'string' &&
-          typeof (item as RecentEntry).at === 'number',
+          typeof (item as RecentEntry).at === 'number' &&
+          listable((item as RecentEntry).path),
       )
       .slice(0, MAX);
   } catch {
@@ -50,7 +58,7 @@ function write(orgId: string, entries: RecentEntry[]): void {
 /** Record a visit. Skips the studio root Home spam and identical consecutive paths. */
 export function pushRecent(orgId: string, path: string, label: string): RecentEntry[] {
   const clean = path.replace(/\/$/, '') || '';
-  if (!clean || clean === '') return read(orgId);
+  if (!clean || !listable(clean)) return read(orgId);
   const entries = read(orgId).filter((entry) => entry.path !== clean);
   entries.unshift({ path: clean, label: label.trim() || clean, at: Date.now() });
   write(orgId, entries);
