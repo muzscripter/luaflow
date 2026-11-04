@@ -5,15 +5,21 @@ const DAY_MS = 86_400_000;
 /**
  * The notes to show on Home: those from the last 7 days, newest first, at most `max`. When none
  * is that recent, the latest `max` instead, so the card is never empty while notes exist.
+ * `thisWeek` is false when that fallback was used, so the card can title it accordingly.
  */
-export function pickRecentNotes(items: WhatsNewItem[], now: number, max = 3): WhatsNewItem[] {
+export function pickRecentNotes(
+  items: WhatsNewItem[],
+  now: number,
+  max = 3,
+): { notes: WhatsNewItem[]; thisWeek: boolean } {
   const sorted = [...items].sort((a, b) => b.date.localeCompare(a.date));
   const cutoff = now - 7 * DAY_MS;
   const recent = sorted.filter((item) => {
     const at = Date.parse(`${item.date}T00:00:00Z`);
     return Number.isFinite(at) && at >= cutoff;
   });
-  return (recent.length > 0 ? recent : sorted).slice(0, max);
+  const thisWeek = recent.length > 0;
+  return { notes: (thisWeek ? recent : sorted).slice(0, max), thisWeek };
 }
 
 /** ISO 8601 week of a moment, like `2026-W45`, so a dismissal lasts until the week turns. */
