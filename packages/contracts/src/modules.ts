@@ -61,7 +61,7 @@ export const STUDIO_MODULES = [
     name: 'Playbook',
     summary: 'Proven Roblox design ideas checked against each game, with pricing and pity tools.',
     group: 'Build',
-    gameSlugs: ['playbook'],
+    gameSlugs: ['playbook', 'checklist'],
     studioPaths: [],
   },
   {

@@ -7,6 +7,7 @@ describe('moduleForAppPath', () => {
     expect(moduleForAppPath('/app/acme/experiences/p1/experiments/new')?.id).toBe('experiments');
     expect(moduleForAppPath('/app/acme/experiences/p1/configs/c1')?.id).toBe('experiments');
     expect(moduleForAppPath('/app/acme/experiences/p1/valuation')?.id).toBe('valuation');
+    expect(moduleForAppPath('/app/acme/experiences/p1/checklist')?.id).toBe('playbook');
   });
 
   it('maps studio pages and their sub-pages', () => {

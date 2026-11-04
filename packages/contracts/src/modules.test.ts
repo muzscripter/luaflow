@@ -30,6 +30,8 @@ describe('studio modules', () => {
     expect(moduleForGameSlug('experiments')?.id).toBe('experiments');
     expect(moduleForGameSlug('configs')?.id).toBe('experiments');
     expect(moduleForGameSlug('funding')?.id).toBe('campaigns');
+    expect(moduleForGameSlug('checklist')?.id).toBe('playbook');
+    expect(moduleForGameSlug('playbook')?.id).toBe('playbook');
     expect(moduleForGameSlug('health')).toBeUndefined();
     expect(moduleForGameSlug('')).toBeUndefined();
     expect(moduleForStudioPath('/market')?.id).toBe('market');
