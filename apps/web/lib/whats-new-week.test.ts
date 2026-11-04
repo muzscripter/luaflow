@@ -17,24 +17,20 @@ const NOW = Date.parse('2026-11-04T12:00:00Z');
 describe('pickRecentNotes', () => {
   it('keeps notes from the last 7 days, newest first, at most 3', () => {
     const items = ['2026-10-20', '2026-11-03', '2026-10-29', '2026-11-01', '2026-11-04'].map(note);
-    expect(pickRecentNotes(items, NOW).map((i) => i.date)).toEqual([
-      '2026-11-04',
-      '2026-11-03',
-      '2026-11-01',
-    ]);
+    const picked = pickRecentNotes(items, NOW);
+    expect(picked.notes.map((i) => i.date)).toEqual(['2026-11-04', '2026-11-03', '2026-11-01']);
+    expect(picked.thisWeek).toBe(true);
   });
 
   it('falls back to the latest 3 when nothing is recent', () => {
     const items = ['2026-09-01', '2026-10-10', '2026-10-01', '2026-08-01'].map(note);
-    expect(pickRecentNotes(items, NOW).map((i) => i.date)).toEqual([
-      '2026-10-10',
-      '2026-10-01',
-      '2026-09-01',
-    ]);
+    const picked = pickRecentNotes(items, NOW);
+    expect(picked.notes.map((i) => i.date)).toEqual(['2026-10-10', '2026-10-01', '2026-09-01']);
+    expect(picked.thisWeek).toBe(false);
   });
 
   it('returns nothing when there are no notes', () => {
-    expect(pickRecentNotes([], NOW)).toEqual([]);
+    expect(pickRecentNotes([], NOW)).toEqual({ notes: [], thisWeek: false });
   });
 });
 
