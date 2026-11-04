@@ -258,7 +258,7 @@ function DistributionView({
   return (
     <div className="space-y-4">
       <KpiRow
-        label="Distribution"
+        label="Player spread"
         minTileWidth="7rem"
         footer={
           <>
