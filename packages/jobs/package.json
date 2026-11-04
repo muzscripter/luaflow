@@ -19,6 +19,7 @@
   "dependencies": {
     "@luaflow/contracts": "workspace:*",
     "@luaflow/db": "workspace:*",
+    "@luaflow/observability": "workspace:*",
     "@luaflow/security": "workspace:*",
     "bullmq": "6.3.12",
     "ioredis": "6.0.0",
