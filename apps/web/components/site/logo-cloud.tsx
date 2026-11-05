@@ -1,9 +1,12 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AgentCardGrid } from '@/components/site/agent-card-grid';
 import { BlurFade } from '@/components/site/fx/blur-fade';
 
 /*
  * "Works with" logo cloud: the tools shipLua actually connects to today, under a slow spotlight
- * sweep. Only shipped integrations belong here; GitHub stays off until the push audits exist.
+ * sweep, then the coding agents (Claude Code, Codex, Cursor) as cards in their brand colours.
+ * Only shipped integrations belong here; GitHub stays off until the push audits exist.
  */
 
 type Tool = { name: string; mark: ReactNode };
@@ -27,9 +30,6 @@ function Mark({ src, label, wide = false }: { src: string; label: string; wide?:
 const TOOLS: Tool[] = [
   { name: 'Roblox', mark: <Mark src="/logos/roblox.svg" label="Roblox" wide /> },
   { name: 'Rojo', mark: <span className="font-mono tracking-tight">rojo</span> },
-  { name: 'Claude', mark: <Mark src="/logos/claude.svg" label="Claude" /> },
-  { name: 'Codex', mark: <Mark src="/logos/openai.svg" label="Codex" /> },
-  { name: 'Cursor', mark: <Mark src="/logos/cursor.svg" label="Cursor" /> },
 ];
 
 export function LogoCloud() {
@@ -54,6 +54,14 @@ export function LogoCloud() {
           ))}
         </ul>
       </div>
+      <AgentCardGrid className="mt-10" />
+      <p className="mt-6 text-center text-xs text-fg-3">
+        Claude Code, Codex and Cursor connect through the shipLua MCP server. See{' '}
+        <Link href="/docs/ai-tools" className="text-fg-2 underline underline-offset-4">
+          AI, MCP and editors
+        </Link>
+        .
+      </p>
     </section>
   );
 }
