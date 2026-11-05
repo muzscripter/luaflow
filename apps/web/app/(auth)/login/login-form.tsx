@@ -151,7 +151,10 @@ export function LoginForm() {
           label="Password"
           htmlFor="password"
           hint={
-            <Link href="/forgot-password" className="hover:text-fg">
+            <Link
+              href="/forgot-password"
+              className="text-fg-3 underline underline-offset-4 hover:text-fg"
+            >
               Forgot your password?
             </Link>
           }
