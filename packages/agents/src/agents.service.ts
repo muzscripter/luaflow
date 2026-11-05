@@ -71,7 +71,13 @@ import { contextWindowFor } from './context-window.js';
 import { CONVERSATION_FINISH_TOOL_SPEC, type AgentModel } from './model-port.js';
 import { ModelRoster } from './model-roster.js';
 import { planAllowsModel, type HostedModelAccess } from './model-access.js';
-import { buildConversationPrompt, buildPrompt, type GameMemoryLine, FACTS_RULE } from './prompt.js';
+import {
+  buildConversationPrompt,
+  buildPrompt,
+  type AnswerStyle,
+  type GameMemoryLine,
+  FACTS_RULE,
+} from './prompt.js';
 import {
   STOPPED_MESSAGE,
   clip,
@@ -432,6 +438,18 @@ export class AgentsService {
     );
     const model = row?.defaultModel ?? null;
     return model && this.roster.allows(model) ? model : null;
+  }
+
+  /** How this member wants answers worded (wording only; never tools or permissions). */
+  private async memberAnswerStyle(ctx: MembershipContext): Promise<AnswerStyle> {
+    const orgId = ctx.org.id;
+    const row = await withTenant(this.db, orgId, (tx) =>
+      tx.memberPreference.findUnique({
+        where: { orgId_userId: { orgId, userId: ctx.membership.userId } },
+        select: { agentTone: true },
+      }),
+    );
+    return row?.agentTone ?? 'PROFESSIONAL';
   }
 
   // ───────────── Agents ─────────────
@@ -1046,6 +1064,7 @@ export class AgentsService {
         : Promise.resolve(null),
       this.board.feedbackSummary(orgId),
     ]);
+    const answerStyle = turn ? await this.memberAnswerStyle(ctx) : null;
     const prompt = turn
       ? buildConversationPrompt({
           orgName: org.name,
@@ -1065,6 +1084,7 @@ export class AgentsService {
           feedback,
           extraRules,
           attachments: turn.attachments,
+          ...(answerStyle ? { answerStyle } : {}),
           ...(agent
             ? {
                 agent: {

@@ -1,7 +1,8 @@
 'use client';
 
 import type { CitedSourceDto, ConversationRunDto, DocLinkDto } from '@luaflow/contracts';
-import { useOrg } from '@/components/app/org-context';
+import { useOrg, useOrgOptional } from '@/components/app/org-context';
+import { usePreferences } from '@/lib/library';
 import { DocCard } from '@/components/library/doc-card';
 import { AnswerMarkdown, chartSlots } from './answer-markdown';
 import { KIND_LABEL, sourceHref } from './citation-meta';
@@ -22,7 +23,10 @@ export function AnswerText({
   sources: (CitedSourceDto | null)[] | null;
   run?: ConversationRunDto | null;
 }) {
-  const friendly = friendlyAnswerText(text, sources);
+  // Outside an org layout there is no member style: fall back to the default wording.
+  const org = useOrgOptional()?.org ?? null;
+  const style = usePreferences(org?.id ?? null).data?.agent.tone ?? null;
+  const friendly = friendlyAnswerText(text, sources, style);
   return <AnswerMarkdown text={friendly} sources={sources} charts={chartSlots(run)} />;
 }
 

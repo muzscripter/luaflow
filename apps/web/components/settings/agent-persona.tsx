@@ -16,9 +16,10 @@ import { usePreferences, useUpdatePreferences } from '@/lib/library';
 import { useProjects } from '@/lib/queries';
 
 const TONES: { value: AgentToneDto; label: string; description: string }[] = [
-  { value: 'CONCISE', label: 'Short', description: 'The answer first, a few lines at most.' },
-  { value: 'BALANCED', label: 'Balanced', description: 'The answer, then the reasons.' },
-  { value: 'DETAILED', label: 'Thorough', description: 'Walks through steps and trade-offs.' },
+  { value: 'UNDERSTANDING', label: 'Understanding', description: 'Very simple words, no jargon.' },
+  { value: 'PROFESSIONAL', label: 'Professional', description: 'Short and direct. The default.' },
+  { value: 'SCIENTIST', label: 'Scientist', description: 'Numbers, confidence and sources.' },
+  { value: 'LEARNING', label: 'Learning', description: 'The answer, then why, step by step.' },
 ];
 
 /**
@@ -87,7 +88,7 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
           />
         </Field>
         <Field
-          label="Usual experience"
+          label="Default game"
           htmlFor="agent-project"
           hint="What it assumes you mean when you don't say."
           error={fieldErrors.projectId}
@@ -108,8 +109,11 @@ function PersonaForm({ agent }: { agent: AgentPersonaDto }) {
         </Field>
       </div>
       <fieldset>
-        <legend className="text-xs font-medium text-fg-2">How it answers</legend>
-        <div role="radiogroup" className="mt-1.5 grid gap-2 sm:grid-cols-3">
+        <legend className="text-xs font-medium text-fg-2">Answer style</legend>
+        <p className="mt-0.5 text-xs text-fg-3">
+          Only changes the wording. The data, sources and what it may do stay the same.
+        </p>
+        <div role="radiogroup" className="mt-1.5 grid gap-2 sm:grid-cols-2">
           {TONES.map((option) => (
             <button
               key={option.value}

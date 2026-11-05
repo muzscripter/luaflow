@@ -1,4 +1,4 @@
-import type { CitedSourceDto } from '@luaflow/contracts';
+import type { AgentToneDto, CitedSourceDto } from '@luaflow/contracts';
 import { GAME_TRAITS, PLAYBOOK_CHECKLIST } from '@luaflow/playbook';
 
 const PLAYBOOK_REF = /\bplaybook:[a-z0-9-]{1,70}\b/g;
@@ -27,11 +27,14 @@ function friendlyChecklistIds(text: string): string {
 
 /**
  * Hides raw playbook:<id> and checklist item ids in member-facing answer text when we know a label.
+ * Scientist keeps ids as written, so a figure can be traced; every other style hides them.
  */
 export function friendlyAnswerText(
   text: string,
   sources: (CitedSourceDto | null)[] | null,
+  style: AgentToneDto | null = null,
 ): string {
+  if (style === 'SCIENTIST') return text;
   const byRef = new Map(
     (sources ?? [])
       .filter((s): s is CitedSourceDto => s !== null && s.kind === 'playbook')

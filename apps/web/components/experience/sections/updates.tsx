@@ -27,7 +27,7 @@ const PLAN =
 const CONFIDENCE_LABEL: Record<UpdateTimingDto['confidence'], string> = {
   measured: 'Measured',
   thin: 'Thin data',
-  none: 'General default',
+  none: 'Not measured',
 };
 
 /**

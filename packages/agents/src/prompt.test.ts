@@ -83,6 +83,19 @@ describe('buildConversationPrompt', () => {
   });
 });
 
+describe('answer style', () => {
+  it('words the answer per style without touching the shared rules', () => {
+    const understanding = buildConversationPrompt({ ...base, answerStyle: 'UNDERSTANDING' });
+    const scientist = buildConversationPrompt({ ...base, answerStyle: 'SCIENTIST' });
+    const none = buildConversationPrompt(base);
+    expect(understanding.shared).toBe(scientist.shared);
+    expect(understanding.system).toMatch(/Answer style Understanding/);
+    expect(understanding.system).toMatch(/never raw playbook:<id>/);
+    expect(scientist.system).toMatch(/Answer style Scientist/);
+    expect(none.system).toMatch(/Answer style Professional/);
+  });
+});
+
 describe('buildPrompt', () => {
   it('gives agent runs the same fallback rule', () => {
     const { shared, system } = buildPrompt({

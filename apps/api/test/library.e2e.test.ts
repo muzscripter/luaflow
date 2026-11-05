@@ -200,16 +200,29 @@ describe('library, search, scheduled and preferences', () => {
       agent: {
         name: 'Scout',
         instructions: 'Answer in bullet points.',
-        tone: 'CONCISE',
+        tone: 'SCIENTIST',
         projectId: project.id,
       },
     });
     expect(agent.statusCode, agent.body).toBe(200);
     expect(agent.json()).toMatchObject({
       preferences: {
-        agent: { name: 'Scout', tone: 'CONCISE', project: { id: project.id, name: 'Tower Run' } },
+        agent: { name: 'Scout', tone: 'SCIENTIST', project: { id: project.id, name: 'Tower Run' } },
       },
     });
+    const oldStyle = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { tone: 'CONCISE' },
+    });
+    expect(oldStyle.statusCode, oldStyle.body).toBe(200);
+    expect(oldStyle.json()).toMatchObject({ preferences: { agent: { tone: 'PROFESSIONAL' } } });
+    const oldDetailed = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { tone: 'DETAILED' },
+    });
+    expect(oldDetailed.json()).toMatchObject({ preferences: { agent: { tone: 'LEARNING' } } });
+    const unknownStyle = await call(t, owner, 'PATCH', `/v1/orgs/${orgId}/me/preferences`, {
+      agent: { tone: 'SHOUTING' },
+    });
+    expect(unknownStyle.statusCode).toBe(400);
     const otherOrg = await createOrg(t, other);
     const foreign = (
       await call(t, other, 'POST', `/v1/orgs/${otherOrg}/projects`, { name: 'Theirs' })
