@@ -47,7 +47,7 @@ import { showSetupSteps } from './setup-checklist';
 import { openNewTask } from '@/components/work/new-task-dialog';
 import { GameContextMenu } from './game-context-menu';
 import { GameIcon } from '@/components/experience/game-icon';
-import { EXPERIENCE_NAV, type ExperienceNavItem } from '@/components/experience/nav';
+import { EXPERIENCE_NAV, splitGameNav, type ExperienceNavItem } from '@/components/experience/nav';
 import { Kbd } from '@/components/ui/misc';
 import { clearPendingBetaCode } from '@/components/auth/beta-code-field';
 import { apiFetch } from '@/lib/api';
@@ -184,13 +184,19 @@ function Group({
   label,
   rail,
   children,
+  defaultFolded = false,
+  forceOpen = false,
 }: {
   id: string;
   label: string;
   rail: boolean;
   children: ReactNode;
+  defaultFolded?: boolean;
+  /** Keeps the group open while the current page is inside it. */
+  forceOpen?: boolean;
 }) {
-  const [folded, toggle] = useFolded(`lf:nav-folded:${id}`);
+  const [storedFolded, toggle] = useFolded(`lf:nav-folded:${id}`, defaultFolded);
+  const folded = storedFolded && !forceOpen;
   if (rail) {
     return (
       <div role="group" aria-label={label} className="mt-2 border-t border-line pt-2">
@@ -391,10 +397,24 @@ function GameNav({
   const project = useProjects(org.id).data?.find((p) => p.id === game.projectId);
   const current = game.section === 'audits' ? 'reviews' : game.section;
   const hidden = useHiddenByModules(org.id).gameSlugs;
-  const groups = EXPERIENCE_NAV.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !hidden.has(item.slug)),
-  })).filter((group) => group.items.length > 0);
+  const { main, more } = splitGameNav(
+    EXPERIENCE_NAV.flatMap((group) => group.items).filter((item) => !hidden.has(item.slug)),
+  );
+  const link = (item: ExperienceNavItem) => {
+    const active = item.slug === current;
+    return (
+      <li key={item.slug || 'home'}>
+        <SideLink
+          href={item.slug ? `${game.base}/${item.slug}` : game.base}
+          label={item.label}
+          icon={navIcon(item.icon, active)}
+          active={active}
+          rail={rail}
+          onNavigate={onNavigate}
+        />
+      </li>
+    );
+  };
   const icon = project ? (
     <GameIcon project={project} className={'size-6 rounded-md text-2xs'} />
   ) : (
@@ -442,25 +462,20 @@ function GameNav({
           )}
         </li>
       </ul>
-      {groups.map((group) => (
-        <Group key={group.label} id={`game:${group.label}`} label={group.label} rail={rail}>
-          {group.items.map((item: ExperienceNavItem) => {
-            const active = item.slug === current;
-            return (
-              <li key={item.slug || 'home'}>
-                <SideLink
-                  href={item.slug ? `${game.base}/${item.slug}` : game.base}
-                  label={item.label}
-                  icon={navIcon(item.icon, active)}
-                  active={active}
-                  rail={rail}
-                  onNavigate={onNavigate}
-                />
-              </li>
-            );
-          })}
+      <ul className={cn('mt-2 space-y-px', rail && 'flex flex-col items-center gap-px space-y-0')}>
+        {main.map(link)}
+      </ul>
+      {more.length > 0 ? (
+        <Group
+          id="game:More"
+          label="More"
+          rail={rail}
+          defaultFolded
+          forceOpen={more.some((item) => item.slug === current)}
+        >
+          {more.map(link)}
         </Group>
-      ))}
+      ) : null}
     </nav>
   );
 }

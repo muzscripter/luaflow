@@ -71,11 +71,13 @@ export function PercentileBar({
           />
         ) : null}
       </div>
-      <p className="mt-1 text-2xs text-fg-3 tabular-nums">
-        Median {format(median)}
-        {strong !== null && strong !== undefined
-          ? ` · ${strongEndLabel(better)} ${format(strong)}`
-          : ''}
+      <p className="mt-1 flex flex-wrap gap-x-2 text-2xs text-fg-3 tabular-nums">
+        <span className="whitespace-nowrap">Median {format(median)}</span>
+        {strong !== null && strong !== undefined ? (
+          <span className="whitespace-nowrap">
+            {strongEndLabel(better)} {format(strong)}
+          </span>
+        ) : null}
       </p>
     </div>
   );
