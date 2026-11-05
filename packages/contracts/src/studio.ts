@@ -136,6 +136,10 @@ export type StudioPreferencesDto = z.infer<typeof StudioPreferencesSchema>;
 export const UpdateStudioPreferencesSchema = z.object({ autoSwitch: z.boolean() }).strict();
 export type UpdateStudioPreferences = z.infer<typeof UpdateStudioPreferencesSchema>;
 
+/** `mine=1` lists only the caller's own plugin sign-ins, applied before the list is capped. */
+export const StudioTokenListQuerySchema = z.object({ mine: z.literal('1').optional() }).strict();
+export type StudioTokenListQuery = z.infer<typeof StudioTokenListQuerySchema>;
+
 export const StudioTokenParamsSchema = z.object({ orgId: IdSchema, tokenId: IdSchema }).strict();
 
 /** Scripts and remotes read by the plugin from the open place. */

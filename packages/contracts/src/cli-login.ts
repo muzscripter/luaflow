@@ -8,6 +8,14 @@ import { StudioUserCodeSchema } from './studio.js';
  * for one studio, the same kind Settings › AI tools creates, revocable there.
  */
 
+/** Every token a CLI sign-in creates starts with this label, so Settings can tell them apart. */
+export const CLI_TOKEN_LABEL = 'shipLua CLI';
+
+/** Whether an AI tool token came from `shiplua` signing in (see CLI_TOKEN_LABEL). */
+export function isCliTokenLabel(label: string): boolean {
+  return label === CLI_TOKEN_LABEL || label.startsWith(`${CLI_TOKEN_LABEL} · `);
+}
+
 const DeviceText = z
   .string()
   .trim()

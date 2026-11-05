@@ -505,11 +505,20 @@ export class StudioLinkService {
     return { autoSwitch: row.autoSwitch };
   }
 
-  async listTokens(ctx: MembershipContext): Promise<StudioTokenDto[]> {
+  async listTokens(
+    ctx: MembershipContext,
+    options: { mine?: boolean } = {},
+  ): Promise<StudioTokenDto[]> {
     await this.orgs.assertAllowed(ctx, 'studio.read');
     const orgId = ctx.org.id;
     const rows = await this.db.studioToken.findMany({
-      where: { orgId, revokedAt: null, expiresAt: { gt: this.clock() }, ...gameWhere(ctx) },
+      where: {
+        orgId,
+        revokedAt: null,
+        expiresAt: { gt: this.clock() },
+        ...(options.mine ? { userId: ctx.membership.userId } : {}),
+        ...gameWhere(ctx),
+      },
       include: { user: { select: { id: true, displayName: true } } },
       orderBy: { createdAt: 'desc' },
       take: 200,
@@ -546,19 +555,29 @@ export class StudioLinkService {
     if (row.userId !== ctx.membership.userId) {
       await this.orgs.assertAllowed(ctx, 'studio.manage', {}, request);
     }
-    await this.db.studioToken.update({
-      where: { id: row.id },
-      data: { revokedAt: this.clock() },
+    const revoked = await this.db.$transaction(async (tx) => {
+      const { count } = await tx.studioToken.updateMany({
+        where: { id: row.id, orgId, revokedAt: null },
+        data: { revokedAt: this.clock() },
+      });
+      if (count !== 1) return false;
+      await this.audit.record(
+        {
+          orgId,
+          actor: { type: 'USER', userId: ctx.membership.userId },
+          action: 'studio.token_revoked',
+          targetType: 'studio_token',
+          targetId: row.id,
+          metadata: { from, ownToken: row.userId === ctx.membership.userId },
+          request,
+        },
+        tx,
+      );
+      return true;
     });
-    await this.audit.record({
-      orgId,
-      actor: { type: 'USER', userId: ctx.membership.userId },
-      action: 'studio.token_revoked',
-      targetType: 'studio_token',
-      targetId: row.id,
-      metadata: { from, ownToken: row.userId === ctx.membership.userId },
-      request,
-    });
+    if (!revoked) {
+      throw new AppError('not_found', 'That Studio connection was not found.');
+    }
   }
 
   private toDto(
