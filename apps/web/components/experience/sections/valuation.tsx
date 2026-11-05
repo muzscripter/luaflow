@@ -131,32 +131,36 @@ function ValuationBody() {
         title="Next 12 months"
         description={`From ${result.days} final days (${result.window.from} to ${result.window.to}, UTC). Projected days are left out.`}
       >
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-2xs text-fg-3">
-              <th className="py-1.5 font-normal">If revenue…</th>
-              <th className="py-1.5 text-right font-normal">Earned Robux</th>
-              <th className="py-1.5 text-right font-normal">At DevEx</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {result.scenarios.map((s) => (
-              <tr key={s.id} className={s.id === result.range.basis ? 'text-fg' : 'text-fg-2'}>
-                <td className="py-2">
-                  {s.label}
-                  {s.id === 'trend' ? ` (${percent(s.monthlyChange)} a month)` : ''}
-                  {s.id === result.range.basis ? (
-                    <span className="ml-2 text-2xs text-fg-3">used for the range</span>
-                  ) : null}
-                </td>
-                <td className="py-2 text-right tabular-nums whitespace-nowrap">{robux(s.robux)}</td>
-                <td className="py-2 pl-3 text-right tabular-nums whitespace-nowrap">
-                  {usd(s.usd)}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-2xs text-fg-3">
+                <th className="py-1.5 font-normal">If revenue…</th>
+                <th className="py-1.5 text-right font-normal">Earned Robux</th>
+                <th className="py-1.5 text-right font-normal">At DevEx</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {result.scenarios.map((s) => (
+                <tr key={s.id} className={s.id === result.range.basis ? 'text-fg' : 'text-fg-2'}>
+                  <td className="py-2">
+                    {s.label}
+                    {s.id === 'trend' ? ` (${percent(s.monthlyChange)} a month)` : ''}
+                    {s.id === result.range.basis ? (
+                      <span className="ml-2 text-2xs text-fg-3">used for the range</span>
+                    ) : null}
+                  </td>
+                  <td className="py-2 text-right tabular-nums whitespace-nowrap">
+                    {robux(s.robux)}
+                  </td>
+                  <td className="py-2 pl-3 text-right tabular-nums whitespace-nowrap">
+                    {usd(s.usd)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="mt-3 text-xs leading-5 text-fg-3">
           The recent trend is capped at {Math.round(TREND_CAP * 100)}% a month either way, because a
           single month rarely repeats for a year.
