@@ -117,6 +117,7 @@ import {
   StoreService,
   GameMemoryService,
   GameGoalsService,
+  HomeInsightsService,
   type HealthScheduler,
   type InsightsScheduler,
 } from '@luaflow/health';
@@ -188,6 +189,7 @@ import {
   INBOX,
   HEALTH,
   INSIGHTS,
+  HOME_INSIGHTS,
   GAME_STORE,
   PLAYBOOK,
   GAME_MEMORY,
@@ -920,6 +922,18 @@ class CoreModule {
           useFactory: (orgs: OrgsService) => new GameMemoryService(deps.db, orgs),
         },
         {
+          // Members only read here; the worker writes the day's cards.
+          provide: HOME_INSIGHTS,
+          inject: [ORGS],
+          useFactory: (orgs: OrgsService) =>
+            new HomeInsightsService(deps.db, orgs, {
+              writer: null,
+              dailyTokens: 0,
+              maxOutputTokens: 0,
+              ...(deps.clock ? { clock: deps.clock } : {}),
+            }),
+        },
+        {
           provide: GAME_GOALS,
           inject: [ORGS],
           useFactory: (orgs: OrgsService) => new GameGoalsService(deps.db, orgs),
@@ -1501,6 +1515,7 @@ class CoreModule {
         EXPERIENCE_CANDIDATES,
         HEALTH,
         INSIGHTS,
+        HOME_INSIGHTS,
         GAME_STORE,
         PLAYBOOK,
         GAME_MEMORY,

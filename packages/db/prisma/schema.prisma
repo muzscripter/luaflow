@@ -413,6 +413,7 @@ model Organization {
 
   fundingBudgets     FundingBudget[]
   fundingSpendEntries FundingSpendEntry[]
+  homeInsightDays    HomeInsightDay[]
 
   @@unique([slug])
   @@map("organizations")
@@ -614,6 +615,7 @@ model Project {
   insightFeedback     InsightFeedback[]
   agentBoardItems     AgentBoardItem[]
   agentDailyPlans     AgentDailyPlan[]
+  homeInsightCards    HomeInsightCard[]
 
   @@unique([orgId, id]) // target for composite FKs
   @@unique([orgId, robloxUniverseId])
@@ -4021,6 +4023,59 @@ model GameMemory {
 
   @@index([orgId, projectId, createdAt])
   @@map("game_memories")
+}
+
+/// One studio's daily insight cards for Home: claimed before the one capped AI call, so a
+/// retried job never makes a second one. `source` is "ai" or "template" (no AI, or it failed).
+model HomeInsightDay {
+  id           String   @id @db.Uuid
+  orgId        String   @map("org_id") @db.Uuid
+  day          DateTime @db.Date
+  source       String   @db.VarChar(16)
+  model        String?  @db.VarChar(64)
+  inputTokens  Int      @default(0) @map("input_tokens")
+  outputTokens Int      @default(0) @map("output_tokens")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  org   Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  cards HomeInsightCard[]
+
+  @@unique([orgId, id])
+  @@unique([orgId, day])
+  @@map("home_insight_days")
+}
+
+/// One card of the day. Numbers, dates and the evidence link are computed in code (`facts`);
+/// only title, why and next step may come from the model, after validation.
+model HomeInsightCard {
+  id            String    @id @db.Uuid
+  orgId         String    @map("org_id") @db.Uuid
+  dayId         String    @map("day_id") @db.Uuid
+  projectId     String    @map("project_id") @db.Uuid
+  day           DateTime  @db.Date
+  /// Stable per signal, e.g. "metric:{projectId}:DailyActiveUsers".
+  key           String    @db.VarChar(200)
+  kind          String    @db.VarChar(32)
+  rank          Int
+  metric        String?   @db.VarChar(64)
+  title         String    @db.VarChar(120)
+  why           String    @db.VarChar(300)
+  nextStep      String    @map("next_step") @db.VarChar(200)
+  source        String    @db.VarChar(16)
+  facts         Json
+  evidencePath  String    @map("evidence_path") @db.VarChar(300)
+  isMock        Boolean   @default(false) @map("is_mock")
+  dismissedAt   DateTime? @map("dismissed_at") @db.Timestamptz(3)
+  dismissedById String?   @map("dismissed_by_id") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  dayRow  HomeInsightDay @relation(fields: [orgId, dayId], references: [orgId, id], onDelete: Cascade)
+  project Project        @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, day, key])
+  @@index([orgId, day, rank])
+  @@map("home_insight_cards")
 }
 
 /// A goal a studio set for one game: a Roblox metric, a target and a date. Its label is worked
