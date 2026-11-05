@@ -23,7 +23,7 @@ function planFromHash(hash: string): WaitlistPlan | null {
 /** Email capture for paid plans. Nothing here starts a charge. */
 export function WaitlistForm({ catalog }: { catalog: BillingCatalogDto | null }) {
   return (
-    <Toaster>
+    <Toaster placement="site">
       <WaitlistFormBody catalog={catalog} />
     </Toaster>
   );

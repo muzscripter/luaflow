@@ -136,7 +136,19 @@ function withRequestId(description: string, requestId: string | undefined): Reac
   );
 }
 
-export function Toaster({ children }: { children: ReactNode }) {
+/** `site` starts below the sticky marketing header (12px + 48px, 16px + 56px from sm) plus a gap. */
+const REGION_TOP = {
+  app: 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-4',
+  site: 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-20',
+};
+
+export function Toaster({
+  children,
+  placement = 'app',
+}: {
+  children: ReactNode;
+  placement?: 'app' | 'site';
+}) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
@@ -231,7 +243,7 @@ export function Toaster({ children }: { children: ReactNode }) {
       <div
         role="region"
         aria-label="Notifications"
-        className="pointer-events-none fixed top-[calc(12px+env(safe-area-inset-top,0px))] right-4 z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:top-4 sm:right-6"
+        className={`pointer-events-none fixed ${REGION_TOP[placement]} right-4 z-50 flex w-[min(356px,calc(100vw-32px))] flex-col items-end sm:right-6`}
       >
         {entries.map((entry) => {
           const tone = entry.tone ?? 'default';

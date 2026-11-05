@@ -60,6 +60,25 @@ function CodeHelp() {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
+  const refocusing = useRef(false);
+  // After Escape the pointer may still be over the tip; ignore hover until it leaves.
+  const dismissed = useRef(false);
+  // Escape closes the tip however it opened (hover, focus, click, tap) and keeps focus on the
+  // button. Listening on the document covers a tap that left focus elsewhere.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      dismissed.current = true;
+      setOpen(false);
+      // Focusing the button would reopen the tip through onFocus; skip that one event.
+      refocusing.current = true;
+      trigger.current?.focus({ preventScroll: true });
+      refocusing.current = false;
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   // The card clips overflow, so the tip lives on <body> and is placed from the button's rect:
   // above when it fits (else below), kept 8px inside the viewport, re-placed on scroll/resize.
   useLayoutEffect(() => {
@@ -86,20 +105,30 @@ function CodeHelp() {
   return (
     <span
       className="inline-block"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      // Hover is for mouse and pen; a tap opens through focus and click, and the emulated
+      // mouse events that follow a tap must not close it again.
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch' && !dismissed.current) setOpen(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'touch') return;
+        dismissed.current = false;
+        setOpen(false);
+      }}
     >
       <button
         ref={trigger}
         type="button"
         aria-describedby={id}
         aria-expanded={open}
-        onClick={() => setOpen(true)}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') setOpen(false);
+        onClick={() => {
+          dismissed.current = false;
+          setOpen(true);
         }}
+        onFocus={() => {
+          if (!refocusing.current) setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
         className="inline-flex min-h-11 items-center text-fg-2 underline underline-offset-4 hover:text-fg sm:min-h-0"
       >
         What’s a code?
