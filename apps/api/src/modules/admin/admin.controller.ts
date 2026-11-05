@@ -14,6 +14,7 @@ import {
   AdminCancelSubscriptionRequestSchema,
   AdminChangePlanRequestSchema,
   AdminCreateAccessInviteRequestSchema,
+  AdminRevokeAccessInvitesRequestSchema,
   AdminInviteOnlyRequestSchema,
   AdminMemberParamsSchema,
   AdminReferralCodeRequestSchema,
@@ -23,6 +24,7 @@ import {
   type AdminCancelSubscriptionRequest,
   type AdminChangePlanRequest,
   type AdminCreateAccessInviteRequest,
+  type AdminRevokeAccessInvitesRequest,
   type AdminInviteOnlyRequest,
   type AdminReferralCodeRequest,
   type AdminRefundRequest,
@@ -324,6 +326,19 @@ export class AdminController {
   ): Promise<void> {
     const admin = await this.as(auth);
     await this.admin.revokeAccessInvite(admin, params.id, meta);
+  }
+
+  @Post('access/invites/revoke')
+  @HttpCode(200)
+  @RouteConfig({ rateLimit: adminRateLimit })
+  async revokeInvites(
+    @Auth() auth: RequestAuth,
+    @Body(new ZodValidationPipe(AdminRevokeAccessInvitesRequestSchema))
+    body: AdminRevokeAccessInvitesRequest,
+    @Meta() meta: RequestMeta,
+  ) {
+    const admin = await this.as(auth);
+    return this.admin.revokeAccessInvites(admin, body.ids, meta);
   }
 
   @Put('referral-codes/:id')

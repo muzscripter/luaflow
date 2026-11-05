@@ -1,16 +1,19 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AdminRevokeAccessInvitesResponse } from '@luaflow/contracts';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { FormError } from '@/components/app/form-error';
 import { PageBody, PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/states';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { CopyBlock } from '@/components/ui/copy-field';
 import { Field, Input, Select } from '@/components/ui/field';
 import { PLAN_NAMES } from '@/lib/billing';
 import { Alert } from '@/components/ui/alert';
+import { useToast } from '@/components/ui/toaster';
 import { Panel, Tag } from '@/components/ui/misc';
 import { ApiError, apiFetch } from '@/lib/api';
 import { formatDateTime, formatNumber } from '@/lib/format';
@@ -1009,6 +1012,29 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
       apiFetch<void>(`/admin/access/invites/${id}/revoke`, { method: 'POST', csrfToken }),
     onSuccess: refresh,
   });
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const revokeMany = useMutation({
+    mutationFn: (ids: string[]) =>
+      apiFetch<AdminRevokeAccessInvitesResponse>('/admin/access/invites/revoke', {
+        method: 'POST',
+        body: { ids },
+        csrfToken,
+      }),
+    onSuccess: (result) => {
+      setPicked(new Set());
+      void refresh();
+      const skipped = result.skipped.length;
+      toast.success(
+        `Turned off ${result.revoked.length} ${result.revoked.length === 1 ? 'invite' : 'invites'}`,
+        skipped > 0
+          ? `${skipped} could not be turned off (already off, used up or expired).`
+          : undefined,
+      );
+    },
+    onError: (error) => toast.fromError(error, 'Couldn’t turn off the invites'),
+  });
   const reject = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       apiFetch<void>(`/admin/referrals/${id}/reject`, {
@@ -1029,6 +1055,20 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
   });
   if (!access.data) return <p className="text-sm text-fg-3">Loading…</p>;
   const { inviteOnly, invites, referrals } = access.data;
+
+  const activeIds = invites.filter((row) => row.active).map((row) => row.id);
+  const chosen = activeIds.filter((id) => picked.has(id));
+  const allChosen = activeIds.length > 0 && chosen.length === activeIds.length;
+  async function onRevokeMany() {
+    const count = chosen.length;
+    const ok = await confirm({
+      title: `Turn off ${count} ${count === 1 ? 'invite' : 'invites'}?`,
+      description: 'Nobody will be able to sign up with these codes. This can’t be undone.',
+      confirmLabel: `Turn off ${count}`,
+      tone: 'danger',
+    });
+    if (ok) revokeMany.mutate(chosen);
+  }
 
   function onToggle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1196,6 +1236,29 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
         ) : null}
       </Panel>
       <Panel title="Invites" bodyClassName="relative overflow-x-auto p-0">
+        {activeIds.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm">
+            <label className="flex items-center gap-2.5 text-fg-2">
+              <input
+                type="checkbox"
+                checked={allChosen}
+                onChange={(event) =>
+                  setPicked(event.target.checked ? new Set(activeIds) : new Set())
+                }
+                className="size-3.5 accent-[var(--color-accent)]"
+              />
+              Select all active on this page
+            </label>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={chosen.length === 0 || revokeMany.isPending}
+              onClick={() => void onRevokeMany()}
+            >
+              Turn off selected{chosen.length > 0 ? ` (${chosen.length})` : ''}
+            </Button>
+          </div>
+        ) : null}
         <table className="w-full text-left text-sm">
           <tbody>
             {invites.length === 0 ? (
@@ -1205,6 +1268,24 @@ function AccessTab({ csrfToken }: { csrfToken: string }) {
             ) : null}
             {invites.map((row) => (
               <tr key={row.id} className="border-t border-line first:border-t-0">
+                <td className="w-8 py-2 pl-4">
+                  {row.active ? (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select invite ${row.prefix}`}
+                      checked={picked.has(row.id)}
+                      onChange={(event) =>
+                        setPicked((prev) => {
+                          const next = new Set(prev);
+                          if (event.target.checked) next.add(row.id);
+                          else next.delete(row.id);
+                          return next;
+                        })
+                      }
+                      className="size-3.5 accent-[var(--color-accent)]"
+                    />
+                  ) : null}
+                </td>
                 <td className="px-4 py-2">
                   {row.prefix}… <span className="text-fg-3">{row.label}</span>
                   {row.email ? <span className="text-fg-3"> · {row.email}</span> : null}

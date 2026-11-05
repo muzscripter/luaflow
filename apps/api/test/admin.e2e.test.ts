@@ -339,6 +339,56 @@ describe('platform admin API', () => {
     expect((await signupWith(uniqueEmail())).statusCode).toBe(201);
   });
 
+  it('turns off many invites at once, staff only, with a 200-id cap', async () => {
+    const admin = adminClient;
+    const member = await signup(t);
+    const make = async (maxUses: number) =>
+      (
+        await call(t, admin, 'POST', '/v1/admin/access/invites', {
+          label: 'Bulk',
+          email: null,
+          maxUses,
+          expiresInDays: 7,
+        })
+      ).json<{ id: string; code: string }>();
+    const one = await make(1);
+    const two = await make(2);
+    const url = '/v1/admin/access/invites/revoke';
+
+    const single = await call(t, member, 'POST', `/v1/admin/access/invites/${one.id}/revoke`);
+    const bulkAsMember = await call(t, member, 'POST', url, { ids: [one.id] });
+    expect(bulkAsMember.statusCode).toBe(single.statusCode);
+    const errorOf = (res: typeof single) => {
+      const { code, message } = res.json<{ error: { code: string; message: string } }>().error;
+      return { code, message };
+    };
+    expect(errorOf(bulkAsMember)).toEqual(errorOf(single));
+    expect((await call(t, null, 'POST', url, { ids: [one.id] })).statusCode).toBe(401);
+
+    const ids = Array.from({ length: 201 }, () => randomUUID());
+    expect((await call(t, admin, 'POST', url, { ids })).statusCode).toBe(400);
+    expect((await call(t, admin, 'POST', url, { ids: ids.slice(0, 200) })).statusCode).toBe(200);
+    expect((await call(t, admin, 'POST', url, { ids: [] })).statusCode).toBe(400);
+    expect((await call(t, admin, 'POST', url, { ids: [one.id], extra: 1 })).statusCode).toBe(400);
+
+    const unknown = randomUUID();
+    const first = await call(t, admin, 'POST', url, { ids: [one.id, two.id, unknown] });
+    expect(first.statusCode, first.body).toBe(200);
+    expect(first.json()).toEqual({
+      revoked: expect.arrayContaining([one.id, two.id]),
+      skipped: [unknown],
+    });
+    expect(first.body).not.toContain(one.code);
+    const second = await call(t, admin, 'POST', url, { ids: [one.id, two.id] });
+    expect(second.json()).toEqual({
+      revoked: [],
+      skipped: expect.arrayContaining([one.id, two.id]),
+    });
+    const access = await call(t, admin, 'GET', '/v1/admin/access');
+    const rows = access.json<{ invites: { id: string; active: boolean }[] }>().invites;
+    expect(rows.find((row) => row.id === one.id)?.active).toBe(false);
+  });
+
   it('kicks sessions, bans an address and a browser, and sends an inbox message', async () => {
     const admin = adminClient;
     const device = randomUUID().replaceAll('-', '');

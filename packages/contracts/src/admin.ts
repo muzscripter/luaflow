@@ -172,6 +172,17 @@ export const AdminCreateAccessInviteRequestSchema = z
   .strict();
 export type AdminCreateAccessInviteRequest = z.infer<typeof AdminCreateAccessInviteRequestSchema>;
 
+/** Turns off many access invites at once; ids only, never codes. */
+export const AdminRevokeAccessInvitesRequestSchema = z
+  .object({ ids: z.array(z.uuid()).min(1).max(200) })
+  .strict();
+export type AdminRevokeAccessInvitesRequest = z.infer<typeof AdminRevokeAccessInvitesRequestSchema>;
+
+export interface AdminRevokeAccessInvitesResponse {
+  revoked: string[];
+  skipped: string[];
+}
+
 export const AdminReferralCodeRequestSchema = z
   .object({ disabled: z.boolean(), reason: ReasonSchema })
   .strict();
