@@ -3,6 +3,9 @@
 export type Better = 'higher' | 'lower' | 'neither';
 export type DeltaTone = 'ok' | 'danger' | 'neutral';
 
+/** What a change chip says when there is not yet a full earlier period to compare with. */
+export const NEEDS_DATA_TEXT = 'Needs a week of data';
+
 /** Below this absolute change a delta reads as flat. */
 export const FLAT_BELOW = 0.0005;
 

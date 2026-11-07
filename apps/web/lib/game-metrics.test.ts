@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCompare,
+  dayBeforeChange,
   hoursPlayed,
   joinByDate,
   latestDay,
@@ -100,5 +101,18 @@ describe('derived series', () => {
       { date: day(1), values: { a: null, b: 2 } },
       { date: day(0), values: { a: 1, b: null } },
     ]);
+  });
+});
+
+describe('dayBeforeChange', () => {
+  it('compares the last day with the day right before it', () => {
+    expect(dayBeforeChange(series([100, 110]))).toBeCloseTo(0.1);
+    expect(dayBeforeChange(series([100, 80]))).toBeCloseTo(-0.2);
+  });
+  it('makes no claim without that exact day or with a zero base', () => {
+    expect(dayBeforeChange(series([100, 110, 120]).filter((p) => p.value !== 110))).toBeNull();
+    expect(dayBeforeChange(series([0, 5]))).toBeNull();
+    expect(dayBeforeChange(series([5]))).toBeNull();
+    expect(dayBeforeChange([])).toBeNull();
   });
 });

@@ -2,6 +2,7 @@
 
 import type { QueryResultDto } from '@luaflow/contracts';
 import type { ReactNode } from 'react';
+import { DeltaBadge } from '@/components/dash/delta-badge';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
 import { AnalyticsEmpty } from '@/components/analytics/empty-reason';
 import { Provenance } from '@/components/analytics/provenance';
@@ -10,26 +11,20 @@ import { useOrg } from '@/components/app/org-context';
 import { ChartMeaningTip } from '@/components/learn/metric-meaning';
 import { QueryState } from '@/components/app/query-state';
 import {
-  formatDelta,
   formatMetricValue,
   hasAnyValue,
-  isAdditive,
-  seriesTotal,
   shapeSeries,
   useAnalyticsQuery,
   type AnalyticsQueryInput,
 } from '@/lib/analytics';
+import { resultChange, resultTotal } from '@/lib/result-change';
+
+export { resultChange, resultTotal };
 
 export const NOT_AVAILABLE =
   'This analytics view isn’t available for this experience yet. Try again in a moment.';
 
-/** The headline total of a result: the single series' total, or the sum of a split. */
-export function resultTotal(result: QueryResultDto): number | null {
-  const totals = result.series.map(seriesTotal).filter((v): v is number => v !== null);
-  if (totals.length === 0) return null;
-  const additive = isAdditive(result.metric);
-  return additive ? totals.reduce((a, b) => a + b, 0) : (totals[0] ?? null);
-}
+export const BETTER = { higher: 'higher', lower: 'lower', neutral: 'neither' } as const;
 
 /** One Explore query rendered as a chart card, with its loading, error and empty states. */
 export function QueryChart({
@@ -118,8 +113,7 @@ export function QueryResultChart({
   }
   const chart = shapeSeries(data.series, granularity, data.compare);
   const total = resultTotal(data);
-  const previous = data.compare ? resultTotal({ ...data, series: data.compare }) : null;
-  const delta = data.compare ? formatDelta(total, previous) : null;
+  const delta = resultChange(data);
   return (
     <ChartCard
       title={
@@ -132,8 +126,13 @@ export function QueryResultChart({
       total={formatMetricValue(data.metric.unit, total)}
       actions={
         <>
-          {delta ? (
-            <span className="text-2xs text-fg-3 tabular-nums">{delta} vs previous</span>
+          {data.compare ? (
+            <DeltaBadge
+              value={delta}
+              better={BETTER[data.metric.better]}
+              period="the previous period"
+              needsData
+            />
           ) : null}
           {actions}
         </>

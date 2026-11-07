@@ -17,6 +17,10 @@ export const STORED_DAYS = 90;
 /** Whether a range has a full window of stored days before it to compare against. */
 export const canCompare = (range: Range): boolean => rangeDays(range) * 2 <= STORED_DAYS;
 
+/** Whether `present` of `expected` days is enough (80%) to compare a window honestly. */
+export const hasCoverage = (present: number, expected: number): boolean =>
+  expected > 0 && present >= Math.ceil(expected * 0.8);
+
 /** The last `days` of a date-sorted series, by calendar day, not by count of points. */
 export function lastDays<T extends { date: string }>(points: T[], days: number, end?: string): T[] {
   if (points.length === 0) return [];
@@ -63,6 +67,14 @@ export const total = (points: { value: number }[]): number | null =>
 
 export const highest = (points: { value: number }[]): number | null =>
   points.length === 0 ? null : Math.max(...points.map((p) => p.value));
+
+/** The last day against the day right before it, or null when that day is missing or zero. */
+export function dayBeforeChange(points: MetricPointDto[]): number | null {
+  const last = points.at(-1);
+  const before = points.at(-2);
+  if (!last || !before || before.date !== shiftDay(last.date, -1)) return null;
+  return before.value === 0 ? null : (last.value - before.value) / before.value;
+}
 
 export type Summary = 'sum' | 'average' | 'max';
 

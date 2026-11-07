@@ -6,7 +6,14 @@ import Link from 'next/link';
 import { ChartCard, ChartSkeleton } from '@/components/analytics/chart-card';
 import { AnalyticsEmpty, AnalyticsEmptyLine } from '@/components/analytics/empty-reason';
 import { Provenance } from '@/components/analytics/provenance';
-import { NOT_AVAILABLE, QueryChart, resultTotal } from '@/components/analytics/query-chart';
+import { DeltaBadge } from '@/components/dash/delta-badge';
+import {
+  BETTER,
+  NOT_AVAILABLE,
+  QueryChart,
+  resultChange,
+  resultTotal,
+} from '@/components/analytics/query-chart';
 import { ChartTable } from '@/components/analytics/time-chart';
 import { useOrg } from '@/components/app/org-context';
 import { QueryState } from '@/components/app/query-state';
@@ -137,9 +144,13 @@ function EditBar({ widget, editing }: { widget: Widget; editing: WidgetEditing }
   );
 }
 
-function useWidgetQuery(widget: Widget, projectId: string, range: DayRange) {
+function useWidgetQuery(widget: Widget, projectId: string, range: DayRange, compare = false) {
   const { org, csrfToken } = useOrg();
-  return useAnalyticsQuery(org.id, projectId, csrfToken, { ...widget.query, ...range });
+  return useAnalyticsQuery(org.id, projectId, csrfToken, {
+    ...widget.query,
+    ...range,
+    ...(compare ? { compare: 'previous_period' as const } : {}),
+  });
 }
 
 function KpiWidget({
@@ -151,7 +162,7 @@ function KpiWidget({
   projectId: string;
   range: DayRange;
 }) {
-  const result = useWidgetQuery(widget, projectId, range);
+  const result = useWidgetQuery(widget, projectId, range, true);
   return (
     <QueryState
       query={result}
@@ -172,8 +183,16 @@ function KpiWidget({
               />
             }
           >
-            <p className="text-3xl font-semibold tracking-tight text-fg tabular-nums">
-              {formatMetricValue(data.metric.unit, resultTotal(data))}
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-3xl font-semibold tracking-tight text-fg tabular-nums">
+                {formatMetricValue(data.metric.unit, resultTotal(data))}
+              </span>
+              <DeltaBadge
+                value={resultChange(data)}
+                better={BETTER[data.metric.better]}
+                period="the previous period"
+                needsData
+              />
             </p>
             <p className="mt-1 text-2xs text-fg-3">{data.metric.definition}</p>
           </ChartCard>
@@ -197,7 +216,7 @@ function TableWidget({
   projectId: string;
   range: DayRange;
 }) {
-  const result = useWidgetQuery(widget, projectId, range);
+  const result = useWidgetQuery(widget, projectId, range, true);
   return (
     <QueryState
       query={result}
@@ -211,6 +230,14 @@ function TableWidget({
             title={widget.title}
             totalLabel={data.metric.label}
             total={formatMetricValue(data.metric.unit, resultTotal(data))}
+            actions={
+              <DeltaBadge
+                value={resultChange(data)}
+                better={BETTER[data.metric.better]}
+                period="the previous period"
+                needsData
+              />
+            }
             footer={
               <Provenance
                 source={data.meta.source}
@@ -222,7 +249,7 @@ function TableWidget({
           >
             <div className="max-h-72 overflow-y-auto">
               <ChartTable
-                data={shapeSeries(data.series, widget.query.granularity, data.compare)}
+                data={shapeSeries(data.series, widget.query.granularity, null)}
                 unit={data.metric.unit}
               />
             </div>
