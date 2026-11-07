@@ -39,6 +39,7 @@ Kept by the shipLua Backlog agent. Carried over from Grok Bot on 2026-10-31.
   products #266 #267, health score/compare/markers #271, goals/pins/date range #273, First 10 minutes
   #275, price simulator + A/B price test #276, QoL #277, reopen last tab #278, CSV download #279,
   overnight QA fixes #281 #282 #283.
+- 2026-11-07: analytics change chips on every key-number card #319.
 - Closed as superseded: #195, #185, #104 (and #128 by #214).
 
 ## Waiting on Thierry
