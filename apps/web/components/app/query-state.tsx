@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { friendlyError } from '@/lib/api-errors';
 import { FixItActions } from '@/components/states/fix-it';
 import { cn } from '@/lib/cn';
+import { isModuleDisabledError } from '@/lib/module-disabled';
 import { isApiError } from '@/lib/queries';
 import { isSetupGateError } from '@/lib/setup-gate';
 
@@ -47,6 +48,11 @@ export function QueryState<T>({
           <EmptyState title="Not found">{notFound}</EmptyState>
         ) : isSetupGateError(error) ? (
           <AccessState reason="mfa_required" />
+        ) : isModuleDisabledError(error) ? (
+          // The module list reloads and the ModuleGate takes over the page (module-disabled.ts).
+          <EmptyState title="This module is turned off for this studio">
+            Nothing was deleted. An owner or admin can turn it back on in Modules.
+          </EmptyState>
         ) : isApiError(error, 403) ? (
           <AccessState reason="role" action={permission} />
         ) : (

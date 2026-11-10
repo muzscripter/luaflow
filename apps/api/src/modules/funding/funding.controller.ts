@@ -29,6 +29,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { Auth, Meta } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { FUNDING, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -37,6 +38,7 @@ const projectParams = new ZodValidationPipe(ProjectParamsSchema);
 const budgetParams = new ZodValidationPipe(FundingBudgetParamsSchema);
 const spendParams = new ZodValidationPipe(FundingSpendParamsSchema);
 
+@RequiresModule('campaigns')
 @Controller('orgs/:orgId/projects/:projectId/funding')
 export class FundingController {
   constructor(

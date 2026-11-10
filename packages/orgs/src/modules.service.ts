@@ -1,11 +1,18 @@
 import type { AuditLogService, RequestMeta } from '@luaflow/audit-log';
-import { STUDIO_MODULES, type StudioModuleId, type StudioModuleStateDto } from '@luaflow/contracts';
+import {
+  AppError,
+  MODULE_DISABLED_MESSAGE,
+  STUDIO_MODULES,
+  type StudioModuleId,
+  type StudioModuleStateDto,
+} from '@luaflow/contracts';
 import { withTenant, type DatabaseClient } from '@luaflow/db';
 import type { MembershipContext, OrgsService } from './orgs.service.js';
 
 /**
  * Which optional modules a studio uses. Every module is on until an owner or admin turns it
- * off; turning one off only hides its menu items, nothing is deleted.
+ * off; turning one off hides its menu items and closes its API routes and AI tools. Nothing is
+ * deleted.
  */
 export class StudioModulesService {
   constructor(
@@ -29,6 +36,25 @@ export class StudioModulesService {
         updatedAt: row?.updatedAt.toISOString() ?? null,
       };
     });
+  }
+
+  /**
+   * The modules a studio turned off. No permission check: callers pass a studio id from a
+   * membership they already verified, and the answer is only used to refuse.
+   */
+  async disabled(orgId: string): Promise<Set<StudioModuleId>> {
+    const rows = await withTenant(this.db, orgId, (tx) =>
+      tx.studioModule.findMany({ where: { orgId, enabled: false }, select: { moduleId: true } }),
+    );
+    const known = new Set<string>(STUDIO_MODULES.map((m) => m.id));
+    return new Set(
+      rows.map((row) => row.moduleId).filter((id): id is StudioModuleId => known.has(id)),
+    );
+  }
+
+  /** Throws `module_disabled` (403) when the studio turned this module off. */
+  async assertEnabled(orgId: string, moduleId: StudioModuleId): Promise<void> {
+    assertModuleEnabled(await this.disabled(orgId), moduleId);
   }
 
   async set(
@@ -67,4 +93,12 @@ export class StudioModulesService {
     });
     return { id: moduleId, enabled: row.enabled, updatedAt: row.updatedAt.toISOString() };
   }
+}
+
+/** The one refusal for a module that is off, shared by the API guard and the AI tools. */
+export function assertModuleEnabled(
+  disabled: ReadonlySet<StudioModuleId>,
+  moduleId: StudioModuleId,
+): void {
+  if (disabled.has(moduleId)) throw new AppError('module_disabled', MODULE_DISABLED_MESSAGE);
 }

@@ -24,6 +24,7 @@ import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import { Auth, Meta } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import { aiRateLimit } from '../../common/rate-limits.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ASSISTANT, ORGS } from '../../common/tokens.js';
@@ -91,6 +92,7 @@ export class AssistantController {
     return { profile: await this.assistant.updateProfile(ctx, params.projectId, body, meta) };
   }
 
+  @RequiresModule('feedback')
   @Get('orgs/:orgId/projects/:projectId/feedback')
   async feedback(
     @Auth() auth: RequestAuth,
@@ -100,6 +102,7 @@ export class AssistantController {
     return this.assistant.listFeedback(ctx, params.projectId);
   }
 
+  @RequiresModule('feedback')
   @Post('orgs/:orgId/projects/:projectId/feedback')
   async importFeedback(
     @Auth() auth: RequestAuth,
@@ -111,6 +114,7 @@ export class AssistantController {
     return this.assistant.importFeedback(ctx, params.projectId, body, meta);
   }
 
+  @RequiresModule('feedback')
   @Delete('orgs/:orgId/projects/:projectId/feedback/:feedbackId')
   @HttpCode(204)
   async deleteFeedback(

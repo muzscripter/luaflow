@@ -57,6 +57,7 @@ import {
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Auth, Meta } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS, WORK } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -248,6 +249,7 @@ export class WorkController {
 
   // ───────────── LiveOps events ─────────────
 
+  @RequiresModule('liveops')
   @Get('liveops/events')
   async listEvents(
     @Auth() auth: RequestAuth,
@@ -258,6 +260,7 @@ export class WorkController {
     return { items: await this.work.listEvents(ctx, query) };
   }
 
+  @RequiresModule('liveops')
   @Post('liveops/events')
   async createEvent(
     @Auth() auth: RequestAuth,
@@ -269,6 +272,7 @@ export class WorkController {
     return { event: await this.work.createEvent(ctx, body, meta) };
   }
 
+  @RequiresModule('liveops')
   @Get('liveops/events/:eventId')
   async getEvent(
     @Auth() auth: RequestAuth,
@@ -278,6 +282,7 @@ export class WorkController {
     return { event: await this.work.getEvent(ctx, params.eventId) };
   }
 
+  @RequiresModule('liveops')
   @Patch('liveops/events/:eventId')
   async updateEvent(
     @Auth() auth: RequestAuth,
@@ -289,6 +294,7 @@ export class WorkController {
     return { event: await this.work.updateEvent(ctx, params.eventId, body, meta) };
   }
 
+  @RequiresModule('liveops')
   @Post('liveops/events/:eventId/shift')
   @HttpCode(200)
   async shiftEvent(
@@ -301,6 +307,7 @@ export class WorkController {
     return { event: await this.work.shiftEvent(ctx, params.eventId, body, meta) };
   }
 
+  @RequiresModule('liveops')
   @Delete('liveops/events/:eventId')
   @HttpCode(204)
   async deleteEvent(

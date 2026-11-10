@@ -28,6 +28,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { Auth } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { MARKET_WATCH, ORGS } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -38,6 +39,7 @@ type ListParams = { orgId: string; listId: string };
 type ItemParams = { orgId: string; listId: string; universeId: string };
 
 /** A member's saved Market games, lists, notes and alerts in one studio. Visible only to them. */
+@RequiresModule('market')
 @Controller('orgs/:orgId/market')
 export class MarketWatchController {
   constructor(

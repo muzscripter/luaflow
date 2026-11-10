@@ -28,6 +28,7 @@
     "@luaflow/market": "workspace:*",
     "@luaflow/mcp": "workspace:*",
     "@luaflow/observability": "workspace:*",
+    "@luaflow/orgs": "workspace:*",
     "@luaflow/projects": "workspace:*",
     "@luaflow/review": "workspace:*",
     "@luaflow/security": "workspace:*",

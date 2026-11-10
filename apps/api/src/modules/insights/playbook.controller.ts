@@ -9,6 +9,7 @@ import type { PlaybookService } from '@luaflow/health';
 import type { OrgsService } from '@luaflow/orgs';
 import { Body, Controller, Delete, Get, Inject, Param, Put } from '@nestjs/common';
 import { Auth } from '../../common/decorators.js';
+import { RequiresModule } from '../../common/module.guard.js';
 import type { RequestAuth } from '../../common/request-context.js';
 import { ORGS, PLAYBOOK } from '../../common/tokens.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
@@ -16,6 +17,7 @@ import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 const projectParams = new ZodValidationPipe(ProjectParamsSchema);
 
 /** The game design playbook check for one game, and the team's answers about the game. */
+@RequiresModule('playbook')
 @Controller('orgs/:orgId/projects/:projectId/playbook')
 export class PlaybookController {
   constructor(

@@ -127,6 +127,20 @@ export class FundingService {
     });
   }
 
+  /** Stored Roblox revenue only, for the core Game Overview; no budgets or spend. */
+  async revenue(ctx: MembershipContext, projectId: string): Promise<FundingRevenueDto> {
+    await this.authorizer.assertAllowed(ctx, 'funding.read');
+    const orgId = ctx.org.id;
+    return withTenant(this.db, orgId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { orgId, id: projectId, deletedAt: null, ...gameWhere(ctx) },
+        select: { id: true },
+      });
+      if (!project) throw new AppError('not_found', PROJECT_NOT_FOUND);
+      return loadRevenue(tx, orgId, project.id);
+    });
+  }
+
   async createBudget(
     ctx: MembershipContext,
     projectId: string,
